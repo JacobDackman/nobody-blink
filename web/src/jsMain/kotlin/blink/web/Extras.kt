@@ -13,7 +13,7 @@ fun List<Place>.at(group: Group, shot: Shot, width: Double): List<Place> = map {
         // At the edge one eye can still be seen, so everybody knows who is missing.
         val right = p.x >= width / 2
         // Where everybody is shy, nobody hides behind the others.
-        val before = if (group.shy) count { (it.x >= width / 2) == right && if (right) it.x > p.x else it.x < p.x } else 0
+        val before = if (group.shy) count { it.y == p.y && (it.x >= width / 2) == right && if (right) it.x > p.x else it.x < p.x } else 0
         val edge = (6 + before * 84.0).let { if (right) width - it * p.scale else it * p.scale }
         Place(p.guest, p.x + (edge - p.x) * away, p.y, p.scale, p.lift, p.key)
     }

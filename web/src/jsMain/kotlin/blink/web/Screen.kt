@@ -189,7 +189,7 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
     }
 
     /** Whoever hangs on a finger: which guest, how far from them it took hold, and where it is. */
-    private class Held(val dx: Double, val dy: Double, var x: Double, var y: Double)
+    private class Held(val dx: Double, val dy: Double, val from: Double, var x: Double, var y: Double)
 
     private val held = mutableMapOf<Int, Held>()
     private val fingers = mutableMapOf<Int, Int>()
@@ -219,7 +219,7 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
         val p = now.first { it.guest == g }
         val x = px * width / window.innerWidth
         val y = py * height / window.innerHeight
-        held[g] = Held(p.x - x, p.y - y, x, y)
+        held[g] = Held(p.x - x, p.y - y, p.x, x, y)
         fingers[finger] = g
         sound.squeak()
         return true
@@ -238,8 +238,7 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
         val home = places.first { it.guest == g }
         val x = h.x + h.dx
         moves[g] = Move(x, min(h.y + h.dy, home.y), time)
-        val edge = if (home.x >= width / 2) width else 0.0
-        return if ((x - edge) / (home.x - edge) > 0.55) Someone(g) else null.also { sound.nudge(game.group.guests[g].look) }
+        return if ((x - h.from) / (home.x - h.from) > 0.55) Someone(g) else null.also { sound.nudge(game.group.guests[g].look) }
     }
 
     /** A baby that somebody tickles cries less and less. */
