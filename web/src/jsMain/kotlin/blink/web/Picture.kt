@@ -51,7 +51,10 @@ class Photo(val print: Print, val width: Double, val height: Double, seen: Boole
         val big = 1 + k * (min(width, height) * aim.size / r - 1).coerceAtLeast(aim.least - 1)
         pen.translate(width / 2, height * 0.46)
         pen.scale(big, big)
-        pen.translate(-(x * k + width / 2 * (1 - k)), -(y * k + height * 0.46 * (1 - k)))
+        // Never beyond the rim, where there is nothing to see.
+        val ax = (x * k + width / 2 * (1 - k)).let { if (big < 1) it else it.coerceIn(width / 2 / big, width - width / 2 / big) }
+        val ay = (y * k + height * 0.46 * (1 - k)).let { if (big < 1) it else it.coerceIn(height * 0.46 / big, height - height * 0.54 / big) }
+        pen.translate(-ax, -ay)
     }
 
     /** Red ink around a face, done up to [part]. */
@@ -125,7 +128,7 @@ fun hero(round: Round, width: Double, height: Double): HTMLCanvasElement {
     val photo = Photo(print, width, height)
     val worst = print.worst.takeIf { round.worst != null }
     pen.fill(wall(print.number)) { rect(0.0, 0.0, width, height) }
-    if (worst != null) photo.aim(pen, Aim(worst, 1.0, 0.25, 0.5))
+    if (worst != null) photo.aim(pen, Aim(worst, 1.0, 0.25, 1.0))
     pen.drawImage(photo.image, 0.0, 0.0)
     if (worst != null) photo.mark(pen, worst, 1.0)
     return c

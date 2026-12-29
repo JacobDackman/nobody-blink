@@ -50,6 +50,12 @@ fun main() {
         it as KeyboardEvent
         if (it.repeat || open()) return@addEventListener
         if (it.code == BOMB_KEY) return@addEventListener game.bomb()
+        // Whoever began with a finger goes on with it, and every key is the friend's. Combined with others, keys mean something else.
+        if (game.phase == Phase.POSE && !game.demo && game.fingers) {
+            if ((it.key.length == 1 || it.code in KEYS || it.code in ARROWS) && !it.ctrlKey && !it.metaKey && !it.altKey) { it.preventDefault(); game.bomb() }
+            return@addEventListener
+        }
+        if (game.phase == Phase.TITLE || game.demo) game.fingers = false
         val number = it.key.toIntOrNull()
         val arrow = ARROWS[it.code]
         when {
@@ -63,7 +69,10 @@ fun main() {
     })
     window.addEventListener("pointerdown", {
         it as PointerEvent
-        if (!open() && !onButton(it.target)) game.poke(screen.hit(it.clientX.toDouble(), it.clientY.toDouble()))
+        if (!open() && !onButton(it.target)) {
+            if (game.phase == Phase.TITLE || game.demo) { game.fingers = true; screen.keys = false }
+            game.poke(screen.hit(it.clientX.toDouble(), it.clientY.toDouble()))
+        }
     })
     find("bomb").addEventListener("pointerdown", { game.bomb() })
     // A button that was clicked would swallow the space bar from then on.
@@ -84,6 +93,7 @@ fun main() {
         last = now
         try {
             val down = pressed(0) && !open()
+            if (down && !pad && (game.phase == Phase.TITLE || game.demo)) game.fingers = false
             if (down && !pad) if (game.phase == Phase.ALBUM) { if (game.since > Game.SKIP) game.home() } else game.poke(screen.chosen())
             pad = down
             val way = leaning()

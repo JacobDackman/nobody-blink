@@ -181,6 +181,15 @@ class Sound {
     /** That wasn't enough, or not needed. */
     fun nudge(look: Look) = safely { say(look, uh, now, 0.09, 0.6, 3.0, 5.0) }
 
+    /** The camera likes one face more, and says so a bit higher each time. */
+    fun focus(n: Int) = safely { pluck(listOf(76, 79, 83, 86, 88, 91, 95)[n.coerceIn(0, 6)], now, 0.16) }
+
+    /** From sobbing to giggling. */
+    fun tickle(look: Look, part: Double) = safely {
+        say(look, if (part < 0.4) uh else ee, now, 0.1, 0.8, 4.0 + 8 * part, 8.0 + 8 * part)
+        pluck((72 + 14 * part).toInt(), now, 0.16)
+    }
+
     /** What was that for? */
     fun hey(look: Look) = safely {
         say(look, uh, now, 0.1, 0.9, 4.0, 5.0)

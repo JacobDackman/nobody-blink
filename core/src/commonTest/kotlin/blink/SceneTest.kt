@@ -60,22 +60,35 @@ class SceneTest {
         repeat(10) { scene.step() }
         assertEquals(Flaw.CROSS, scene.group.flaw(0, scene.shot))
         assertEquals(Touch.NUDGE, scene.touch(Someone(0)))
-        repeat(80) { scene.step() }
+        repeat(40) { scene.step() }
+        assertEquals(Touch.CROSS, scene.touch(Someone(0)), "whoever goes on makes it worse")
+        repeat(100) { scene.step() }
         assertEquals(Touch.POKE, scene.touch(Someone(0)))
         repeat(12) { scene.step() }
         assertNull(scene.group.flaw(0, scene.shot))
     }
 
+    /** Pokes one after the other, four times a second, without ever looking. */
+    private fun mash(group: Group): Boolean {
+        val scene = Scene(group)
+        var next = ARRIVAL
+        var g = 0
+        while (true) {
+            scene.step()?.let { return group.fine(it) }
+            if (scene.tick < next) continue
+            next += SECOND / 4
+            if (scene.bomb > 0 && g == 0) scene.touch(Bomber)
+            scene.touch(if (g in scene.shot.birds) Pigeon(g) else Someone(g))
+            g = (g + 1) % group.guests.size
+        }
+    }
+
     @Test
     fun pokingEverybodyIsNoPlan() {
-        // Whoever pokes from left to right without looking makes somebody cross in most groups that have ready people.
-        val groups = (1..30).flatMap { seed -> (2..9).map { cast(seed, it) } }.filter { g -> g.guests.any { it.ready } && !g.flock }
-        val spoiled = groups.count { group ->
-            val scene = Scene(group)
-            repeat(40) { scene.step() }
-            group.guests.indices.any { g -> repeat(6) { scene.step() }; scene.touch(Someone(g)) == Touch.CROSS }
-        }
-        assertTrue(spoiled > groups.size * 0.8, "$spoiled of ${groups.size}")
+        // Not counting the baby and the flock, where everything has to be quick.
+        val groups = (1..40).flatMap { seed -> (1..9).map { cast(seed, it) } }.filter { g -> !g.baby && !g.flock && g.call != Call.JUMP }
+        val fine = groups.count(::mash)
+        assertTrue(fine < groups.size * 0.2, "$fine of ${groups.size}")
     }
 
     @Test

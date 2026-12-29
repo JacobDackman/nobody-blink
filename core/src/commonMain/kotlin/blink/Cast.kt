@@ -16,7 +16,7 @@ private val TEASER = Slot(Habit.TONGUE, 0.04, 0.13, 2.4)
 private val HIDER = Slot(Habit.HOP, 0.04, 0.16, 2.2)
 private val RUNNER = Slot(Habit.RUN, 0.05, 0.42, 2.2)
 
-private val BABY = Slot(Habit.CRY, 0.0, 0.15, 5.0, need = 12)
+private val BABY = Slot(Habit.CRY, 0.0, 0.15, 5.0, need = 10)
 private val CLOWN = Slot(null, 0.03, 0.12, 2.3, Call.SILLY)
 private val SLEEPER = Slot(null, 0.03, 0.12, 2.1, Call.NAP)
 
@@ -94,7 +94,7 @@ private fun twist(seed: Int, n: Int): Twist? {
 
 /** How much time there is for so many people who need [pokes], in ticks. */
 private fun time(n: Int, people: Int, pokes: Int): Int =
-    ((2.0 + 0.22 * people + 0.62 * pokes) * maxOf(0.6, 1.4 - 0.07 * n) * SECOND).toInt()
+    ((2.0 + 0.22 * people + 0.62 * pokes) * maxOf(0.6, 1.5 - 0.075 * n) * SECOND).toInt()
 
 /** How much of their patience everybody has left. */
 private fun nerves(n: Int) = if (n < 7) 1.75 - 0.1 * n else maxOf(0.62, 1.22 - 0.026 * n)
@@ -108,7 +108,7 @@ fun cast(seed: Int, n: Int, visitors: List<Int> = emptyList()): Group {
     // At least two need somebody. Under a pigeon, everybody keeps smiling.
     val busy = people.indices.filter { !people[it].ready }.ifEmpty { listOf(0) }.let { if (it.size < 2) it + (people.indices - it.toSet()).take(1) else it }
     val guests = people.mapIndexed { i, g -> if (flock) g.copy(ready = true, who = g.who.copy(holds = 9.0)) else g.copy(ready = i !in busy) }
-    val time = if (guests.size == 1) maxOf(3 * SECOND, 5 * SECOND - 4 * n) else time(n, guests.size, if (flock) guests.size else guests.sumOf { if (it.ready) 0 else it.need })
+    val time = if (guests.size == 1) maxOf(3 * SECOND, 6 * SECOND - 8 * n) else time(n, guests.size, if (flock) guests.size else guests.sumOf { if (it.ready) 0 else it.need })
     // One and the same friend spoils the whole round.
     return Group(guests, time, Rng(seed).below(SEEDS), twist(seed, n), rng.below(1000), flock)
 }

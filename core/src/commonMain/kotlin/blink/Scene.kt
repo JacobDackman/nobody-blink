@@ -7,7 +7,7 @@ const val ARRIVAL = 24
 const val FLIGHT = 26
 
 /** So long everybody has to look good at the same time until the camera believes it. */
-const val SURE = 8
+const val SURE = 18
 
 /** Two pokes as fast as this were meant as one. */
 private const val TWICE = 16
@@ -45,12 +45,12 @@ class Scene(val group: Group, private val patient: Boolean = false) {
     private val landings = group.landings
     private val shooed = IntArray(landings.size) { NONE }
     private var bombAt = NONE
-    private var dared = NONE
+    private var gone = NONE
     private var good = 0
 
     /** How long the photobomber has been there, or 0. */
     val bomb get() = if (bombAt == NONE) 0 else (tick - bombAt + 1).let { if (it in 1..BOMB) it else 0 }
-    val nerve get() = bomb == 0 && (dared == NONE || tick - dared >= NERVE)
+    val nerve get() = bomb == 0 && (gone == NONE || tick - gone >= NERVE)
 
     private fun sits(n: Int) = tick >= landings[n].at + FLIGHT && shooed[n] == NONE
 
@@ -78,8 +78,11 @@ class Scene(val group: Group, private val patient: Boolean = false) {
             if (n == null) Touch.NOTHING else Touch.SHOO.also { shooed[n] = tick }
         }
         // Down again, faster than they came.
-        Bomber -> if (bomb in 1..BOMB - FALL) Touch.BONK.also { bombAt = tick - BOMB + FALL } else Touch.NOTHING
+        Bomber -> if (bomb in 1..BOMB - FALL) Touch.BONK.also { bombAt = tick - BOMB + FALL; gone = tick + FALL } else Touch.NOTHING
     }
+
+    /** How much of what [guest] needs they have had: 0 before the first poke, 1 with the last. */
+    fun part(guest: Int) = (hits[guest].toDouble() / group.guests[guest].need).coerceAtMost(1.0)
 
     /** A poke that shows how it's done. The camera doesn't start for that. */
     fun show(guest: Int) {
@@ -92,7 +95,12 @@ class Scene(val group: Group, private val patient: Boolean = false) {
         val before = felt[g]
         felt[g] = tick
         if (g in cross) {
-            if (tick - poked[g] < SULK * SECOND) return Touch.NUDGE
+            if (tick - poked[g] < SULK * SECOND) {
+                // One more poke, and it all starts again. Only a finger that hits twice means no harm.
+                if (tick - before < TWICE) return Touch.NUDGE
+                poked[g] = tick
+                return Touch.CROSS
+            }
             cross -= g
             poked[g] = NONE
         }
@@ -113,8 +121,8 @@ class Scene(val group: Group, private val patient: Boolean = false) {
     /** A friend can't resist. False if they have to wait a bit before they dare again. */
     fun bomb(): Boolean {
         if (!nerve) return false
-        dared = tick
         bombAt = tick
+        gone = tick + BOMB
         return true
     }
 

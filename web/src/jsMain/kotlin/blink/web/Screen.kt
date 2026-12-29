@@ -74,8 +74,12 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
         val who = (game.target as? Someone)?.let { game.group.guests[it.guest] }
         when (game.touch) {
             Touch.POKE -> sound.noise(who!!.who.answer, who.look, 1.0)
-            Touch.NUDGE -> sound.nudge(who!!.look)
-            Touch.CROSS -> sound.hey(who!!.look)
+            Touch.NUDGE -> if (game.group.baby) sound.tickle(who!!.look, game.scene.part(0)) else sound.nudge(who!!.look)
+            Touch.CROSS -> {
+                sound.hey(who!!.look)
+                val g = (game.target as Someone).guest
+                now.firstOrNull { it.guest == g }?.let { p -> spot(game.group, p, faces[g]).let { (x, y, r) -> words += Pow(x + r * 0.9, y - r * 0.9, time) } }
+            }
             Touch.SHOO -> sound.wings()
             Touch.BONK -> sound.bonk()
             Touch.NOTHING -> Unit
@@ -109,7 +113,12 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
     private fun live() {
         val scene = game.scene
         val shot = scene.shot
-        faces = game.group.guests.indices.map { g -> game.group.face(g, shot).also { if (shot.pokes[g] != scene.tick - scene.felt[g]) ouch(it, (scene.tick - scene.felt[g]) / SECOND.toDouble()) } }
+        faces = game.group.guests.indices.map { g ->
+            game.group.face(g, shot).also {
+                if (shot.pokes[g] != scene.tick - scene.felt[g]) ouch(it, (scene.tick - scene.felt[g]) / SECOND.toDouble())
+                if (it[Dial.TEARS] > 0.5) soothe(it, scene.part(g))
+            }
+        }
         now = places.at(game.group, shot, width)
         val dark = game.phase == Phase.POSE && game.group.dark(scene.tick)
         if (dark) pen.fill(NIGHT) { rect(0.0, 0.0, width, height) } else pen.studio(game.number, width, height)
@@ -122,11 +131,51 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
         pen.restore()
         if (game.phase == Phase.POSE && game.number == REUNION) tag()
         for (w in scene.wings) pen.pigeon(w, game.group, scene.tick, now, faces)
+        focus(scene, shot)
         pen.bomber(game.group, shot, width, height, now, dark)
         if (keys && chosen in now.indices && picks) now.first { it.key == chosen + 1 }.let { p -> pen.arrow(p, spot(game.group, p, faces[p.guest])) }
         for (p in pows) pen.pow(p.x, p.y, min(width, height) / 720, time - p.at)
         pows.removeAll { time - it.at > 0.3 }
         if (game.phase == Phase.TITLE || game.demo) finger()
+        else if (game.group.baby && scene.part(0) < 0.25 && scene.tick > ARRIVAL + 20) {
+            // Many pokes, and quickly.
+            val (x, y, r) = spot(game.group, now[0], faces[0])
+            val down = kotlin.math.abs(sin(time * 13))
+            pen.finger(x + r * (0.35 + 0.16 * down), y + r * (0.55 + 0.16 * down), r / 78)
+        }
+        for (w in words) if (time - w.at < 0.8) (time - w.at).let { t -> pen.words("hey!", w.x, w.y - 60 * t * min(width, height) / 720, 44 * ease(t, 0.0, 0.1) * min(width, height) / 720, RED, "#ffffff", -0.12) }
+        words.removeAll { time - it.at > 0.8 }
+    }
+
+    /** When the camera found each face, and when it lost the last one. */
+    private val found = mutableMapOf<Int, Double>()
+    private var watched: Scene? = null
+
+    /** The camera shows which faces it likes. Once it likes them all, it clicks. */
+    private fun focus(scene: Scene, shot: Shot) {
+        if (watched !== scene) { watched = scene; found.clear() }
+        if (scene.tick < ARRIVAL) return
+        for (p in now) {
+            val g = p.guest
+            val (x, y, r) = spot(game.group, p, faces[g])
+            if (game.group.flaw(g, shot) == null) {
+                val since = found.getOrPut(g) { time.also { if (game.phase == Phase.POSE && !game.demo) sound.focus(found.size) } }
+                pen.focus(x, y, r, 1 - ease(time - since, 0.0, 0.14), !game.group.content(g, shot))
+            } else {
+                found -= g
+                val part = scene.part(g)
+                if (part > 0 && part < 1) pen.meter(x, y, min(r * 1.25, width * 0.45), part)
+            }
+        }
+    }
+
+    /** A baby that somebody tickles cries less and less. */
+    private fun soothe(face: Face, part: Double) {
+        face.pull(Dial.TEARS, 0.0, part)
+        face.pull(Dial.SMILE, 0.9, part)
+        face.pull(Dial.WORRY, 0.0, part)
+        for (lid in listOf(Dial.LID_L, Dial.LID_R)) face.pull(lid, 0.2, ease(part, 0.4, 0.9))
+        face.pull(Dial.SQUINT, 0.3, part)
     }
 
     private fun hidden(p: Place) = game.group.guests[p.guest].behind != null
@@ -144,6 +193,7 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
     private class Pow(val x: Double, val y: Double, val at: Double)
 
     private val pows = mutableListOf<Pow>()
+    private val words = mutableListOf<Pow>()
 
     /** Somebody plays with a keyboard, so everybody shows their key. */
     var keys = false
@@ -326,15 +376,18 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
         // A star counts once it is on the picture.
         val counted = game.score - if (game.phase == Phase.REVEAL && game.since < 45) game.print.stars else 0
         say("count", "★ $counted")
-        say("bombed", if (game.ruined == 0) "" else "${game.ruined}")
+        say("friend", if (game.ruined == 0) "For a friend" else "Ruined: ${game.ruined}")
+        say("bomb-key", if (game.fingers) "Any key" else "B")
         val t = game.since / SECOND.toDouble()
         val open = game.phase == Phase.REVEAL && !game.demo && t > if (game.print.perfect) 0.75 else 2.2
         say("verdict", when {
             !open -> ""
-            game.print.perfect -> "Perfect! ★ ${game.print.stars - game.print.bonus}" + if (game.print.bonus > 0) " +${game.print.bonus}" else ""
+            game.print.perfect -> "Perfect! ★ ${game.print.stars - game.print.bonus}"
+            game.number == 0 -> "Once more!"
             game.sabotaged -> "Point for ${name(game.group.bomber)}!"
             else -> "${game.print.good} of ${game.print.faces}"
         })
+        say("fast", if (open && game.print.perfect && game.print.bonus > 0 && t > 1.0) "Fast! +${game.print.bonus}" else "")
     }
 
     private fun best() {

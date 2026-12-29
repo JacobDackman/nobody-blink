@@ -24,8 +24,8 @@ private fun frame(width: Double, height: Double, print: Boolean, title: Boolean 
     print -> Frame(0.93, 0.05)
     title && width > height -> Frame(0.83, 0.23)
     title -> Frame(0.82, 0.33)
-    width > height -> Frame(0.835, 0.115)
-    else -> Frame(0.82, 0.135)
+    width > height -> Frame(0.8, 0.115)
+    else -> Frame(0.79, 0.135)
 }
 
 /** Puts a group in front of a camera of any shape, as large as it goes, the tall ones at the back. */

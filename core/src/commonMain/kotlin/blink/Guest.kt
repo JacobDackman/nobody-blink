@@ -69,7 +69,7 @@ fun act(who: Manner, t: Double, poked: Double?, cross: Boolean = false): Face {
 private const val PEEP = 0.72
 
 /** How long somebody is cross who was poked for nothing. */
-const val SULK = 1.1
+const val SULK = 1.5
 
 /** There was nothing wrong with them. */
 private fun glare(face: Face, who: Manner, t: Double) {

@@ -59,6 +59,9 @@ class Game(private val book: Book) {
     var shownAt = 0
         private set
 
+    /** The round is played with a finger or a mouse, so the keyboard belongs to the friend. */
+    var fingers = true
+
     /** Whether a friend had a hand in this picture. */
     private var meddled = false
 

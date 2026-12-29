@@ -81,6 +81,25 @@ fun Pen.ghost(group: Group, places: List<Place>, faces: List<Face>, part: Double
     }
 }
 
+/** What a camera draws around a face that it likes. [new] is 1 when it has just found it, [last] says that it won't stay for long. */
+fun Pen.focus(x: Double, y: Double, r: Double, new: Double, last: Boolean) {
+    val q = r * (0.93 + 0.6 * new)
+    val arm = q * 0.4
+    for ((color, wide) in listOf(INK to r * 0.19, (if (last) GOLD else "#3df08a") to r * 0.09)) line(color, wide) {
+        for (sx in listOf(-1, 1)) for (sy in listOf(-1, 1)) {
+            moveTo(x + sx * q, y + sy * (q - arm))
+            lineTo(x + sx * q, y + sy * q)
+            lineTo(x + sx * (q - arm), y + sy * q)
+        }
+    }
+}
+
+/** How far somebody is who takes more than one poke. */
+fun Pen.meter(x: Double, y: Double, r: Double, part: Double) {
+    for ((color, wide, to) in listOf(Triple(INK, r * 0.2, 1.0), Triple("#6d648c", r * 0.11, 1.0), Triple("#3df08a", r * 0.11, part)))
+        line(color, wide) { arc(x, y, r, -PI / 2, -PI / 2 + 2 * PI * to) }
+}
+
 /** What is left of a room when the light is out. */
 const val NIGHT = "#15102a"
 

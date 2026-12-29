@@ -6,7 +6,19 @@ import kotlin.math.roundToInt
 /** Somebody at the camera, in ticks: how long from one poke to the next, and how old what they react to is. */
 class Hand(val name: String, val every: Int, val late: Int, val miss: Double)
 
-val HANDS = listOf(Hand("quick", 13, 14, 0.02), Hand("normal", 20, 20, 0.05), Hand("slow", 31, 27, 0.09))
+val HANDS = listOf(Hand("quick", 13, 14, 0.02), Hand("normal", 20, 20, 0.05), Hand("slow", 31, 27, 0.09), Hand("blind", 15, 0, 0.0))
+
+/** Pokes one spot after the other and never looks. */
+fun mash(group: Group): Shot {
+    val scene = Scene(group)
+    var g = 0
+    while (true) {
+        scene.step()?.let { return it }
+        if (scene.tick < ARRIVAL || scene.tick % 15 != 0) continue
+        if (g < group.guests.size) scene.touch(if (g in scene.shot.birds) Pigeon(g) else Someone(g)) else scene.touch(Bomber)
+        g = (g + 1) % (group.guests.size + 1)
+    }
+}
 
 /** Pokes whoever looks wrong. */
 fun play(group: Group, hand: Hand, rng: Rng): Shot {
@@ -48,7 +60,7 @@ fun main() = HANDS.parallelStream().map { hand ->
         var lives = 3
         var n = 0
         while (lives > 0 && n < 60) {
-            val print = Print(n, cast(seed, n), play(cast(seed, n), hand, rng))
+            val print = Print(n, cast(seed, n), if (hand.late == 0) mash(cast(seed, n)) else play(cast(seed, n), hand, rng))
             score += print.stars
             ticks += print.shot.at + if (print.perfect) 105 else 200
             seen[minOf(n, 29)]++
