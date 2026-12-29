@@ -127,7 +127,8 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
         val late = 1 - ease(time - arrival, 0.0, 0.4)
         pen.save()
         if (game.number > 0 && late > 0) pen.translate(width * late * late, 0.0)
-        if (game.group.shy) for (p in places) if (game.group.away(p.guest, shot) > 0.5) pen.gap(p, game.group.guests[p.guest].look.base * 0.9)
+        // Where somebody is missing.
+        if (game.phase == Phase.POSE) for (p in places) if (game.group.away(p.guest, shot) > 0.5) pen.gap(p, game.group.guests[p.guest].look.base * 0.9)
         pen.group(game.group, now, faces, dark)
         for (p in now) if (scene.group.guests[p.guest].who.habit == Habit.BLINK && scene.tick >= ARRIVAL && faces[p.guest][Dial.LID_L] > 0.8) spot(game.group, p, faces[p.guest]).let { (x, y, r) ->
             pen.zzz(x, y, r, maxOf(1, 3 - (scene.part(p.guest) * 3 + 0.5).toInt()), time)
@@ -179,7 +180,7 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
             val (x, y, r) = spot(game.group, p, faces[g])
             if (game.group.flaw(g, shot) == null) {
                 val since = found.getOrPut(g) { time.also { if (game.phase == Phase.POSE && !game.demo) sound.focus(found.size) } }
-                pen.focus(x, y, r, 1 - ease(time - since, 0.0, 0.14), !game.group.content(g, shot), all)
+                pen.focus(x, y, r, 1 - ease(time - since, 0.0, 0.14), if (game.group.flock || game.phase == Phase.TITLE) 0.2 else game.group.rest(g, shot), !game.group.content(g, shot), all)
             } else {
                 found -= g
                 val part = scene.part(g)
@@ -215,7 +216,7 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
     /** Takes hold of somebody who is shy. False if there is nobody to be held there. */
     fun grab(finger: Int, on: Target?, px: Double, py: Double): Boolean {
         val g = (on as? Someone)?.guest ?: return false
-        if (!game.group.shy || game.phase != Phase.POSE || g in held || game.group.away(g, game.scene.shot) < 0.5) return false
+        if (game.phase != Phase.POSE || g in held || game.group.away(g, game.scene.shot) < 0.5) return false
         val p = now.first { it.guest == g }
         val x = px * width / window.innerWidth
         val y = py * height / window.innerHeight
@@ -238,6 +239,8 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
         val home = places.first { it.guest == g }
         val x = h.x + h.dx
         moves[g] = Move(x, min(h.y + h.dy, home.y), time)
+        // Whoever only plays hide and seek comes back for a tap, too.
+        if (!game.group.shy) return Someone(g)
         return if ((x - h.from) / (home.x - h.from) > 0.55) Someone(g) else null.also { sound.nudge(game.group.guests[g].look) }
     }
 
@@ -292,6 +295,8 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
             val high = if (hidden(p)) 30 else 6
             if (kotlin.math.abs(x - p.x) < look.base * 1.12 * p.scale && y in top - high * p.scale..p.y + 14 * p.scale) return Someone(p.guest)
         }
+        // Or where somebody should be.
+        places.firstOrNull { p -> !game.group.shy && game.group.away(p.guest, shot) > 0.5 && kotlin.math.abs(x - p.x) < 70 * p.scale && y in p.y - 200 * p.scale..p.y + 30 * p.scale }?.let { return Someone(it.guest) }
         return now.minByOrNull { val (gx, gy, _) = spot(game.group, it, faces[it.guest]); (gx - x) * (gx - x) + (gy - y) * (gy - y) }
             ?.takeIf { val (gx, gy, r) = spot(game.group, it, faces[it.guest]); near(x - gx, y - gy, r * 1.9) }?.let { Someone(it.guest) }
     }
@@ -350,7 +355,8 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
         val who = game.visitors.firstOrNull() ?: return
         val place = now.firstOrNull { game.group.guests[it.guest].seed == who && !hidden(it) } ?: return
         val late = 1 - ease(time - arrival, 0.0, 0.45)
-        pen.words(name(who), place.x + width * late * late, place.y + 26 * place.scale, 25 * place.scale, GOLD, INK, -0.03)
+        val (_, y, r) = spot(game.group, place, faces[place.guest])
+        pen.words(name(who), place.x + width * late * late, y + r * 1.3, 25 * place.scale, GOLD, INK, -0.03)
     }
 
     /** Sounds that belong to a moment of the reveal, each only once. */
@@ -483,7 +489,7 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
             val note = document.createElement("figcaption")
             note.textContent = "★ ${print.stars}"
             figure.appendChild(note)
-            figure.addEventListener("click", { enlarge(print) })
+            figure.addEventListener("click", { if (game.since > Game.SEEN) enlarge(print) })
             box.appendChild(figure)
         }
         val score = game.round.score
@@ -499,8 +505,11 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
         top.innerHTML = ""
         val space = top.getBoundingClientRect()
         val picture = hero(game.round, space.width * dense, space.height * dense)
-        picture.addEventListener("click", { (game.round.worst ?: game.round.prints.lastOrNull())?.let(::enlarge) })
+        picture.addEventListener("click", { if (game.since > Game.SEEN) (game.round.worst ?: game.round.prints.lastOrNull())?.let(::enlarge) })
         top.appendChild(picture)
+        val stars = document.createElement("figcaption")
+        stars.textContent = (game.round.worst ?: game.round.prints.lastOrNull())?.let { "★ ${it.stars}" }.orEmpty()
+        top.appendChild(stars)
         become()
     }
 

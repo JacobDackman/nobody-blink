@@ -55,6 +55,7 @@ button.small{font-size:calc(var(--u)*1.9);background:#fff;border-width:calc(var(
 #shots{display:grid;grid-template-rows:minmax(0,1fr) auto;gap:calc(var(--u)*1.4);min-height:0}
 #hero{min-height:0;position:relative;border:calc(var(--u)*.8) solid #fff;box-shadow:0 calc(var(--u)*.4) calc(var(--u)*1.2) rgba(33,26,56,.22);rotate:-.8deg;cursor:pointer;overflow:hidden}
 #hero canvas{position:absolute;inset:0;width:100%;height:100%}
+#hero figcaption{position:absolute;right:.5em;bottom:.25em;font:calc(var(--u)*2.6) 'Lilita One';color:#fff;-webkit-text-stroke:calc(var(--u)*.8) var(--ink);paint-order:stroke fill}
 #prints{display:grid;align-content:start;grid-template-columns:repeat(6,minmax(0,1fr));gap:calc(var(--u)*.9)}
 #prints figure{cursor:pointer;background:#fff;padding:calc(var(--u)*.45) calc(var(--u)*.45) 0;box-shadow:0 calc(var(--u)*.4) calc(var(--u)*1.2) rgba(33,26,56,.22);text-align:center;animation:land .35s backwards}
 #prints figure:nth-child(odd){rotate:-1.4deg}#prints figure:nth-child(even){rotate:1.2deg}

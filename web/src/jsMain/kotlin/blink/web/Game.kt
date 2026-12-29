@@ -65,6 +65,9 @@ class Game(private val book: Book) {
     /** Whether a friend had a hand in this picture. */
     private var meddled = false
 
+    /** Whether there is a friend at all. */
+    private var friend = false
+
     /** How many pictures a friend has ruined. */
     var ruined = 0
         private set
@@ -76,7 +79,7 @@ class Game(private val book: Book) {
     }
 
     private fun enter(next: Group) {
-        scene = Scene(next, patient = number == 0)
+        scene = Scene(next, patient = number == 0, alone = !friend)
         meddled = false
         shown = -1
     }
@@ -88,6 +91,7 @@ class Game(private val book: Book) {
         prints.clear()
         number = 0
         ruined = 0
+        friend = false
         lives = LIVES
         before = null
         demo = false
@@ -105,6 +109,7 @@ class Game(private val book: Book) {
     fun bomb(side: Int = if (ruined % 2 == 0) 1 else -1) {
         if (demo || number == 0 || phase != Phase.POSE || !scene.bomb(side)) return
         meddled = true
+        friend = true
         on(News.BOMB)
     }
 

@@ -67,7 +67,7 @@ const val BOMB = 75
 const val NERVE = 15
 
 /** So often a friend can do that in one picture. */
-const val BOMBS = 2
+const val BOMBS = 3
 
 /** The face of the photobomber: up from below, the silliest there is, and gone. */
 fun bombFace(shot: Shot): Face {
@@ -107,6 +107,14 @@ fun Group.fine(shot: Shot) = !shot.bombed && guests.indices.all { flaw(it, shot)
 
 /** Whether somebody looks good, and not only just: a poke would be for nothing. */
 fun Group.content(guest: Int, shot: Shot) = flaw(guest, shot) == null && (call == Call.JUMP || face(guest, shot)[WORRY] < 0.25)
+
+/** How much is left of the time that a poke is good for, from 1 to 0. Those who jump come down soon enough. */
+fun Group.rest(guest: Int, shot: Shot): Double {
+    val who = guests[guest].who
+    val poked = shot.pokes[guest]
+    if (poked == NEVER || guest in shot.cross) return 0.0
+    return (1 - (poked / SECOND.toDouble() - who.hears - who.warms) / who.holds).coerceIn(0.0, 1.0)
+}
 
 /** A finger that comes a bit too late isn't: the camera takes the best of a few moments, as real ones do. */
 const val KIND = 9

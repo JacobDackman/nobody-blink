@@ -121,9 +121,9 @@ class SceneTest {
     }
 
     @Test
-    fun aFriendChoosesTheSideAndHasTwoTries() {
+    fun aFriendChoosesTheSideAndHasAFewTries() {
         val scene = Scene(cast(3, 1))
-        for (side in listOf(1, -1)) {
+        for (side in listOf(1, -1, -1)) {
             assertTrue(scene.bomb(side))
             repeat(BOMB) { assertNull(scene.step()); if (scene.bomb > 0) assertEquals(side, scene.shot.side) }
             repeat(NERVE + 2) { scene.step() }

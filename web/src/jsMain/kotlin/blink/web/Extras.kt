@@ -84,10 +84,13 @@ fun Pen.ghost(group: Group, places: List<Place>, faces: List<Face>, part: Double
     }
 }
 
-/** What a camera draws around a face that it likes. [new] is 1 when it has just found it, [last] says that it won't stay for long. */
-fun Pen.focus(x: Double, y: Double, r: Double, new: Double, last: Boolean, all: Boolean) {
+/**
+ * What a camera draws around a face that it likes. [new] is 1 when it has just found it. The frame opens as [rest] runs out,
+ * and changes color for the [last] moments, or when the camera likes them [all].
+ */
+fun Pen.focus(x: Double, y: Double, r: Double, new: Double, rest: Double, last: Boolean, all: Boolean) {
     val q = r * (0.93 + 0.6 * new)
-    val arm = q * 0.4
+    val arm = q * (0.26 + 0.74 * rest)
     for ((color, wide) in listOf(INK to r * 0.19, (if (all) "#ffffff" else if (last) GOLD else "#3df08a") to r * if (all) 0.13 else 0.09)) line(color, wide) {
         for (sx in listOf(-1, 1)) for (sy in listOf(-1, 1)) {
             moveTo(x + sx * q, y + sy * (q - arm))
@@ -106,7 +109,7 @@ fun Pen.gap(p: Place, wide: Double) = at(p.x, p.y, p.scale) {
 
 /** Sleeps, and [n] more pokes are needed. */
 fun Pen.zzz(x: Double, y: Double, r: Double, n: Int, t: Double) {
-    for (k in 0 until n) words("z", x + r * (0.75 + k * 0.42), y - r * (0.75 + k * 0.42) + sin(t * 3 + k) * r * 0.07, r * (0.62 + k * 0.2), "#ffffff", INK, 0.12)
+    for (k in 0 until n) words("z", x + r * (0.6 + k * 0.3), y - r * (0.75 + k * 0.36) + sin(t * 3 + k) * r * 0.07, r * (0.5 + k * 0.14), "#ffffff", INK, 0.12)
 }
 
 /** How far somebody is who takes more than one poke. */

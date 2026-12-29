@@ -19,7 +19,7 @@ private val RUNNER = Slot(Habit.RUN, 0.05, 0.42, 2.2)
 /** Shy. Has to be fetched, and then stays for a while. */
 private val SHY = Slot(Habit.RUN, 0.0, 0.1, 5.0)
 
-private val BABY = Slot(Habit.CRY, 0.0, 0.15, 5.0, need = 10)
+private val BABY = Slot(Habit.CRY, 0.0, 0.15, 5.0, need = 8)
 private val CLOWN = Slot(null, 0.03, 0.12, 2.3, Call.SILLY)
 private val SLEEPER = Slot(null, 0.03, 0.12, 2.1, Call.NAP)
 

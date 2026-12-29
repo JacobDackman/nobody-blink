@@ -27,8 +27,11 @@ enum class Touch { NOTHING, POKE, NUDGE, CROSS, SHOO, BONK }
 /** Where a pigeon is on its way: [near] is 1 on the face of [guest]. */
 class Wings(val guest: Int, val near: Double, val side: Int)
 
-/** Everything that happens in front of the camera until it takes its picture, which it does as soon as everybody looks good. */
-class Scene(val group: Group, private val patient: Boolean = false) {
+/**
+ * Everything that happens in front of the camera until it takes its picture, which it does as soon as everybody looks good.
+ * Whoever plays [alone] sometimes meets a stranger. With a friend, that's what the friend is for.
+ */
+class Scene(val group: Group, private val patient: Boolean = false, private val alone: Boolean = true) {
     /** Since the group came in. */
     var tick = 0
         private set
@@ -141,7 +144,7 @@ class Scene(val group: Group, private val patient: Boolean = false) {
     /** The next tick. Gives back the picture, once there is one. */
     fun step(): Shot? {
         tick++
-        if (tick in group.entrances && bomb == 0) bombAt = tick
+        if (alone && tick in group.entrances && bomb == 0) bombAt = tick
         val now = shot
         good = if (due != Int.MAX_VALUE && group.fine(now)) good + 1 else 0
         // What a code can keep.

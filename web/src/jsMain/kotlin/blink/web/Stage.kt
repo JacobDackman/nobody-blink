@@ -132,7 +132,7 @@ fun bombPlace(group: Group, shot: Shot, width: Double, height: Double, places: L
 fun Pen.bomber(group: Group, shot: Shot, width: Double, height: Double, places: List<Place>, dark: Boolean = false) {
     if (shot.bomb == 0) return
     val p = bombPlace(group, shot, width, height, places)
-    at(p.x, p.y, p.scale) { figure(look(group.bomber), bombFace(shot), Habit.HOP, p.lift, dark) }
+    at(p.x, p.y, p.scale) { figure(look(group.bomber).copy(number = 0), bombFace(shot), Habit.HOP, p.lift, dark) }
 }
 
 fun Pen.group(group: Group, places: List<Place>, faces: List<Face>, dark: Boolean = false) {

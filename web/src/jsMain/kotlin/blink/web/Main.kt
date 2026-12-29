@@ -73,7 +73,8 @@ fun main() {
     window.addEventListener("pointerdown", {
         it as PointerEvent
         if (!open() && !onButton(it.target)) {
-            if (game.phase == Phase.TITLE || game.demo) { game.fingers = true; screen.keys = false }
+            // Whoever has a finger on the screen plays, and the keyboard is the friend's.
+            if (game.phase != Phase.ALBUM) { game.fingers = true; screen.keys = false }
             val on = screen.hit(it.clientX.toDouble(), it.clientY.toDouble())
             if (!screen.grab(it.pointerId, on, it.clientX.toDouble(), it.clientY.toDouble())) game.poke(on)
         }
