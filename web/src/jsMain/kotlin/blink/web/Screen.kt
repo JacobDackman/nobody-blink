@@ -175,19 +175,30 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
         focus(scene, shot)
         if (game.phase == Phase.POSE && game.group.special == Special.REUNION) tag()
         pen.bomber(game.group, shot, width, height, now, dark)
-        if (shot.bombed) {
-            val (x, y, r) = spot(game.group, bombPlace(game.group, shot, width, height, now), bombFace(shot))
-            lurked = Lurk(x, y, r, time)
-            // A friend who has been sent away before doesn't let go at once.
-            if (scene.grip > 0 && scene.invited && scene.bombs < BOMBS - 1) label("${scene.grip} more!".takeIf { scene.grip < GRIP } ?: "$GRIP pokes!", x, y - r * 1.5, r * 0.5, "#ff8a1f", -0.06)
-            // Nobody has touched a key, so it has to be said who this is.
-            // On their own shirt, because the faces around are what everybody looks at.
-            if (!scene.invited) label("stranger!", x.coerceIn(r * 1.4, width - r * 1.4), min(y + r * 1.6, height - r * 0.3), r * 0.5, RED, -0.06)
-        }
+        if (shot.bombed) intruder(scene, shot)
         // With two rows it would point at somebody's face, and the key itself has to do.
         if (keys && chosen in now.indices && picks && now.maxOf { it.y } - now.minOf { it.y } < 40 * now[0].scale) now.first { it.key == chosen + 1 }.let { p -> spot(game.group, p, faces[p.guest]).let { (x, y, r) -> pen.arrow(x, max(y - r * 1.5, roof(x, r) + 50 * p.scale), p.scale) } }
         for (p in pows) pen.pow(p.x, p.y, min(width, height) / 720, time - p.at)
         pows.removeAll { time - it.at > 0.3 }
+        guide(scene, shot)
+        if (game.phase == Phase.POSE) remarks(scene, shot)
+        for (w in words) if (time - w.at < w.lasts) (time - w.at).let { t -> pen.words(w.text, w.x, max(w.y - 60 * t * min(width, height) / 720, roof(w.x, 50.0) + 40 * min(width, height) / 720), 44 * ease(t, 0.0, 0.1) * min(width, height) / 720, RED, "#ffffff", -0.12) }
+        words.removeAll { time - it.at > it.lasts }
+    }
+
+    /** What there is to say about whoever is in the way. */
+    private fun intruder(scene: Scene, shot: Shot) {
+        val (x, y, r) = spot(game.group, bombPlace(game.group, shot, width, height, now), bombFace(shot))
+        lurked = Lurk(x, y, r, time)
+        // A friend who has been sent away before doesn't let go at once.
+        if (scene.grip > 0 && scene.invited && scene.bombs < BOMBS - 1) label("${scene.grip} more!".takeIf { scene.grip < GRIP } ?: "$GRIP pokes!", x, y - r * 1.5, r * 0.5, "#ff8a1f", -0.06)
+        // Nobody has touched a key, so it has to be said who this is.
+        // On their own shirt, because the faces around are what everybody looks at.
+        if (!scene.invited) label("stranger!", x.coerceIn(r * 1.4, width - r * 1.4), min(y + r * 1.6, floor(r * 0.5)), r * 0.5, RED, -0.06)
+    }
+
+    /** A hand that shows what to do, as long as nobody has done it. */
+    private fun guide(scene: Scene, shot: Shot) {
         pointing = false
         if (game.number == 0 || game.demo) finger()
         else if (game.group.giant && scene.part(0) == 0.0 && scene.tick > ARRIVAL + 20) {
@@ -219,15 +230,17 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
             val (x, y, r) = spot(game.group, now[0], faces[now[0].guest])
             pen.finger(x + r * 0.6 * sin(time * 9), y + r * 0.2, r / 78)
         }
+    }
+
+    /** What some of them have to say for themselves. */
+    private fun remarks(scene: Scene, shot: Shot) {
         // Some have to think about it first, and until then it looks as if nothing had happened.
-        if (game.phase == Phase.POSE) for (p in now) game.group.guests[p.guest].who.let { who ->
+        for (p in now) game.group.guests[p.guest].who.let { who ->
             val t = shot.pokes[p.guest] / SECOND.toDouble()
             if (who.hears > 0.3 && t < who.hears && p.guest !in shot.cross) spot(game.group, p, faces[p.guest]).let { (x, y, r) -> label("hmm" + ".".repeat(1 + (t * 6).toInt() % 3), x, y - r * 1.25, r * 0.5, INK, -0.04) }
         }
         // Whoever hides would like to be asked out.
-        if (game.phase == Phase.POSE && scene.tick > ARRIVAL) for (p in now) if (game.group.flaw(p.guest, shot) == Flaw.HIDDEN) spot(game.group, p, faces[p.guest]).let { (x, y, r) -> label("can't see!", x, y - r * 1.35, r * 0.42, INK, 0.05) }
-        for (w in words) if (time - w.at < w.lasts) (time - w.at).let { t -> pen.words(w.text, w.x, max(w.y - 60 * t * min(width, height) / 720, roof(w.x, 50.0) + 40 * min(width, height) / 720), 44 * ease(t, 0.0, 0.1) * min(width, height) / 720, RED, "#ffffff", -0.12) }
-        words.removeAll { time - it.at > it.lasts }
+        if (scene.tick > ARRIVAL) for (p in now) if (game.group.flaw(p.guest, shot) == Flaw.HIDDEN) spot(game.group, p, faces[p.guest]).let { (x, y, r) -> label("can't see!", x, y - r * 1.35, r * 0.42, INK, 0.05) }
     }
 
     /** Down to where the boxes and the words at the top of the page reach, for something at [x] that is [half] as wide on each side. */
@@ -238,6 +251,9 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
         if (game.phase == Phase.TITLE) return height * if (upright) 0.36 else 0.235
         return if (upright) rim + 16 * u else if (x - half < rim + 15 * u || x + half > width - rim - 17 * u) rim + 9.5 * u else 7.5 * u
     }
+
+    /** So low a word of this [size] can be and still be read. On an upright screen the clock is as wide as the page. */
+    private fun floor(size: Double) = height - if (height > width) height * 0.034 + 4.9 * min(width * 0.02, height * 0.0115) + size * 0.7 else size * 0.6
 
     private class Label(val x: Double, val y: Double, val half: Double, val size: Double) {
         fun meets(o: Label) = abs(x - o.x) < half + o.half && abs(y - o.y) < (size + o.size) * 0.5
@@ -476,15 +492,27 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
         picks = false
         if (now.size != faces.size || game.phase != Phase.TITLE && game.phase != Phase.POSE) return null
         val shot = game.scene.shot
-        for (w in game.scene.wings) if (w.near > 0.4) w.spot(game.group, now, faces).let { (bx, by, r) -> if (near(x - bx, y - by, r * 1.35)) return Pigeon(w.guest) }
-        // Nobody can hit what can't be seen yet.
+        val bomber = if (shot.bombed && game.scene.bomb >= SIGHT) spot(game.group, bombPlace(game.group, shot, width, height, now), bombFace(shot)) else null
+        for (w in game.scene.wings) if (w.near > 0.4) w.spot(game.group, now, faces).let { (bx, by, r) ->
+            // Beside a pie or a pigeon, the photobomber is meant if their face is closer.
+            val closer = bomber != null && near(x - bomber.first, y - bomber.second, hypot(x - bx, y - by))
+            if (near(x - bx, y - by, r * 1.35) && !closer) return Pigeon(w.guest)
+        }
+        // Nobody can hit what can't be seen yet, so a finger that was quicker than that meant somebody else.
+        if (shot.bombed && bomber == null) someone(x, y)?.let { return it }
         if (shot.bombed) {
-            val (bx, by, r) = spot(game.group, bombPlace(game.group, shot, width, height, now), bombFace(shot))
+            val (bx, by, r) = bomber ?: spot(game.group, bombPlace(game.group, shot, width, height, now), bombFace(shot))
             if (abs(x - bx) < r * 1.35 && y > by - r * 1.4) return Bomber
         } else if (lurked.let { time - it.at < 0.45 && abs(x - it.x) < it.r * 1.35 && y > it.y - it.r * 1.4 }) {
             // Whoever was there a moment ago was meant, and not somebody behind them.
             return Bomber
         }
+        return someone(x, y)
+    }
+
+    /** Whoever is there, or as good as there. */
+    private fun someone(x: Double, y: Double): Target? {
+        val shot = game.scene.shot
         // Those in front first.
         for (p in now.reversed()) {
             val look = game.group.guests[p.guest].look
@@ -702,9 +730,10 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
         find("goal").classList.toggle("won", beaten)
         say("friend", when {
             game.eager -> "Wait for the next one!"
-            game.ruined > 0 -> "Ruined: ${game.ruined} = ★ ${game.ruined * Game.SPOILS}"
-            game.tries > 1 || game.tries > 0 && touches -> "Late is better!"
-            game.tries > 0 -> "Keys pick the spot"
+            game.phase == Phase.POSE && game.since - game.refused < 45 -> if (game.scene.bombs == 0) "No more this time!" else "Not yet!"
+            game.spoils > 0 -> "Your friend: ★ ${game.spoils}"
+            game.tries > 1 || game.tries > 0 && touches -> "Two left? Press!"
+            game.tries > 0 -> if (game.fingers && pads < 2) "Keys pick the spot" else "Two left? Press!"
             else -> "Friend? Ruin it!"
         })
         // Nobody there to press it.
@@ -718,15 +747,15 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
             game.print.crown -> "What a film!"
             game.print.perfect -> "Perfect! +${game.print.stars - game.print.bonus}"
             game.number == 0 -> "Once more!"
-            game.print.good == game.print.faces -> if (game.sabotaged) "★ ${Game.SPOILS} for your friend!" else "Photobombed!"
+            game.print.good == game.print.faces -> if (game.sabotaged) "★ ${game.prize} for your friend!" else "Photobombed!"
             else -> "Time's up! ${game.print.good} of ${game.print.faces}"
         })
         val gift = if (open) gift(game.row) else 0
         // Everything that makes the stars go up.
         val more = if (!open || t < 1.0 || !game.print.perfect) emptyList() else listOfNotNull("Fast! +${game.print.bonus}".takeIf { game.print.bonus > 0 }, "${game.row} in a row! +$gift".takeIf { gift > 0 }, "And a ghost!".takeIf { game.print.haunted })
-        val theirs = open && t > 2.1 && game.sabotaged && game.number > 0 && game.print.good < game.print.faces
-        say("fast", if (theirs) "★ ${Game.SPOILS} for your friend!" else more.takeLast(2).joinToString("\n"))
-        say("go", if (game.demo || game.parade) "Touch to play!" else if (game.rival != null) "Your friend's turn!" else if (pads > 0) "Poke somebody, or press A!" else "Poke somebody to start!")
+        val theirs = open && t > 2.1 && game.prize > 0 && game.number > 0 && game.print.good < game.print.faces
+        say("fast", if (theirs) "★ ${game.prize} for your friend!" else more.takeLast(2).joinToString("\n"))
+        say("go", if (game.demo || game.parade) "Touch to play!" else if (game.rival != null) "Your friend's turn!" else if (game.rematch.isNotEmpty()) game.rematch else if (pads > 0) "Poke somebody, or press A!" else "Poke somebody to start!")
     }
 
     /** The most stars of today when this game began. */

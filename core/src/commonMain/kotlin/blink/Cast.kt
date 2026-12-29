@@ -181,11 +181,11 @@ private fun twist(seed: Int, n: Int, special: Special?): Twist? {
     val one = ordinary(n) - 1
     val first = pack(TWISTS, seed * 5 + 1, 0)
     fun plan(k: Int) = deal(first, seed * 5 + 1, k)
-    // Nobody finds somebody who hides in the dark, so the light goes out in another group nearby.
+    // Nobody finds somebody who hides in the dark, and nobody sees who dances, so the light goes out in another group nearby.
     val near = (one / TWISTS.size * TWISTS.size).let { it until it + TWISTS.size }
-    fun hides(k: Int) = kind(seed, 3 * k + 3) == Kind.HIDE
+    fun hides(k: Int) = kind(seed, 3 * k + 3).let { it == Kind.HIDE || it == Kind.FREEZE }
     val dark = near.first { plan(it) == Twist.DARK }
-    val other = if (hides(dark)) near.first { !hides(it) } else dark
+    val other = if (hides(dark)) near.firstOrNull { !hides(it) } ?: near.first { kind(seed, 3 * it + 3) != Kind.HIDE } else dark
     return plan(when (one) { dark -> other; other -> dark; else -> one })
 }
 

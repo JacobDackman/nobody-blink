@@ -71,7 +71,10 @@ class Game(private val book: Book) {
 
     /** All that the player has, and all that the other one has: their stars, and some for every picture they have ruined. */
     val mine get() = score + lead
-    val theirs get() = (rival?.score ?: 0) + ruined * SPOILS
+    val theirs get() = (rival?.score ?: 0) + spoils
+
+    /** What the friend at the other button has earned in this round. */
+    val spoils get() = ruined * SPOILS + teased * TEASE
     private var turn = 0
 
     /** For so long everybody on the title has looked good. */
@@ -108,7 +111,7 @@ class Game(private val book: Book) {
     private var touchedAt = 0
 
     /** Whether there is a friend at all. Somebody alone tries a key once, and then never again. */
-    val friend get() = tries > 1 || ruined > 0
+    val friend get() = tries > 1 || spoils > 0
 
     /** How often a friend has come up. */
     var tries = 0
@@ -122,6 +125,14 @@ class Game(private val book: Book) {
     var missed = -9 * SECOND
         private set
 
+    /** The friend's key came too soon after the last time, and did nothing. */
+    var refused = -9 * SECOND
+        private set
+
+    /** The same two play again, and this is who begins. */
+    var rematch = ""
+        private set
+
     /** The first poke for nothing of a game is forgiven. */
     private var warned = false
 
@@ -130,6 +141,13 @@ class Game(private val book: Book) {
 
     /** How many pictures a friend has ruined. */
     var ruined = 0
+        private set
+
+    /** In how many pictures the friend wasn't there any more at the end, but had cost so much time that it went wrong. */
+    private var teased = 0
+
+    /** What the friend gets for the last picture. */
+    var prize = 0
         private set
 
     /** The friend is in the picture. */
@@ -150,7 +168,7 @@ class Game(private val book: Book) {
     /** The other one takes the camera now, and has something to beat. */
     fun swap() {
         val last = round
-        val earned = ruined * SPOILS
+        val earned = spoils
         home()
         rival = last
         lead = earned
@@ -167,6 +185,9 @@ class Game(private val book: Book) {
         prints.clear()
         number = 0
         ruined = 0
+        teased = 0
+        refused = -9 * SECOND
+        rematch = ""
         tries = 0
         warned = false
         fetched = false
@@ -185,6 +206,21 @@ class Game(private val book: Book) {
         touchedAt = 0
         pressed = -9 * SECOND
         missed = -9 * SECOND
+        refused = -9 * SECOND
+    }
+
+    /** Both have had the camera, and want to know it again. Whoever is second knows what there is to beat, so the winner begins. */
+    fun rematch() {
+        val first = if (mine == theirs) "Rematch!" else "Rematch! The winner starts!"
+        home()
+        rematch = first
+    }
+
+    /** Somebody with a phone has seen the title already. The first group waits for a poke all the same. */
+    fun again() {
+        home()
+        enter(group)
+        to(Phase.POSE)
     }
 
     /** A friend has the other button: up comes somebody who has no business in the picture. */
@@ -192,7 +228,8 @@ class Game(private val book: Book) {
         quiet = 0
         if (number == 0) pressed = since
         if (phase == Phase.REVEAL && !demo) missed = since
-        if (demo || number == 0 || phase != Phase.POSE || !scene.bomb(place)) return
+        if (demo || number == 0 || phase != Phase.POSE) return
+        if (!scene.bomb(place)) { refused = since; return }
         tries++
         on(News.BOMB)
     }
@@ -232,6 +269,10 @@ class Game(private val book: Book) {
         prints += Print(number, group, shot)
         sabotaged = shot.bombed && scene.invited
         if (sabotaged) ruined++
+        val lost = number > 0 && !demo && !print.perfect
+        val late = lost && !sabotaged && scene.teased
+        if (late) teased++
+        prize = if (sabotaged) SPOILS else if (late) TEASE else 0
         // The first group is for trying things out. A friend in the picture is worth something to the friend, but only faces that aren't right cost a heart.
         if (print.flaws.any { it != null && !(it == Flaw.BOMB && sabotaged) } && number > 0 && !demo) lives--
         to(Phase.REVEAL)
@@ -291,13 +332,14 @@ class Game(private val book: Book) {
                 // Two who have gone away in the middle of their match won't come back for it.
                 if (rival != null) return if (minOf(since, quiet) > SWAP) home() else Unit
                 val alone = since > ALONE
-                if (alone && turn % (SHOW.size + 1) == SHOW.size) {
+                // Everybody who came today is the second thing to see.
+                if (alone && turn % (SHOW.size + 1) == 1) {
                     turn++
                     if (book.crowd().size >= MANY) { parade = true; to(Phase.TITLE) }
                 } else if (alone) {
                     demo = true
                     clumsy = false
-                    val next = turn++ % (SHOW.size + 1)
+                    val next = (turn++ % (SHOW.size + 1) - 1).coerceAtLeast(0)
                     val what = SHOW[next]
                     if (what == null) {
                         clumsy = next > 0
@@ -342,6 +384,9 @@ class Game(private val book: Book) {
 
         /** So many stars a friend gets for a ruined picture. */
         const val SPOILS = 5
+
+        /** And so many if they had been sent away, but time was up because of them. */
+        const val TEASE = 2
         private const val HINT = 210
         private const val PUZZLED = 100
 
@@ -359,7 +404,7 @@ class Game(private val book: Book) {
         const val PERFECT = 130
 
         /** Whoever has seen a few perfect pictures wants the next group. */
-        const val QUICK = 90
+        const val QUICK = 75
         const val FLAWED = 165
 
         /** A whole film is worth a moment. */

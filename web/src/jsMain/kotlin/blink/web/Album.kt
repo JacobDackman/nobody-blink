@@ -38,9 +38,9 @@ class Album(private val game: Game, private val sound: Sound, private val book: 
         val far = if (game.prints.size == FILM) "The whole film!" else "Picture ${game.prints.size} of $FILM"
         // Two friends have both had the camera now, and all they want to know is who has won.
         say("score", if (rival == null) stars else if (game.mine > game.theirs) "You win!" else if (game.mine == game.theirs) "A draw!" else "Your friend wins!")
-        val end = if (far.endsWith("!")) " " else ". "
-        say("rank", if (rival != null) "${game.mine} to ${game.theirs}" else far + if (book.today.size < 2) "" else end + if (rank == 1) "Best today!" else "Best today: ${book.best().first().score}")
-        say("bombs", if (rival != null) "With photobombs: $score + ${game.lead} to ${rival.score} + ${game.theirs - rival.score}" else if (game.ruined > 0) "Your friend starts with ★ ${game.ruined * Game.SPOILS}" else "")
+        say("rank", if (rival != null) "${game.mine} to ${game.theirs}" else far)
+        val best = if (book.today.size < 2) "" else if (rank == 1) "Best today!" else "Best today: ${book.best().first().score}"
+        say("bombs", if (rival != null) "Photobombs: ${game.lead} to ${game.spoils}" else if (game.spoils > 0) "Your friend starts with ★ ${game.spoils}" else best)
         say("again", if (swaps) "Swap places!" else if (rival != null) "Rematch!" else if (book.home) "Again!" else "Next, please!")
         // The large one gets the room that the others leave, so the page has to be there to measure it.
         document.body!!.setAttribute("data-phase", "album")

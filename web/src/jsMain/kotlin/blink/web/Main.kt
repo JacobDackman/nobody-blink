@@ -23,9 +23,10 @@ fun main() {
     game.on = screen::news
     screen.news(News.HOME)
     if (window.location.search == "?check") window.asDynamic().game = { insight(game, screen) }
-    val next = { if (screen.album.swaps) game.swap() else game.home() }
+    val next = { if (screen.album.swaps) game.swap() else if (game.rival != null) game.rematch() else if (book.home) game.again() else game.home() }
     buttons(game, screen, sound, next)
     staff(game, book, screen)
+    awake()
     Round.decode(window.location.hash.drop(1))?.let(screen.album::theirs)
     run(game, screen, sound, Input(game, screen, next))
 }

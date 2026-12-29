@@ -10,6 +10,9 @@ private const val WHITE = "#fffdf6"
 private const val MOUTH = "#5a1531"
 private const val PINK = "#ff7d92"
 
+/** Somebody in the dark, just light enough to see where they are. */
+private const val GLOOM = "#43376f"
+
 /** Draws one guest with the feet at 0, 0. In the [dark] there are only eyes and teeth. */
 fun Pen.figure(look: Look, face: Face, habit: Habit?, lift: Double = look.height * 0.42, dark: Boolean = false) {
     lineJoin = CanvasLineJoin.ROUND
@@ -22,11 +25,11 @@ fun Pen.figure(look: Look, face: Face, habit: Habit?, lift: Double = look.height
     val s = face[STRETCH]
     scale(1 - s * 0.55, 1 + s)
     if (dark) {
-        inked("#231b41", LINE) { outline(look, face[PUFF]) }
+        inked(GLOOM, LINE) { outline(look, face[PUFF]) }
         translate(0.0, -(look.height - look.head))
         rotate(face[ROLL])
         mouth(look, face)
-        for (side in listOf(-1, 1)) eye(look, face, side, "#231b41")
+        for (side in listOf(-1, 1)) eye(look, face, side, GLOOM)
         bubble(look, face)
         return restore()
     }

@@ -22,16 +22,28 @@ fun mash(group: Group): Shot {
     }
 }
 
-/** Pokes whoever looks wrong. */
-fun play(group: Group, hand: Hand, rng: Rng): Shot {
-    val scene = Scene(group)
+/** A friend at the other key, who comes up as soon as they see that no more than [left] are still wrong, and what came of it. */
+class Friend(val name: String, val left: Int) {
+    var ruined = 0
+    var delayed = 0
+}
+
+val FRIENDS = listOf(Friend("at once", 9), Friend("early", 2), Friend("late", 1), Friend("last moment", 0))
+
+/** Pokes whoever looks wrong, and [friend] is in the way. */
+fun play(group: Group, hand: Hand, rng: Rng, friend: Friend? = null, picture: Int = 0): Shot {
+    val scene = Scene(group, alone = friend == null)
     val seen = ArrayDeque<Shot>()
     val hit = IntArray(group.guests.size) { -1000 }
     var next = 24 + hand.late
     while (true) {
-        scene.step()?.let { return it }
+        scene.step()?.let {
+            if (friend != null && picture > 0) if (it.bombed && scene.invited) friend.ruined++ else if (!group.pretty(it) && scene.teased) friend.delayed++
+            return it
+        }
         seen += scene.shot
         if (seen.size > hand.late) seen.removeFirst()
+        if (friend != null && picture > 0 && scene.tick > ARRIVAL + hand.late && group.guests.indices.count { group.flaw(it, seen.first()) != null } <= friend.left) scene.bomb(rng.below(PLACES))
         if (scene.tick < next) continue
         next = scene.tick + hand.every + rng.below(5) - 2
         val then = seen.first()
@@ -59,7 +71,32 @@ private val Group.kind get() = special?.name?.lowercase() ?: guests.firstOrNull 
 /** Of the pictures of one kind, how many there were and how many went wrong: early, in the middle and late in a round. */
 private class Tally(val seen: IntArray = IntArray(3), val missed: IntArray = IntArray(3))
 
-fun main() = HANDS.parallelStream().map { hand ->
+fun main() {
+    alone()
+    together()
+}
+
+/** Everybody plays against each of the three friends. */
+private fun together() = HANDS.filter { it.late > 0 }.flatMap { hand -> FRIENDS.map { hand to it } }.parallelStream().map { (hand, kind) ->
+    var pictures = 0
+    val rounds = (1..200).map { seed ->
+        val friend = Friend(kind.name, kind.left)
+        val rng = Rng(seed * 31)
+        var lives = 3
+        var n = 0
+        while (lives > 0 && n < FILM) {
+            val group = cast(seed, n)
+            val shot = play(group, hand, rng, friend, n)
+            if (n > 0 && group.guests.indices.any { group.flaw(it, shot) != null }) lives--
+            n++
+        }
+        pictures += n
+        friend
+    }
+    "${hand.name} against a friend who comes ${kind.name}: ${(pictures / 200.0).roundToInt()} pictures, ${rounds.sumOf { it.ruined } / 200.0} ruined and ${rounds.sumOf { it.delayed } / 200.0} delayed"
+}.toList().forEach(::println)
+
+private fun alone() = HANDS.parallelStream().map { hand ->
     val missed = IntArray(FILM)
     val seen = IntArray(FILM)
     val kinds = sortedMapOf<String, Tally>()
@@ -74,7 +111,8 @@ fun main() = HANDS.parallelStream().map { hand ->
             val group = cast(seed, n)
             val print = Print(n, group, if (hand.late == 0) mash(group) else play(group, hand, rng))
             prints += print
-            ticks += print.shot.at + if (print.perfect) 105 else 200
+            // As long as the page shows the picture, if nobody taps it away.
+            ticks += print.shot.at + if (!print.perfect) 165 else if (n < 3) 130 else 75
             seen[n]++
             val tally = kinds.getOrPut(group.kind) { Tally() }
             tally.seen[n / 8]++

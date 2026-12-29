@@ -47,7 +47,7 @@ function control() {
   /** Everything that was written into pictures, and in which letters. */
   window.written = []
   const write = CanvasRenderingContext2D.prototype.fillText
-  CanvasRenderingContext2D.prototype.fillText = function (t, ...a) { if (written.length < 20000) written.push([String(t), this.font]); return write.call(this, t, ...a) }
+  CanvasRenderingContext2D.prototype.fillText = function (t, ...a) { if (written.length < 20000) { const m = this.getTransform(), k = innerWidth / this.canvas.width; written.push([String(t), this.font, (m.a * a[0] + m.c * a[1] + m.e) * k, (m.b * a[0] + m.d * a[1] + m.f) * k]) } return write.call(this, t, ...a) }
   window.lost = () => document.querySelectorAll('#hearts .lost').length
   window.key = (code, key = code) => window.dispatchEvent(new KeyboardEvent('keydown', { code, key, bubbles: true }))
 }
@@ -59,6 +59,9 @@ const text = (p, id) => answer(p, (id) => document.getElementById(id).textConten
 const same = (is, should, what) => { if (is !== should) throw new Error(`${what}: ${is} instead of ${should}`) }
 const phase = (p) => answer(p, () => phase())
 const seen = (p, id) => answer(p, (id) => document.getElementById(id).checkVisibility(), id)
+
+/** Nobody does anything for so many ticks. Not all of them at once, or a busy machine looks like a page that hangs. */
+async function pass(p, ticks) { for (let i = 0; i < ticks; i += 100) await answer(p, (n) => step(n), Math.min(100, ticks - i)) }
 
 /** Plays well up to group [to], and gives back the phase it ended in. */
 async function well(p, to) {
@@ -79,7 +82,7 @@ async function well(p, to) {
 
 /** Somebody touches only the wall any more, or keys that nobody has, until the album. */
 async function idle(p, keyboard = false) {
-  for (let i = 0; i < 60; i++) if (await answer(p, (keyboard) => { for (let i = 0; i < 10 && phase() !== 'album'; i++) { step(10); if (phase() === 'pose') keyboard ? key('Digit9', '9') : tap(2, innerHeight * 0.4) }; return phase() }, keyboard) === 'album') return
+  for (let i = 0; i < 60; i++) if (await answer(p, (keyboard) => { for (let i = 0; i < 10 && phase() !== 'album'; i++) { step(10); if (phase() === 'pose') keyboard ? key('Digit9', '9') : tap(2, 2) }; return phase() }, keyboard) === 'album') return
   throw new Error('no album')
 }
 
@@ -216,15 +219,24 @@ const checks = {
     same(await answer(p, () => { key('KeyK', 'k'); for (let i = 0; i < 90 && phase() === 'pose'; i++) step(1); return phase() }), 'reveal', 'the camera waits no longer')
     await answer(p, () => step(130))
     same(await text(p, 'verdict'), '★ 5 for your friend!', 'the verdict')
-    same(await text(p, 'friend'), 'Ruined: 1 = ★ 5', 'on the button')
+    same(await text(p, 'friend'), 'Your friend: ★ 5', 'on the button')
     same(await answer(p, () => lost()), 0, 'hearts lost')
     // One key at the start of a picture helps nobody: whoever does nothing loses a heart, and a friend who has gone gets nothing.
-    const nothing = (when) => answer(p, (when) => { for (let i = 0; i < 300 && phase() !== 'pose'; i++) step(1); step(35); tap(2, innerHeight * 0.4); for (let i = 0; i < 1200 && phase() === 'pose'; i++) { if (when === 'early' ? i === 5 : game().left < 20 && !game().bomb) key('KeyK', 'k'); step(1) } step(130) }, when)
+    const nothing = (when) => answer(p, (when) => { for (let i = 0; i < 300 && phase() !== 'pose'; i++) step(1); step(35); tap(2, 2); for (let i = 0; i < 1200 && phase() === 'pose'; i++) { if (when === 'early' ? i === 5 : game().left < 20 && !game().bomb) key('KeyK', 'k'); step(1) } step(130) }, when)
     await nothing('early')
-    same(await answer(p, () => lost()) + await text(p, 'friend'), '1Ruined: 1 = ★ 5', 'after a friend who came too early')
+    same(await answer(p, () => lost()) + await text(p, 'friend'), '1Your friend: ★ 5', 'after a friend who came too early')
+    // Sent away in time, but time was up because of it. That's worth something, too, but less.
+    await answer(p, () => {
+      for (let i = 0; i < 300 && phase() !== 'pose'; i++) step(1)
+      step(35)
+      tap(2, 2)
+      for (let i = 0; i < 1500 && phase() === 'pose'; i++) { if (game().left === 20) { key('KeyK', 'k'); step(15); const b = game().wrong.find((w) => w.flaw === 'photobomb!'); tap(b.x, b.y) } step(1) }
+      step(130)
+    })
+    same(await answer(p, () => lost()) + await text(p, 'friend') + await text(p, 'fast'), '2Your friend: ★ 7★ 2 for your friend!', 'after a friend who was sent away late')
     // Whoever is in the picture gets something, but the faces were wrong anyway.
     await nothing('late')
-    same(await answer(p, () => lost()) + await text(p, 'friend'), '2Ruined: 2 = ★ 10', 'after a friend who came late')
+    same(await answer(p, () => lost()) + await text(p, 'friend'), '3Your friend: ★ 12', 'after a friend who came late')
     same(await text(p, 'fast'), '★ 5 for your friend!', 'the smaller verdict')
   },
 
@@ -232,7 +244,7 @@ const checks = {
     const p = await open()
     await well(p, 2)
     // Twice, because somebody alone tries a key once, too.
-    await answer(p, () => { step(30); key('KeyK', 'k'); step(5); const q = game().wrong[0]; tap(q.x, q.y); step(40); key('KeyG', 'g'); step(5) })
+    await answer(p, () => { step(30); key('KeyK', 'k'); step(20); const q = game().wrong[0]; tap(q.x, q.y); step(40); key('KeyG', 'g'); step(5) })
     await idle(p)
     const score = parseInt(await text(p, 'score'))
     // What the friend has ruined is what the friend starts with.
@@ -245,7 +257,7 @@ const checks = {
     same(await text(p, 'go'), "Your friend's turn!", 'on the title')
     same(await text(p, 'best-what') + await text(p, 'best-score'), 'To beat★ ' + score, 'on the card')
     // They change seats and laugh about the last page, and nothing gets lost.
-    await answer(p, () => { for (let i = 0; i < 180; i++) step(10) })
+    await pass(p, 1800)
     same(await text(p, 'go'), "Your friend's turn!", 'half a minute later')
     // There is always somebody on the title who needs a poke, or nobody knows what to do.
     const rest = await answer(p, () => { let most = 0, now = 0; for (let i = 0; i < 150; i++) { step(10); now = game().wrong.length ? 0 : now + 10; most = Math.max(most, now) }; return most })
@@ -261,19 +273,19 @@ const checks = {
     await idle(p)
     same(await text(p, 'score'), 'You win!', 'the verdict')
     const [mine, theirs] = (await text(p, 'rank')).split(' to ').map(Number)
-    if (!(mine > theirs) || !/^With photobombs: \d+ \+ \d+ to \d+ \+ \d+$/.test(await text(p, 'bombs'))) throw new Error('the numbers: ' + await text(p, 'rank') + ', ' + await text(p, 'bombs'))
+    if (!(mine > theirs) || !/^Photobombs: \d+ to \d+$/.test(await text(p, 'bombs'))) throw new Error('the numbers: ' + await text(p, 'rank') + ', ' + await text(p, 'bombs'))
     same(await text(p, 'again'), 'Rematch!', 'the button')
     await answer(p, () => step(100))
     await p.locator('#again').click({ noWaitAfter: true })
     await answer(p, () => step(5))
-    same(await text(p, 'go'), 'Poke somebody to start!', 'after both have played')
+    same(await text(p, 'go'), 'Rematch! The winner starts!', 'after both have played')
     // Whoever goes away in the middle of the match leaves a title for everybody.
     await well(p, 2)
-    await answer(p, () => { step(30); key('KeyK', 'k'); step(5); const q = game().wrong[0]; tap(q.x, q.y); step(40); key('KeyG', 'g'); step(5) })
+    await answer(p, () => { step(30); key('KeyK', 'k'); step(20); const q = game().wrong[0]; tap(q.x, q.y); step(40); key('KeyG', 'g'); step(5) })
     await idle(p)
     await answer(p, () => step(100))
     await p.locator('#again').click({ noWaitAfter: true })
-    await answer(p, () => { for (let i = 0; i < 8; i++) step(500) })
+    await pass(p, 4000)
     if (await text(p, 'go') === "Your friend's turn!") throw new Error('the match is still open')
   },
 
@@ -281,9 +293,9 @@ const checks = {
     for (const n of [0, 1, 3]) {
       const p = await open()
       if (n) await well(p, n)
-      else await answer(p, () => { tap(2, innerHeight * 0.4); const f = game().faces[0]; tap(f.x, f.y); step(5) })
+      else await answer(p, () => { tap(2, 2); const f = game().faces[0]; tap(f.x, f.y); step(5) })
       same(await phase(p), 'pose', 'after a poke')
-      await answer(p, () => { for (let i = 0; i < 125; i++) step(10) })
+      await pass(p, 1250)
       same(await answer(p, () => phase() + game().number), 'title0', '20 seconds after somebody left picture ' + (n + 1))
       await p.close()
     }
@@ -378,6 +390,10 @@ const checks = {
       await answer(p, () => { const q = game().wrong[0]; finger('pointerdown', q.x, q.y); for (let i = 1; i < 40; i++) { finger('pointermove', q.x + 30 * Math.sin(i / 2), q.y); step(1) } finger('pointerup', q.x, q.y); step(3) })
       const left = await yuck()
       if (left >= all) throw new Error(`${left} of ${all} pies are left`)
+      // A photobomber beside a pie. Whoever pokes them in the face means them.
+      if (!device) for (const [code, pokes] of [['KeyK', 1], ['KeyP', 2], ['KeyQ', 2]]) {
+        same(await answer(p, ([code, pokes]) => { key(code, code[3].toLowerCase()); step(20); const was = game().bomb; for (let i = 0; i < pokes; i++) { const b = game().wrong.find((w) => w.flaw === 'photobomb!'); if (b) tap(b.x, b.y); step(3) } step(20); const left = game().bomb; step(60); return (was > 0) + ' ' + left }, [code, pokes]), 'true 0', 'a photobomber beside a pie, ' + code)
+      }
       await p.close()
       const o = await open('', device)
       for (let n = 4; await answer(o, () => game().special) !== 'SPY'; n++) await well(o, n)
@@ -391,7 +407,7 @@ const checks = {
 
   async 'an empty booth shows what to do, and goes back to its title'(open) {
     const p = await open()
-    await answer(p, () => { for (let i = 0; i < 70; i++) step(10) })
+    await pass(p, 700)
     same(await answer(p, () => document.body.classList.contains('demo')), true, 'the camera plays by itself')
     // Whoever comes along gets the title first.
     await answer(p, () => { tap(innerWidth / 2, innerHeight / 2); step(5) })
@@ -400,16 +416,16 @@ const checks = {
     await well(p, 1)
     await idle(p)
     // The last page stays for a minute.
-    await answer(p, () => { for (let i = 0; i < 50; i++) step(10) })
+    await pass(p, 500)
     same(await phase(p), 'album', 'a few seconds after the end')
-    for (let i = 0; i < 4; i++) await answer(p, () => { for (let i = 0; i < 65; i++) step(10) })
+    await pass(p, 2600)
     // Somebody is still there and looks at a picture, so the minute starts again.
     await p.locator('#prints figure').first().click({ noWaitAfter: true })
-    for (let i = 0; i < 4; i++) await answer(p, () => { for (let i = 0; i < 65; i++) step(10) })
+    await pass(p, 2600)
     same(await phase(p) + await seen(p, 'large'), 'albumtrue', 'less than a minute after the last touch')
-    for (let i = 0; i < 2; i++) await answer(p, () => { for (let i = 0; i < 65; i++) step(10) })
+    await pass(p, 1300)
     same(await phase(p) + await seen(p, 'large'), 'titlefalse', 'a minute after the last touch, and the picture is gone, too')
-    for (let i = 0; i < 6; i++) await answer(p, () => { for (let i = 0; i < 50; i++) step(10) })
+    await pass(p, 3000)
     same(await phase(p), 'title', 'and a while later')
   },
 
@@ -468,6 +484,8 @@ const checks = {
         if (await well(p, n) === 'album') break
         await answer(p, () => step(30))
         await look('group ' + n)
+        const under = await answer(p, () => { const c = document.getElementById('clock').getBoundingClientRect(); return c.width > 0 && written.some(([t, , x, y]) => t === 'stranger!' && y > c.top && x > c.left && x < c.right) })
+        if (under) throw new Error(`the stranger's name is behind the clock at ${width}x${height}`)
       }
       await idle(p)
       await p.waitForTimeout(900)
@@ -477,9 +495,24 @@ const checks = {
         for (const [i, a] of parts) for (const [j, b] of parts) if (i < j && a.left < b.right - 6 && b.left < a.right - 6 && a.top < b.bottom - 6 && b.top < a.bottom - 6) return i + ' lies on ' + j
       })
       if (off) throw new Error(`album at ${width}x${height}: ${off}`)
+      // The longest that can stand there, each in one line and in nobody's way.
+      const long = await answer(p, () => {
+        const ids = ['score', 'rank', 'bombs'], all = [['Your friend wins!', '388 to 401', 'Photobombs: 25 to 30'], ['401 stars', 'Picture 19 of 24', 'Your friend starts with ★ 25'], ['401 stars', 'The whole film!', 'Best today: 401']]
+        const was = ids.map((id) => document.getElementById(id).textContent)
+        const button = document.getElementById('again').getBoundingClientRect()
+        let bad = ''
+        for (const words of all) {
+          ids.forEach((id, i) => { document.getElementById(id).textContent = words[i] })
+          for (const id of ids) { const range = document.createRange(); range.selectNodeContents(document.getElementById(id)); const r = range.getBoundingClientRect(); if (range.getClientRects().length > 1 || r.right > innerWidth || r.right > button.left && r.left < button.right && r.bottom > button.top + 4 && r.top < button.bottom - 4) bad ||= document.getElementById(id).textContent }
+        }
+        ids.forEach((id, i) => { document.getElementById(id).textContent = was[i] })
+        return bad
+      })
+      if (long) throw new Error(`no room at ${width}x${height} for "${long}"`)
       // With the best of today, and with somebody to beat.
       await answer(p, () => { step(100); document.getElementById('again').click(); step(5) })
-      await title('title with the best')
+      // A phone goes straight on.
+      if (await phase(p) === 'title') await title('title with the best')
       await p.close()
     }))
   },
@@ -552,7 +585,7 @@ const checks = {
     await p.locator('#staff-crowd').click({ noWaitAfter: true })
     same(await seen(p, 'crowd'), true, 'everybody who came')
     // Somebody has left it on the screen. It has a password in front of it, and that must not be the way around it.
-    for (let i = 0; i < 8; i++) await answer(p, () => { for (let i = 0; i < 50; i++) step(10) })
+    await pass(p, 4000)
     same(await seen(p, 'crowd'), false, 'everybody after a minute')
     await hold()
     await p.fill('#ask-key', '1234')
@@ -568,7 +601,7 @@ const checks = {
     if (!(await text(p, 'staff-count')).startsWith('Today: 0. In all: 0.')) throw new Error(await text(p, 'staff-count'))
     same(await p.locator('#staff-crowd').isDisabled(), true, 'a picture of nobody')
     // Somebody has called the staff away.
-    for (let i = 0; i < 8; i++) await answer(p, () => { for (let i = 0; i < 50; i++) step(10) })
+    await pass(p, 4000)
     same(await seen(p, 'staff'), false, 'the panel after a minute')
   },
 

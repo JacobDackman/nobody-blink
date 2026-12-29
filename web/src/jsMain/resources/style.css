@@ -820,7 +820,7 @@ body:not(.ready) #album button {
   }
   #album header {
     grid-area: 1/1;
-    padding-right: calc(var(--u) * 30);
+    padding-right: calc(var(--u) * 27);
     min-height: calc(var(--u) * 7);
     align-content: center;
     row-gap: 0;
@@ -832,6 +832,10 @@ body:not(.ready) #album button {
   #again {
     grid-area: 1/1;
     justify-self: end;
+    font-size: calc(var(--u) * 3.1);
+  }
+  #album h2 {
+    font-size: calc(var(--u) * 4.2);
   }
   #prints {
     grid-template: repeat(3, minmax(0, 1fr)) / repeat(2, minmax(0, 1fr));

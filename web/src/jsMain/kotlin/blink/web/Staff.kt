@@ -70,6 +70,7 @@ fun staff(game: Game, book: Book, screen: Screen) {
         game.home()
     }
     click("staff-close", ::close)
+    click("staff-full", ::full)
     window.addEventListener("keydown", {
         if ((it as KeyboardEvent).code == "Escape") when (body.getAttribute("data-page")) {
             "ask" -> open(null)

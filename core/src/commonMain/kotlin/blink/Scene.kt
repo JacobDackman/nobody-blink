@@ -13,7 +13,7 @@ const val SURE = 18
 const val HEED = 36
 
 /** When only the photobomber is in the way, the camera waits no longer than this. */
-const val TRAP = 60
+const val TRAP = 44
 
 /** However late somebody comes up, there is still so much time to see them and to do something about it. */
 const val CHANCE = 75
@@ -22,7 +22,7 @@ const val CHANCE = 75
 private const val TWICE = 16
 
 /** Nobody can see something and stop their finger any faster. */
-private const val SIGHT = 14
+const val SIGHT = 14
 
 /** Whoever has just chased a pigeon off a face didn't mean the face. */
 private const val SLIP = 30
@@ -38,6 +38,9 @@ enum class Touch { NOTHING, POKE, NUDGE, WARN, CROSS, SHOO, WIPE, BONK, CLING }
 
 /** The first time a friend comes up, one poke sends them away. After that they hold on, and it takes so many. */
 const val GRIP = 2
+
+/** So long a friend who was sent away is still to blame when time is up. */
+const val TEASED = 2 * SECOND
 
 /** So often a face with a pie in it has to be wiped. */
 const val WIPES = 4
@@ -90,6 +93,12 @@ class Scene(val group: Group, private val patient: Boolean = false, private val 
     /** It is a friend who has come up, and not a stranger. */
     var invited = false
         private set
+
+    /** A friend is around, or has just turned up. The camera takes its time then, because that's what a friend waits for. */
+    private var watched = !alone
+
+    /** Whether a friend has been in the way in the last few seconds. */
+    val teased get() = bombs < BOMBS && tick - gone < TEASED
 
     /** Everybody has looked good at the same time, and they keep it up until the camera has clicked. */
     val sure get() = good > 0
@@ -146,8 +155,8 @@ class Scene(val group: Group, private val patient: Boolean = false, private val 
     /** Down again, faster than they came, or not yet. */
     private fun smack(): Touch {
         early = false
-        trap = 0
         if (grip > 1) return Touch.CLING.also { smacks++ }
+        trap = 0
         bonk()
         return Touch.BONK
     }
@@ -227,6 +236,7 @@ class Scene(val group: Group, private val patient: Boolean = false, private val 
     fun bomb(at: Int = 0): Boolean {
         if (!nerve) return false
         bombs--
+        watched = true
         bombAt = tick
         falling = false
         invited = true
@@ -241,7 +251,10 @@ class Scene(val group: Group, private val patient: Boolean = false, private val 
         if (due != Int.MAX_VALUE) due = maxOf(due, tick + CHANCE)
     }
 
-    /** All of them hold their breath, except those who have been poked for nothing. */
+    /**
+     * All of them hold their breath, except those who have been poked for nothing. A face follows from when it was poked, so whoever
+     * is about to change was poked a tick later than they really were. The picture is drawn from the same numbers.
+     */
     private fun hold() {
         for (g in poked.indices) if (g !in cross && group.flaw(g, shot) != null) poked[g]++
         for (n in landings.indices) if (shooed[n] == NONE && tick >= landings[n].at) shoo(n)
@@ -261,13 +274,15 @@ class Scene(val group: Group, private val patient: Boolean = false, private val 
             place = if ((group.shift + tick) % 2 == 0) 0 else PLACES - 1
         }
         if (early && bomb >= SIGHT) smack()
+        // Whoever has done everything right mustn't lose because something came down in the last second.
+        if (landings.indices.any { shooed[it] == NONE && landings[it].at + FLIGHT == tick }) linger()
         val now = shot
         good = if (due != Int.MAX_VALUE && group.pretty(now)) good + 1 else 0
         if (bomb == 0) { falling = false; early = false }
         trap = if (good > 0 && now.bombed && !falling) trap + 1 else 0
         // What a code can keep.
         if (due == Int.MAX_VALUE && tick > (1 shl Round.TICK_BITS) / 2) tick = 0
-        return if (good >= (if (alone) SURE else HEED) && now.bomb == 0 || trap >= TRAP) now else if (tick >= due && !falling && !coming(now)) group.shoot(now) else null
+        return if (good >= (if (watched) HEED else SURE) && now.bomb == 0 || trap >= TRAP) now else if (tick >= due && !falling && !coming(now)) group.shoot(now) else null
     }
 
     private companion object {

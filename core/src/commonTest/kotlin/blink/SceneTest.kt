@@ -239,7 +239,7 @@ class SceneTest {
     fun aFriendWhoComesTooSoonDoesNotMakeAnybodyGiveUp() {
         val scene = Scene(cast(3, 1), alone = false)
         while (!scene.sure) { scene.help(); assertNull(scene.step()) }
-assertTrue(scene.bomb())
+        assertTrue(scene.bomb())
         assertTrue(scene.invited)
         repeat(TRAP - 5) { assertNull(scene.step()) }
         assertEquals(Touch.BONK, scene.touch(Bomber))
@@ -308,6 +308,51 @@ assertTrue(scene.bomb())
         assertNull(scene.group.flaw(0, scene.shot))
         assertEquals(scene.group.time, scene.left)
         repeat(3000) { assertNull(scene.step()) }
+    }
+
+    @Test
+    fun theCameraWaitsForAFriendFromTheirFirstKeyOn() {
+        fun clicks(friend: Boolean): Int {
+            val scene = Scene(cast(3, 1), alone = true)
+            repeat(ARRIVAL) { scene.step() }
+            if (friend) {
+                assertTrue(scene.bomb())
+                repeat(SIGHT) { scene.step() }
+                assertEquals(Touch.BONK, scene.touch(Bomber))
+            }
+            while (!scene.sure) { scene.help(); assertNull(scene.step()) }
+            return (1..HEED).first { scene.step() != null }
+        }
+        assertTrue(clicks(friend = false) < SURE + 1)
+        assertTrue(clicks(friend = true) >= HEED - 1)
+    }
+
+    @Test
+    fun aFriendIsOnlyToBlameForAShortTime() {
+        val scene = Scene(cast(3, 1), alone = false)
+        repeat(ARRIVAL) { scene.step() }
+        assertFalse(scene.teased)
+        assertTrue(scene.bomb())
+        repeat(SIGHT) { scene.step() }
+        assertTrue(scene.teased)
+        scene.touch(Bomber)
+        val ticks = generateSequence { scene.step() == null && scene.teased }.takeWhile { it }.count()
+        assertTrue(ticks in TEASED - 5..TEASED + 20 || scene.left <= 0, "$ticks")
+    }
+
+    @Test
+    fun aPigeonThatComesLateLeavesTimeForItself() {
+        var late = 0
+        for (seed in 1..300) for (n in 3 until FILM) {
+            val scene = Scene(cast(seed, n), alone = false)
+            for (l in scene.group.landings) {
+                while (scene.tick < l.at + FLIGHT) if (scene.step() != null) break
+                if (scene.tick != l.at + FLIGHT) break
+                assertTrue(scene.left >= CHANCE, "$seed, $n: ${scene.left}")
+                late++
+            }
+        }
+        assertTrue(late > 1000, "$late")
     }
 
     @Test

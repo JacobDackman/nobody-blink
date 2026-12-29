@@ -25,11 +25,11 @@ Made for *Sky's the Limit 2026* by Cloud9 and JetBrains, category Event Mini Gam
 - **It explains itself with one finger.** On the title a hand points at the one who isn't smiling, and pokes them. The first
   group waits for the first poke and can't be lost.
 - **A round takes about a minute and a half, and it always ends.** After 24 pictures the film is full. Simulated players with ordinary hands
-  take 97 seconds on average, quick ones 84 ([docs/hands.txt](docs/hands.txt)). Two friends play one round each, and a round with photobombs is a bit longer.
+  take 88 seconds on average, quick ones 74 ([docs/hands.txt](docs/hands.txt)). Two friends play one round each, and a round with photobombs is a bit longer.
 - **It is a match between two friends.** Any key sends in a photobomber, and where the key sits on the keyboard is where they pop up.
-  If they are in the picture when it goes wrong, they get five stars. If that was all that went wrong, the one at the camera keeps the heart. The second and the third time in one picture they
+  If they are in the picture when it goes wrong, they get five stars, and two if they were sent away but cost too much time. If that was all that went wrong, the one at the camera keeps the heart. The second and the third time in one picture they
   hold on, and it takes two pokes to get rid of them. Then the two swap places, the friend starts with those stars, and there is a score to beat.
-- **It is about your team.** The staff picks the color of the shirts and the name of the event. Every group that comes in wears the color, except for former players, who keep their own. The name is on the title, on
+- **It is about your team.** The staff picks the color of the shirts and the name of the event. Every group that comes in wears the color, except for former players, who keep their own, and the first spies, who come in the wrong one. The name is on the title, on
   the picture of everybody and on the page that the visitor takes home. There is a trophy to lift, too, if all of them would only hold it up at the same time.
 - **Losing is the funny part.** The camera zooms in on the worst face and puts a red circle around it: *nose!* *yawn!* *bleh!*
   That picture gets the most room at the end. Whoever gets the last picture of the film right has that one on the wall instead.
@@ -40,7 +40,7 @@ Made for *Sky's the Limit 2026* by Cloud9 and JetBrains, category Event Mini Gam
   no account, nothing about the player is collected.
 - **It doesn't need the Wi-Fi.** After the first visit the page starts from its own copy. (The visitor's phone needs a
   connection to open the link.)
-- **It fits what is there:** a wide screen, an upright one, a tablet, a phone. The title plays by itself. Whoever walks away in the middle of
+- **It fits what is there:** a wide screen, an upright one, a tablet, a phone. The title plays by itself, and the screen stays awake once somebody has touched it. Whoever walks away in the middle of
   a round leaves a title behind after 20 seconds. The last page and everything that can be opened close a minute after the last touch.
 
 The small sun on the title, held for a second, opens a panel for the staff: the event, the shirts, a password, everybody who came
@@ -64,7 +64,7 @@ Kotlin Multiplatform, no game engine, and no libraries beyond Kotlin's own.
 - **A picture is a few numbers.** Who was there, when the camera clicked, and how long ago each of them had been poked. From that
   every face comes back exactly, on any machine, and that's why six pictures and the worst one fit into a code
   ([`Round.kt`](core/src/commonMain/kotlin/blink/Round.kt)). Only the camera stands elsewhere, because a phone has another shape.
-- **Pokes without looking don't win.** One simulated hand taps everybody in turn and never looks. It gets about 5 pictures and 19 stars, an ordinary one mostly all 24 and
+- **Pokes without looking don't win.** One simulated hand taps everybody in turn and never looks. It gets about 5 pictures and 20 stars, an ordinary one mostly all 24 and
   about 380. A [test](core/src/commonTest/kotlin/blink/SceneTest.kt) makes sure that such pokes get fewer than one group in five right, not counting those that are all about speed, and two checks do it on the real page, one of them with a friend's key in every picture.
 - **The clock is fair.** Nobody gets less than two seconds, a spy who has to be looked for gets more, and the kinds of groups were
   set against each other with the simulated hands.
@@ -84,7 +84,8 @@ You need JDK 21.
 ./gradlew :lab:run         # how simulated people do, group by group
 ```
 
-The browser checks need Node and Playwright: `npm install -g playwright && npx playwright install chromium`.
+The browser checks need Node and Playwright: `npm install -g playwright && npx playwright install chromium`. All 25 take three to four minutes on a machine with four cores. For one of them:
+`node web/check/booth.cjs web/build/site "swap places"`.
 
 The same tasks are in the project as IntelliJ IDEA run configurations: *Build the page*, *Tests*, *Play the page in a browser* and
 *Simulated people*.

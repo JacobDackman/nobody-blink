@@ -9,7 +9,7 @@ What was wrong was repaired before the next round, and nobody played twice. **Th
 they were thinking, and they heard nothing, so this says whether the game is clear, and little about whether it is hectic or loud.
 
 From the first eight rounds, all on December 29, we kept their grades and their complaints, but not their full reports. From round 9 on the reports are here, word for word, only without a folder's path. Round 9: [computer](round-9/computer.md), [phone](round-9/phone.md),
-[two friends](round-9/friends.md). Round 10: [computer](round-10/computer.md), [phone](round-10/phone.md), [two friends](round-10/friends.md). Round 11: [computer](round-11/computer.md), [phone](round-11/phone.md), [two friends](round-11/friends.md). The pictures they name aren't kept. The players before that,
+[two friends](round-9/friends.md). Round 10: [computer](round-10/computer.md), [phone](round-10/phone.md), [two friends](round-10/friends.md). Round 11: [computer](round-11/computer.md), [phone](round-11/phone.md), [two friends](round-11/friends.md). Round 12: [computer](round-12/computer.md), [phone](round-12/phone.md), [two friends](round-12/friends.md). The pictures they name aren't kept. The players before that,
 who saw earlier rules, gave the first minute 3.2 to 4.2.
 
 | Round | Clear: computer / phone / mouse | First minute is fun: computer / phone / mouse / friend | Last game is fun: the same | Would show it to somebody: computer / phone / friend |
@@ -25,8 +25,9 @@ who saw earlier rules, gave the first minute 3.2 to 4.2.
 | 9, after the first audit | 4.0 / 4.0 / 4.2 | 3.5 / 4.0 / 3.9 / 3.4 | 4.0 / 4.4 / 3.6 / 3.2 | 4.0 / 4.3 / 3.8 |
 | 10 | 4.0 / 4.5 / 3.9 | 3.5 / 4.5 / 4.1 / 4.2 | 4.0 / 4.0 / 3.3 / 3.7 | 4.0 / 4.5 / 4.1 |
 | 11 | 4.0 / 4.3 / 4.0 | 4.0 / 4.4 / 4.0 / 3.5 | 4.5 / 4.0 / 4.5 / 2.5 | 4.5 / 4.4 / 4.0 |
+| 12 | 4.3 / 4.3 / 4.4 | 4.4 / 4.5 / 4.2 / 3.8 | 3.5 / 4.3 / 4.1 / 3.4 | 4.3 / 4.6 / 4.2 |
 
-A dash is a grade we didn't keep. Laziness never paid: for each of the fourteen who tried it alone, that game was the worst of the four (15 to
+A dash is a grade we didn't keep. Laziness never paid: for each of the sixteen who tried it alone, that game was the worst of the four (15 to
 82 stars, and 62 to 366 for the others).
 
 ## What they said, and what came of it
@@ -86,8 +87,21 @@ A dash is a grade we didn't keep. Laziness never paid: for each of the fourteen 
 | 11 | Nothing on the last page about the record | *Best today: 278* |
 | 11 | *158 to 114*, and where does that come from? | *With photobombs: 133 + 25 to 104 + 10* |
 | 11 | *Staff: hold this for a second* lies on the words | Above them |
+| 11, 12 | *stranger!* is hidden behind the clock, only "er!" can be read | It stays clear of the clock |
+| 12 | My worst sabotage pays nothing | Two stars for a friend who was sent away and still cost so much time that the picture failed. And the camera waits for the friend a little from the first key on |
+| 12 | My poke disappears in an intruder who is just coming up | For a moment it still counts for the one behind |
+| 12 | A pigeon lands on those who are finished, and time is up | Then there is time to chase it away |
+| 12 | Two and a half seconds of waiting after each picture | A quarter of a second less after a good one from the fourth on |
+| 12 | My key is ignored without a word | *Not yet!* and *No more this time!* |
+| 12 | *Rematch!*, and who has the mouse now? | *The winner starts!* |
+| 12 | The record is hidden under the button | The lines are shorter and the button is smaller |
+| 12 | In the dark I see nothing | The people are lighter than the night |
+| 12 | *Freeze!* for the first time, and then the lights go out | They never go out there |
+| 12 | *Again!* doesn't start again | On a phone it does. At a booth it leads to the title |
 
 Left as it is: there is a flash after each picture, though a softer one, because it's a camera. Everybody who plays gets a new name, because at a booth somebody
-else comes next (a phone keeps the name). After two games one has seen every kind of group. And *Freeze!* leaves a smear in the picture, because that is what the picture shows. A photobomb that costs the other one a heart earns nothing extra: the heart is enough. *Again!* leads to the title, where the next poke starts the game, because at a booth the next poke is somebody else's.
+else comes next (a phone keeps the name). After two games one has seen every kind of group. And *Freeze!* leaves a smear in the picture, because that is what the picture shows. A photobomb that costs the other one a heart earns nothing extra: the heart is enough. At a booth *Again!* leads to the title, where the next poke starts the game, because there the next poke is somebody else's.
+In round 12 one player poked the tall one below *can't see!* and it worked, and another one says it didn't. We tried it thirty times, and it always worked. Orange corners around a face mean that it is about to slip. Nobody is told, and
+several asked. The word *again!* comes a moment later.
 
-In the first eight rounds, whoever played alone liked the first minute better than the last game, every time at the computer and seven times on the phone. In rounds 9 to 11 it was the other way round for four of those six. The friend with the keys has liked the beginning better in all three, the one with the mouse in two. The friend's grades have always swung the most, from 1.8 to 4.3 for the first minute.
+In the first eight rounds, whoever played alone liked the first minute better than the last game, every time at the computer and seven times on the phone. In rounds 9 to 12 it was the other way round for four of those eight. The friend with the keys has liked the beginning better in all four, the one with the mouse in three. The friend's grades have always swung the most, from 1.8 to 4.3 for the first minute.

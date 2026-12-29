@@ -1,7 +1,7 @@
 # What the auditors said
 
 A fresh AI agent each time, of the same family as the one that built the game, with the code, the built page and the contest's criteria. The order was to find what is wrong and what isn't
-true. The first gave 3.6 out of 5. Its report wasn't kept, only what came of it, in [WORKFLOW.md](../../WORKFLOW.md). The second gave 3.8 and the third 3.9. [Their](report-2.md) [reports](report-3.md) are here as they were written, without their guesses at the chances of winning and
+true. The first gave 3.6 out of 5. Its report wasn't kept, only what came of it, in [WORKFLOW.md](../../WORKFLOW.md). The second gave 3.8, the third 3.9 and the fourth 4.0, if there is a good film. Their reports ([second](report-2.md), [third](report-3.md), [fourth](report-4.md)) are here as they were written, without their guesses at the chances of winning and
 without the paths of our folders. From the third, two passages with the scores of our other entry are missing, too.
 
 ## What became of the second report
@@ -12,7 +12,7 @@ without the paths of our folders. From the third, two passages with the scores o
 | B2, a key in every picture makes the player immortal | A heart is saved only if the friend is in the picture when it goes wrong. A check taps blindly with a key in every picture and runs out of hearts |
 | B3 and B4, pages that stay open or close too soon | All of them close a minute after the last touch, and the game waits behind them. (Everybody's picture didn't. The third auditor found that) |
 | B5, the same special group twice in a row | Can't happen any more, with a test |
-| B6, words and pictures in the way | The words look for a free place. The counter stands beside the ring, the keys of the back row above the heads. Without a keyboard it says *Late is better!* |
+| B6, words and pictures in the way | The words look for a free place. The counter stands beside the ring, the keys of the back row above the heads. Without a keyboard the button says when to press |
 | B7, the visitor isn't on the page they take home | Stands in front, at the lower left |
 | B8, the staff's panel | Enter, Escape, a way back, and no spaces around the password |
 | The sentences that weren't true | Corrected here, in the README, in WORKFLOW.md and in the [ideas](../ideas) |
@@ -37,5 +37,20 @@ without the paths of our folders. From the third, two passages with the scores o
 | One deeper use of the IDE that finds something | The debugger, for a spy who was found in time and counted as lost, see [WORKFLOW.md](../../WORKFLOW.md) |
 | `main()` with 130 lines, a wall of a style sheet | `Input.kt` and `Pads.kt` are files of their own, and the style sheet has one rule per line. The browser reads the same rules from it as before |
 | The finished game's scores in [ideas](../ideas) | Left out, and it says that they are. That game is an entry of its own |
+
+## What became of the fourth report
+
+| Point | Now |
+|---|---|
+| A1, the browser checks fail on a busy machine | They ask for a hundred frames at a time, and the README says how long they take |
+| A2, the friend plays for almost nothing | Two stars for a picture that failed because the friend cost too much time. The camera waits for the friend from the first key on. `lab` plays 2,400 rounds of three hands against four friends, see [hands.txt](../hands.txt): against an ordinary hand a friend ruins up to 2.9 pictures in a round and is paid for up to 2.8 more |
+| A3 and A4, a broken line in the result, *stranger!* behind the clock | Shorter lines, and a word that stays clear of the clock. Both are in the checks |
+| A5, a wrong hint for a player with a keyboard | Gone there |
+| A6, everybody's picture comes too late | Second in the rotation of the title |
+| A7, nothing keeps the screen awake | It stays on once somebody has touched it, and the staff's page has a button for the full screen |
+| The sentences that weren't true or misled | Corrected in WORKFLOW.md and in the README. The seven hours are at the top of WORKFLOW.md |
+| `live()` with 85 lines, `hold()` without a word of explanation, a test without its indentation | Four functions, a comment, and in line again |
+| Found on the way | One browser check failed once in twelve times. Beside a pie, a poke in the photobomber's face counted for the pie. Now it counts for whoever's face is closer |
+| Orange corners are never explained | They still aren't, but it's written down [here](../players) |
 
 **Not done:** nobody but AI has played it. There is no build on GitHub's servers. Some lines are still long.
