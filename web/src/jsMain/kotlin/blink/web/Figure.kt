@@ -1,24 +1,9 @@
 package blink.web
 
+import blink.*
 import blink.Dial.*
-import blink.Face
-import blink.Habit
-import blink.Look
-import blink.Nose
-import blink.Shape
-import blink.Teeth
-import blink.Top
-import kotlin.math.PI
-import kotlin.math.abs
-import kotlin.math.cos
-import kotlin.math.max
-import kotlin.math.min
-import kotlin.math.sin
-import org.w3c.dom.CanvasTextAlign
-import org.w3c.dom.CENTER
-import org.w3c.dom.CanvasLineCap
-import org.w3c.dom.CanvasLineJoin
-import org.w3c.dom.ROUND
+import org.w3c.dom.*
+import kotlin.math.*
 
 private const val LINE = 5.0
 private const val WHITE = "#fffdf6"

@@ -1,17 +1,13 @@
 package blink.web
 
+import kotlinx.browser.document
 import org.w3c.dom.CanvasRenderingContext2D
 import org.w3c.dom.HTMLCanvasElement
-import kotlinx.browser.document
 import kotlin.math.PI
 
 typealias Pen = CanvasRenderingContext2D
 
 const val INK = "#211a38"
-const val PAPER = "#fff8ea"
-const val DANGER = "#ff5247"
-const val GLOW = "#ffd23f"
-
 
 fun canvas(width: Int, height: Int) = (document.createElement("canvas") as HTMLCanvasElement).also {
     it.width = width

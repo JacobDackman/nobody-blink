@@ -15,11 +15,11 @@ enum class Twist {
     GHOST,
 }
 
-/** Whether the light is out. It flickers first, and only the flash brings it back. */
+/** Whether the light is out. It flickers once, no more, because not everybody can bear that, and only the flash brings it back. */
 fun Group.dark(tick: Int): Boolean {
     if (twist != Twist.DARK) return false
     val x = tick - DUSK
-    return x in 0..3 || x in 10..12 || x >= 18
+    return x in 0..5 || x >= 20
 }
 
 private const val DUSK = 55

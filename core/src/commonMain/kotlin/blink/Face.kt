@@ -47,8 +47,6 @@ class Face(val dials: DoubleArray = DoubleArray(Dial.entries.size) { Dial.entrie
     fun pull(dial: Dial, to: Double, part: Double) {
         dials[dial.ordinal] += (to - dials[dial.ordinal]) * part.coerceIn(0.0, 1.0)
     }
-
-    fun copy() = Face(dials.copyOf())
 }
 
 /** From 0 to 1 while [t] goes from [from] to [to], slow at both ends. */

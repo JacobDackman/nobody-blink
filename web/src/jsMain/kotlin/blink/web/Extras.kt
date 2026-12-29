@@ -1,10 +1,10 @@
 package blink.web
 
 import blink.*
+import org.w3c.dom.CENTER
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.sin
-import org.w3c.dom.CENTER
 
 /** The places at a moment: whoever keeps running off is on the way to the edge of the picture or back. */
 fun List<Place>.at(group: Group, shot: Shot, width: Double): List<Place> = map { p ->

@@ -27,6 +27,9 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
     private var arrival = 0.0
     private var time = 0.0
 
+    /** Somebody has asked their device for less motion. */
+    private val calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+
     fun say(id: String, text: String) {
         if (shown.put(id, text) != text) find(id).textContent = text
     }
@@ -399,12 +402,12 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
         pen.translate(-width / 2, -height / 2)
         if (worst != null && zoom > 0) {
             // The picture shakes when the camera lands on it.
-            val jolt = (1 - ease(t, 0.58, 0.85)) * ease(t, 0.5, 0.6) * m * 0.012
+            val jolt = (1 - ease(t, 0.58, 0.85)) * ease(t, 0.5, 0.6) * m * if (calm) 0.0 else 0.012
             pen.translate(sin(t * 90) * jolt, sin(t * 71) * jolt)
             shot.aim(pen, Aim(worst, zoom))
         }
-        val rim = m * 0.035 * card
         if (card > 0) {
+            val rim = m * 0.035 * card
             pen.fill("rgba(33,26,56,.25)") { rect(-rim + 14, -rim + 18, width + rim * 2, height + rim * 4) }
             pen.fill("#ffffff") { rect(-rim, -rim, width + rim * 2, height + rim * 4) }
         }
@@ -427,8 +430,8 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
             }
         }
         pen.restore()
-        if (worst == null) confetti(t - 0.75)
-        val flash = 1 - ease(t, 0.03, 0.3)
+        if (worst == null && !calm) confetti(t - 0.75)
+        val flash = (1 - ease(t, 0.03, 0.3)) * if (calm) 0.35 else 1.0
         if (flash > 0) pen.fill("rgba(255,255,255,$flash)") { rect(0.0, 0.0, width, height) }
     }
 

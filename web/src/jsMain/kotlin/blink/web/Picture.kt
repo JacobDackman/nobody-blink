@@ -1,20 +1,8 @@
 package blink.web
 
 import blink.*
-import org.w3c.dom.CENTER
-import org.w3c.dom.CanvasLineJoin
-import org.w3c.dom.ROUND
-import org.w3c.dom.CanvasTextAlign
-import org.w3c.dom.HTMLCanvasElement
-import org.w3c.dom.LEFT
-import org.w3c.dom.RIGHT
-import kotlin.math.PI
-import kotlin.math.ceil
-import kotlin.math.cos
-import kotlin.math.max
-import kotlin.math.min
-import kotlin.math.sin
-import kotlin.math.sqrt
+import org.w3c.dom.*
+import kotlin.math.*
 
 const val RED = "#ff3b4e"
 const val GOLD = "#ffd23f"

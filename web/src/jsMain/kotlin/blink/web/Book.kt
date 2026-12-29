@@ -1,9 +1,9 @@
 package blink.web
 
 import blink.*
+import kotlinx.browser.window
 import kotlin.js.Date
 import kotlin.random.Random
-import kotlinx.browser.window
 
 /** Everything that was played on this machine. Kept in the browser, so a booth needs no network. */
 class Book {

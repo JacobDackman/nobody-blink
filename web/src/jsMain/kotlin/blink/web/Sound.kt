@@ -1,6 +1,8 @@
 package blink.web
 
-import blink.*
+import blink.Group
+import blink.Look
+import blink.Noise
 import kotlinx.browser.window
 import kotlin.math.abs
 import kotlin.math.pow

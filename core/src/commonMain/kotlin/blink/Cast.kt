@@ -42,12 +42,12 @@ const val REUNION = 4
 const val NURSERY = 5
 
 /** A group too shy to come into the picture, and every sixth after it. */
-const val PARTY = 7
+const val WALLFLOWERS = 7
 
 /** A flock of pigeons, and every sixth after it. */
 const val PARK = 8
 
-private fun special(n: Int) = n < 2 || n % 6 == REUNION || n % 6 == NURSERY || n >= PARTY && n % 6 == PARTY % 6 || n >= PARK && n % 6 == PARK % 6
+private fun special(n: Int) = n < 2 || n % 6 == REUNION || n % 6 == NURSERY || n >= WALLFLOWERS && n % 6 == WALLFLOWERS % 6 || n >= PARK && n % 6 == PARK % 6
 
 val Group.baby get() = guests.size == 1
 
@@ -68,7 +68,7 @@ private fun slots(seed: Int, n: Int): List<Slot> {
     if (n == 0) return listOf(EASY, SNEEZER)
     if (n == 1) return listOf(PICKER, EASY, ANY)
     if (n % 6 == NURSERY) return listOf(BABY)
-    if (n >= PARTY && n % 6 == PARTY % 6) return List(minOf(3 + n / 7, 5)) { SHY }
+    if (n >= WALLFLOWERS && n % 6 == WALLFLOWERS % 6) return List(minOf(3 + n / 7, 5)) { SHY }
     if (n >= PARK && n % 6 == PARK % 6) return List(5) { EASY }
     // Six people of whom anything can be expected.
     if (n % 6 == REUNION) return listOf(HIDER, EASY, ANY, ANY, ANY, ANY)
