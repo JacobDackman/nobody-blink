@@ -12,7 +12,7 @@ fun staff(game: Game, book: Book, screen: Screen) {
     val lock = find("staff-lock") as HTMLInputElement
     fun click(id: String, then: () -> Unit) = find(id).addEventListener("click", { then() })
     fun open(page: String?) = if (page == null) body.removeAttribute("data-page") else body.setAttribute("data-page", page)
-    fun count() = screen.say("staff-count", "${book.today.size} rounds today, ${book.size} in all. They stay in this browser.")
+    fun count() = screen.say("staff-count", "Today: ${book.today.size}. In all: ${book.size}. The rounds stay in this browser.")
 
     click("gear") {
         val key = book.lock

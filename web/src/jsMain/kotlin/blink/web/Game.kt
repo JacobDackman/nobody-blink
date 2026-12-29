@@ -10,15 +10,13 @@ enum class News { HOLD, BOMB, TAP, CLICK, DROP, NEXT, AGAIN, ALBUM, HOME }
 /** On the title, so long without a visitor until the camera plays by itself. */
 private const val ALONE = 7 * SECOND
 
-/** A round: six groups, up to three pictures of each. */
+/** A round: one group after the other, until three pictures went wrong. */
 class Game(private val book: Book) {
     var phase = Phase.TITLE
         private set
     var seed = 0
         private set
     var visitors = emptyList<Int>()
-        private set
-    var groups = emptyList<Group>()
         private set
     var number = 0
         private set
@@ -36,8 +34,17 @@ class Game(private val book: Book) {
         private set
     private var lateness = 0
     val prints = mutableListOf<Print>()
-    val group get() = groups[number]
-    val tries get() = prints.count { it.number == number }
+    lateinit var group: Group
+        private set
+
+    /** The group before this one. */
+    var before: Group? = null
+        private set
+
+    /** Another two pictures may go wrong, and then one, and then none. */
+    var lives = LIVES
+        private set
+    val score get() = prints.count { it.perfect }
     val print get() = prints.last()
     lateinit var round: Round
         private set
@@ -50,7 +57,7 @@ class Game(private val book: Book) {
     var tapped = false
         private set
 
-    /** Only the first group comes with help. After that, faces are the only thing to go by. */
+    /** Whether faces are the only thing to go by. Only the first group comes with help. */
     val learned get() = !demo && number > 0
 
     /** When the photobomber last came up. */
@@ -78,9 +85,11 @@ class Game(private val book: Book) {
     fun home() {
         seed = Random.nextInt(1, 1 shl 20)
         visitors = book.visitors()
-        groups = cast(seed, visitors)
         prints.clear()
         number = 0
+        lives = LIVES
+        before = null
+        group = cast(seed, 0, visitors)
         tick = SECOND
         bombAt = -NERVE
         demo = false
@@ -111,7 +120,7 @@ class Game(private val book: Book) {
         }
         when (phase) {
             Phase.TITLE -> hold()
-            Phase.POSE -> if (since > (if (tries == 0 && !tapped) ARRIVAL else 10)) hold()
+            Phase.POSE -> if (since > (if (tapped) 10 else ARRIVAL)) hold()
             Phase.REVEAL -> if (since > SKIP) proceed()
             else -> Unit
         }
@@ -131,6 +140,8 @@ class Game(private val book: Book) {
 
     private fun shoot() {
         prints += Print(number, group, group.shoot(from, tick, bomb))
+        // The first group is for trying things out.
+        if (!print.perfect && number > 0 && !demo) lives--
         ripe = false
         to(Phase.REVEAL)
         on(News.CLICK)
@@ -146,17 +157,19 @@ class Game(private val book: Book) {
 
     private fun proceed() {
         if (demo) return home()
-        if (!print.perfect && tries < group.tries) {
-            to(Phase.POSE)
-            return on(News.AGAIN)
-        }
-        if (number == groups.lastIndex) {
+        if (lives == 0 || number == (1 shl Round.NUMBER_BITS) - 1) {
             round = Round.of(seed, visitors, prints, Book.somebody())
             book.add(round)
             to(Phase.ALBUM)
             return on(News.ALBUM)
         }
+        if (number == 0 && !print.perfect) {
+            to(Phase.POSE)
+            return on(News.AGAIN)
+        }
         number++
+        before = group
+        group = cast(seed, number, visitors)
         tick = SECOND
         bombAt = -NERVE
         to(Phase.POSE)
@@ -183,13 +196,15 @@ class Game(private val book: Book) {
                 ripe = bomb == 0 && group.flaws(Shot(from, tick)).all { it == null }
                 if (demo && (ripe && lateness-- < 0 || !ripe && since > 200) || since >= group.breath) shoot()
             }
-            Phase.REVEAL -> if (since > if (print.perfect) PERFECT else FLAWED) proceed()
+            Phase.REVEAL -> if (since > if (!print.perfect) FLAWED else if (number < 3) PERFECT else QUICK) proceed()
             Phase.POSE -> if (since > AWAY) home()
             Phase.ALBUM -> if (since > AWAY) home()
         }
     }
 
     companion object {
+        const val LIVES = 3
+
         /** Nobody can say "cheese" for longer than this. */
         const val BREATH = 8 * SECOND - 1
 
@@ -199,8 +214,11 @@ class Game(private val book: Book) {
         /** Anything shorter isn't a hold. */
         const val TAP = 20
         private const val REACT = 12
-        const val SKIP = 80
+        const val SKIP = 60
         const val PERFECT = 165
+
+        /** Whoever has seen a few perfect pictures wants the next group. */
+        const val QUICK = 120
         const val FLAWED = 235
 
         /** Whoever does nothing for so long has left the booth. */

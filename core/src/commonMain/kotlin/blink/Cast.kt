@@ -17,6 +17,7 @@ private val TEASER = Slot(Habit.TONGUE, 0.2, 0.3, 2.6)
 
 private val JUMPER = Slot(Habit.HOP, 0.2, 1.15, 4.0, Call.JUMP)
 private val CLOWN = Slot(Habit.HOP, 0.3, 2.1, 3.5, Call.SILLY)
+private val SLEEPER = Slot(null, 0.3, 1.9, 4.0, Call.NAP)
 
 /** All kinds of trouble, in no order. */
 private val TROUBLE = listOf(BLINKER, SLOW, QUICK, SNEEZER, CHEWER, PICKER, YAWNER, DREAMER, TALKER, TEASER)
@@ -24,50 +25,76 @@ private val TROUBLE = listOf(BLINKER, SLOW, QUICK, SNEEZER, CHEWER, PICKER, YAWN
 /** Somebody from [TROUBLE], and nobody twice in a group. */
 private val ANY = Slot(null, 0.0, 0.0, 0.0)
 
-private class Plan(val name: String, val tries: Int, vararg val slots: Slot)
+/** How many of the last players stand in the group that is made of them. */
+const val CROWD = 6
 
-/** Smiles first, then something new, then more of them. */
-private val PLANS = listOf(
-    Plan("Two friends", 3, EASY, BLINKER),
-    Plan("Hay fever", 3, EASY, SNEEZER, ANY, EASY),
-    Plan("All in the air", 3, JUMPER, JUMPER, JUMPER, JUMPER),
-    Plan("Down in front", 3, HOPPER, EASY, ANY, ANY, EASY),
-    Plan("The clowns", 3, CLOWN, CLOWN, CLOWN, CLOWN, CLOWN, CLOWN),
-    Plan("Everybody", 3, HOPPER, EASY, ANY, ANY, EASY, ANY, ANY, EASY),
-)
+/** The group that the last players stand in, and every sixth after it. */
+const val REUNION = 4
 
-/** A chance has to last this long on average, in ticks. */
-private const val LONG = 16.0
+/** The kinds of groups there are after the first two. */
+private enum class Kind { JUMP, HIDE, SILLY, NAP, CHEESE }
+
+/**
+ * Who comes in for picture [n]. The same numbers always bring the same people. The first two groups are the same kind in every
+ * game, then the order changes from game to game, and there is always more trouble than before.
+ */
+private fun slots(seed: Int, n: Int, rng: Rng): List<Slot> {
+    if (n == 0) return listOf(EASY, BLINKER)
+    if (n == 1) return listOf(EASY, SNEEZER, ANY)
+    // Six people of whom anything can be expected.
+    if (n % 6 == REUNION) return listOf(HOPPER, EASY, ANY, ANY, if (n > 6) ANY else EASY, ANY)
+    // How far beyond the first few.
+    val late = (n - 4).coerceAtLeast(0)
+    // Every four pictures, each kind once, in an order of their own.
+    val order = Kind.entries.filter { it != Kind.CHEESE || n > 7 }.toMutableList()
+    val deal = n - 2 - (n + 1) / 6
+    val shuffle = Rng(seed xor (deal / order.size * 7919 + 77))
+    repeat(deal % order.size) { order -= shuffle.pick(order) }
+    return when (shuffle.pick(order)) {
+        Kind.JUMP -> List(if (n < 8) 3 else 4) { JUMPER }
+        Kind.SILLY -> List(minOf(4 + late / 3, 6)) { CLOWN }
+        Kind.NAP -> List(minOf(4 + late / 3, 6)) { SLEEPER }
+        Kind.HIDE -> listOf(HOPPER, EASY, ANY, EASY) + List(minOf(late / 4, 3)) { ANY }
+        Kind.CHEESE -> List(minOf(3 + late / 3, 6)) { ANY } + listOf(EASY, EASY)
+    }.also { rng.unit() }
+}
 
 /** How often a start leads to a chance, and how long that chance lasts, in ticks. */
 class Odds(val chance: Double, val length: Double)
 
 fun Group.odds(): Odds {
-    // Jumps and silly faces begin with the call, so one start is like the other.
+    // Except for a smile, everything begins with the call, so one start is like the other.
     val found = (SECOND * 2..(if (call == Call.CHEESE) SECOND * 20 else SECOND * 2) step 18).map { window(it) }
     val good = found.filter { it >= 9 }
     return Odds(good.size / found.size.toDouble(), if (good.isEmpty()) 0.0 else good.average())
 }
 
-fun Group.fair() = odds().let { it.chance >= 0.34 && it.length >= LONG }
+/** A chance has to last this long on average, in ticks. */
+private fun long(n: Int) = maxOf(11.0, 24.0 - n)
 
-private const val MOST_CASTS = 200
+/** Nobody should get a group that can't be photographed. But nobody should have to wait for one, either. */
+private const val MOST_CASTS = 60
 
-/** The groups of one round. The same numbers always bring the same people. The last group is made of [visitors]. */
-fun cast(seed: Int, visitors: List<Int> = emptyList()): List<Group> {
-    val rng = Rng(seed)
+/** The group for picture [n] of a round. Some of them are made of [visitors]. */
+fun cast(seed: Int, n: Int, visitors: List<Int> = emptyList()): Group {
+    val rng = Rng(seed * 131 + n)
     // One and the same friend spoils the whole round.
-    val bomber = rng.below(SEEDS)
-    return PLANS.map { plan ->
-        // Nobody should get a group that can't be photographed.
-        var group = plan.fill(rng, if (plan === PLANS.last()) visitors else null, bomber)
-        var left = MOST_CASTS
-        while (left-- > 0 && !group.fair()) group = plan.fill(rng, if (plan === PLANS.last()) visitors else null, bomber)
-        group
+    val bomber = Rng(seed).below(SEEDS)
+    var best: Group? = null
+    var most = -1.0
+    repeat(MOST_CASTS) {
+        val group = fill(slots(seed, n, rng), rng, visitors.takeIf { n % 6 == REUNION }, maxOf(6, 14 - n / 2), bomber)
+        val odds = group.odds()
+        if (odds.chance >= 0.34 && odds.length >= long(n)) return group
+        if (odds.chance * odds.length > most) {
+            most = odds.chance * odds.length
+            best = group
+        }
     }
+    return best!!
 }
 
-private fun Plan.fill(rng: Rng, visitors: List<Int>?, bomber: Int = 0): Group {
+private fun fill(slots: List<Slot>, rng: Rng, visitors: List<Int>?, kind: Int, bomber: Int): Group {
     val shirt = if (visitors == null) rng.pick(Shirt.entries) else null
     val guests = mutableListOf<Guest>()
     val trouble = TROUBLE.filter { it !in slots }.toMutableList()
@@ -96,11 +123,8 @@ private fun Plan.fill(rng: Rng, visitors: List<Int>?, bomber: Int = 0): Group {
             if (slot === HOPPER) i + 1 else null,
         )
     }
-    return Group(name, guests, tries, bomber)
+    return Group(guests, kind, bomber)
 }
 
 /** There are so many different guests. */
 const val SEEDS = 1 shl 24
-
-/** For the lab: groups of one kind, fair or not. */
-fun sample(plan: Int, count: Int): List<Group> = Rng(99).let { rng -> List(count) { PLANS[plan].fill(rng, null) } }

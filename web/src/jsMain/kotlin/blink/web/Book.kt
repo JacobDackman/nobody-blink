@@ -36,14 +36,14 @@ class Book {
 
     val today get() = entries.filter { it.day == today() }
 
-    /** The guests that the last players became, the newest first. Until there are eight, the house sends its own. */
+    /** The guests that the last players became, the newest first. Until there are enough, the house sends its own. */
     fun visitors(): List<Int> = (entries.asReversed().take(40).mapNotNull { it.round?.me } + HOUSE).distinct().take(CROWD)
 
     /** Everybody who came today, in the order they came. */
     fun crowd() = today.mapNotNull { it.round?.me }.distinct()
 
-    /** The best of today: more good faces first, then fewer pictures. */
-    fun best() = today.mapNotNull { it.round }.sortedWith(compareBy({ -it.good }, { it.used }))
+    /** The best of today. Of two the same, the first. */
+    fun best() = today.mapNotNull { it.round }.sortedByDescending { it.score }
 
     fun add(round: Round) {
         entries += Entry(today(), round.encode())
@@ -62,8 +62,8 @@ class Book {
     }
 
     /** Every round as a table, for a prize draw or a recap. */
-    fun table() = "day,guest,good faces,of,pictures,code\n" + entries.joinToString("") { e ->
-        e.round?.let { "${e.day},${name(it.me)},${it.good},${it.faces},${it.used},${e.code}\n" }.orEmpty()
+    fun table() = "day,guest,perfect pictures,code\n" + entries.joinToString("") { e ->
+        e.round?.let { "${e.day},${name(it.me)},${it.score},${e.code}\n" }.orEmpty()
     }
 
     private fun save() {
@@ -77,7 +77,6 @@ class Book {
         private const val KEY = "blink.book"
         private const val EVENT = "blink.event"
         private const val LOCK = "blink.lock"
-        const val CROWD = 8
         private val HOUSE = List(CROWD) { Rng(2027 + it).below(SEEDS) }
 
         fun today() = Date().let { d -> "${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}" }

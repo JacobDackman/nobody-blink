@@ -60,7 +60,7 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
                 arrival = time
                 val call = find("call")
                 call.classList.remove("new")
-                if (game.groups[game.number - 1].call != game.group.call) {
+                if (game.before?.call != game.group.call) {
                     // Reading the width makes the browser start the animation again.
                     call.offsetWidth
                     call.classList.add("new")
@@ -104,7 +104,16 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
         if (game.number > 0 && late > 0) pen.translate(width * late * late, 0.0)
         pen.group(game.group, places, faces)
         pen.restore()
+        if (game.phase == Phase.POSE && game.number == REUNION) tag()
         pen.bomber(game.group, Shot(from ?: 0, game.tick, game.bomb), width, height, places)
+    }
+
+    /** Whoever played last finds themselves here. */
+    private fun tag() {
+        val who = game.visitors.firstOrNull() ?: return
+        val place = places.firstOrNull { game.group.guests[it.guest].seed == who && game.group.guests[it.guest].behind == null } ?: return
+        val late = 1 - ease(time - arrival, 0.0, 0.45)
+        pen.words(name(who), place.x + width * late * late, place.y + 26 * place.scale, 25 * place.scale, GOLD, INK, -0.03)
     }
 
     /** Sounds that belong to a moment of the reveal, each only once. */
@@ -187,7 +196,7 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
     private fun texts() {
         val hold = game.phase == Phase.HOLD
         val call = game.group.call
-        say("call", when (call) { Call.CHEESE -> "Say cheese!"; Call.JUMP -> "Jump!"; Call.SILLY -> "Silly faces!" })
+        say("call", when (call) { Call.CHEESE -> "Say cheese!"; Call.JUMP -> "Jump!"; Call.SILLY -> "Silly faces!"; Call.NAP -> "Everybody blink!" })
         val help = hold && !game.learned && game.now
         say("shutter-text", when {
             help -> "Let go!"
@@ -202,12 +211,16 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
         find("shutter").classList.toggle("ripe", help)
         find("shutter").classList.toggle("tapped", game.tapped)
         // The word grows beside the button, or below it on a phone, where it hides nobody.
-        val (start, sound) = when (call) { Call.CHEESE -> "Ch" to "e"; Call.JUMP -> "Ju" to "u"; Call.SILLY -> "Bl" to "e" }
+        val (start, sound) = when (call) { Call.CHEESE -> "Ch" to "e"; Call.JUMP -> "Ju" to "u"; Call.SILLY -> "Bl" to "e"; Call.NAP -> "Z" to "z" }
         val beside = width > height
         say("start", if (hold && !help && beside) start else "")
         say("cheese", if (hold && !help) (if (beside) "" else start) + sound.repeat(min(1 + game.since / 9, if (beside) 5 else 9)) else "")
-        say("film", "●".repeat((game.group.tries - game.tries).coerceAtLeast(0)))
-        say("count", "${game.number + 1}/${game.groups.size}")
+        say("film", "♥".repeat(game.lives))
+        say("lost", "♥".repeat(Game.LIVES - game.lives))
+        find("hearts").classList.toggle("ouch", game.phase == Phase.REVEAL && !game.print.perfect && game.number > 0)
+        // A star counts once it is on the picture.
+        val counted = game.score - if (game.phase == Phase.REVEAL && game.print.perfect && game.since < 45) 1 else 0
+        say("count", "★ $counted")
         val t = game.since / SECOND.toDouble()
         val open = game.phase == Phase.REVEAL && !game.demo && t > if (game.print.perfect) 0.75 else 2.2
         say("verdict", when {
@@ -219,7 +232,7 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
 
     private fun best() {
         val top = book.best().firstOrNull()
-        say("best", if (top == null) "" else "Best today: ${name(top.me)}, ${top.good} of ${top.faces} in ${top.used} pictures")
+        say("best", if (top == null) "" else "Best today: ${name(top.me)}, ${top.score}")
     }
 
     /** The end: every group's best picture, and somebody new for the next one. */
@@ -235,13 +248,13 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
             figure.appendChild(small.image)
             for (g in print.flaws.indices) small.mark(small.image.pen(), g, 1.0)
             val note = document.createElement("figcaption")
-            note.textContent = if (print.perfect) "★" else "${print.good}/${print.faces}"
+            note.textContent = "★"
             figure.appendChild(note)
             figure.addEventListener("click", { enlarge(print) })
             box.appendChild(figure)
         }
-        say("score", "${game.round.good} of ${game.round.faces} faces")
-        say("used", "in ${game.round.used} pictures")
+        val score = game.round.score
+        say("score", if (score == 1) "1 perfect picture" else "$score perfect pictures")
         val rank = book.best().indexOfFirst { it.me == game.round.me } + 1
         say("rank", if (book.today.size < 2) "" else if (rank == 1) "Best today!" else "Number $rank today")
         val bombs = game.prints.count { it.shot.bombed }
@@ -253,7 +266,7 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
         top.innerHTML = ""
         val space = top.getBoundingClientRect()
         val picture = hero(game.round, space.width * dense, space.height * dense)
-        picture.addEventListener("click", { enlarge(game.round.worst ?: game.round.prints.last()) })
+        picture.addEventListener("click", { (game.round.worst ?: game.round.prints.lastOrNull())?.let(::enlarge) })
         top.appendChild(picture)
         become()
     }

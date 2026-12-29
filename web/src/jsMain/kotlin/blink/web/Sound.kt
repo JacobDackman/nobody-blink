@@ -189,6 +189,10 @@ class Sound {
             Noise.BOING -> wave("triangle", hertz(key(look) - 5), t, 0.2, swell(t, 0.2, 0.16 * loud)).frequency.exponentialRampToValueAtTime(hertz(key(look) + 6), t + 0.18)
             Noise.YAWN -> say(look, oh, t, 1.7, 0.34 * loud, 5.0, -6.0)
             Noise.BABBLE -> say(look, listOf(ah, oh, uh, ee)[Random.nextInt(4)], t, 0.13, 0.26 * loud, Random.nextDouble(-2.0, 4.0), Random.nextDouble(-3.0, 2.0))
+            Noise.SNORE -> {
+                air(t, 0.5, 0.35 * loud, 320.0, 520.0, 3.0, 0.15)
+                air(t + 0.7, 0.4, 0.12 * loud, 1900.0, 1300.0, 5.0, 0.1)
+            }
             Noise.BLEH -> say(look, uh, t, 0.45, 0.3 * loud, 1.0, -4.0)
         }
     }

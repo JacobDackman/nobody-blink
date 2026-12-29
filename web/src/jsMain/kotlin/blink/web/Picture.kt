@@ -111,7 +111,7 @@ private fun Pen.card(photo: Photo, x: Double, y: Double, turn: Double, aim: Aim?
 fun hero(round: Round, width: Double, height: Double): HTMLCanvasElement {
     val c = canvas(width.toInt(), height.toInt())
     val pen = c.pen()
-    val print = round.worst ?: round.prints.last()
+    val print = round.worst ?: round.prints.lastOrNull() ?: return c
     val photo = Photo(print, width, height)
     val worst = print.worst.takeIf { round.worst != null }
     pen.fill(wall(print.number)) { rect(0.0, 0.0, width, height) }
@@ -130,8 +130,8 @@ fun poster(round: Round, event: String): HTMLCanvasElement {
     pen.fill("#ffe9c9") { rect(0.0, 0.0, w, h) }
     val worst = round.worst
     // Drawn larger than shown, so that it stays sharp up close.
-    val main = worst ?: round.prints.last()
-    pen.at(w / 2, 492.0) {
+    val main = worst ?: round.prints.lastOrNull()
+    if (main != null) pen.at(w / 2, 492.0) {
         val photo = Photo(main, 940.0, 640.0)
         card(photo, 0.0, 0.0, -0.02, main.worst?.takeIf { worst != null }?.let { Aim(it, 1.0, 0.27) })
     }
@@ -140,9 +140,9 @@ fun poster(round: Round, event: String): HTMLCanvasElement {
         val x = w / 2 + (n % 3 - 1) * 326.0
         val y = 958.0 + n / 3 * 196
         pen.card(Photo(print, 296.0, 166.0), x, y, if (n % 2 == 0) -0.02 else 0.022)
-        if (print.perfect) pen.star(x + 140, y - 76, 24.0, 0.2)
+        pen.star(x + 140, y - 76, 24.0, 0.2)
     }
-    pen.words("${round.good} of ${round.faces}", 70.0, 1312.0, 54.0, GOLD, INK, align = CanvasTextAlign.LEFT)
+    pen.words("★ ${round.score}", 70.0, 1312.0, 54.0, GOLD, INK, align = CanvasTextAlign.LEFT)
     val by = "Taken by ${name(round.me)}" + if (event.isEmpty()) "" else ", $event"
     pen.fillStyle = INK
     pen.font = "700 30px Figtree"

@@ -21,41 +21,38 @@ class Print(val number: Int, val group: Group, val shot: Shot) {
 class Round(
     val seed: Int,
     val visitors: List<Int>,
-    /** The best picture of each group. */
-    val kept: List<Shot>,
-    /** The picture with the worst face of all, by group. None if every picture was perfect. */
+    /** How many perfect pictures it was. */
+    val score: Int,
+    /** The last perfect ones, by number. */
+    val kept: List<Pair<Int, Shot>>,
+    /** The picture with the worst face of all. None if there was no such thing. */
     val blooper: Pair<Int, Shot>?,
-    /** How many pictures it took. */
-    val used: Int,
     /** The guest that the player became. */
     val me: Int,
 ) {
-    private val groups by lazy { cast(seed, visitors) }
-    val prints by lazy { kept.mapIndexed { n, shot -> Print(n, groups[n], shot) } }
-    val worst by lazy { blooper?.let { (n, shot) -> Print(n, groups[n], shot) } }
-    val good get() = prints.sumOf { it.good }
-    val faces get() = prints.sumOf { it.faces }
+    private fun print(what: Pair<Int, Shot>) = what.let { (n, shot) -> Print(n, cast(seed, n, visitors), shot) }
+    val prints by lazy { kept.map(::print) }
+    val worst by lazy { blooper?.let(::print) }
 
     fun encode(): String {
         val out = BitWriter()
         out.put(VERSION, 4)
         out.put(seed, 20)
         out.put(me, 24)
-        out.put(used, 5)
-        out.put(visitors.size, 4)
+        out.put(score, NUMBER_BITS)
+        out.put(visitors.size, 3)
         for (v in visitors) out.put(v, 24)
-        for (shot in kept) put(out, shot)
+        out.put(kept.size, 3)
+        for (one in kept) put(out, one)
         out.put(if (blooper == null) 0 else 1, 1)
-        blooper?.let { (n, shot) ->
-            out.put(n, 3)
-            put(out, shot)
-        }
+        blooper?.let { put(out, it) }
         val bytes = out.toBytes()
         val text = Text41.encode(bytes + checksum(bytes))
         return if (text.last().isLetterOrDigit()) text else text + END
     }
 
-    private fun put(out: BitWriter, shot: Shot) {
+    private fun put(out: BitWriter, what: Pair<Int, Shot>) = what.let { (n, shot) ->
+        out.put(n, NUMBER_BITS)
         out.put(shot.from, TICK_BITS)
         out.put(shot.at - shot.from, HOLD_BITS)
         out.put(shot.bomb, BOMB_BITS)
@@ -64,16 +61,18 @@ class Round(
     companion object {
         private const val VERSION = 1
         private const val END = 'Z'
+        const val NUMBER_BITS = 8
         const val TICK_BITS = 14
         const val HOLD_BITS = 9
         private const val BOMB_BITS = 6
-        const val GROUPS = 6
 
-        /** The best picture of each group, the worst face, and how many pictures it took. */
+        /** So many perfect pictures go on the last page. */
+        const val KEPT = 6
+
         fun of(seed: Int, visitors: List<Int>, prints: List<Print>, me: Int): Round {
-            val kept = prints.groupBy { it.number }.toList().sortedBy { it.first }.map { (_, all) -> all.maxWith(compareBy({ it.good }, { !it.shot.bombed })).shot }
+            val good = prints.filter { it.perfect }
             val worst = prints.filter { it.worst != null }.minByOrNull { it.flaws[it.worst!!]!!.ordinal }
-            return Round(seed, visitors, kept, worst?.let { it.number to it.shot }, prints.size, me)
+            return Round(seed, visitors, good.size, good.takeLast(KEPT).map { it.number to it.shot }, worst?.let { it.number to it.shot }, me)
         }
 
         /** Reads a round back. Null if the text isn't one, or was damaged on the way. */
@@ -81,7 +80,7 @@ class Round(
 
         private fun whole(text: String): Round? {
             val all = Text41.decode(text) ?: return null
-            if (all.size < 5) return null
+            if (all.size < 8) return null
             val bytes = all.copyOf(all.size - 2)
             if (!(bytes + checksum(bytes)).contentEquals(all)) return null
             return try {
@@ -92,18 +91,17 @@ class Round(
         }
 
         private fun read(bits: BitReader): Round {
-            fun shot() = bits.take(TICK_BITS).let { Shot(it, it + bits.take(HOLD_BITS), bits.take(BOMB_BITS)) }
+            fun one() = bits.take(NUMBER_BITS) to bits.take(TICK_BITS).let { Shot(it, it + bits.take(HOLD_BITS), bits.take(BOMB_BITS)) }
             require(bits.take(4) == VERSION)
             val seed = bits.take(20)
             val me = bits.take(24)
-            val used = bits.take(5)
-            val visitors = List(bits.take(4)) { bits.take(24) }
-            val kept = List(GROUPS) { shot() }
-            val blooper = if (bits.take(1) == 1) bits.take(3).also { require(it < GROUPS) } to shot() else null
-            return Round(seed, visitors, kept, blooper, used, me)
+            val score = bits.take(NUMBER_BITS)
+            val visitors = List(bits.take(3)) { bits.take(24) }
+            val kept = List(bits.take(3)) { one() }
+            return Round(seed, visitors, score, kept, if (bits.take(1) == 1) one() else null, me)
         }
 
-/** CRC-16, which never misses damage that stays within two bytes, and so never a single wrong character. */
+        /** CRC-16, which never misses damage that stays within two bytes, and so never a single wrong character. */
         private fun checksum(bytes: ByteArray): ByteArray {
             var crc = 0xFFFF
             for (b in bytes) {

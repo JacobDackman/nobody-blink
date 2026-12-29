@@ -19,9 +19,11 @@ h1{top:calc(var(--u)*3);font-size:calc(var(--u)*10.5);line-height:.9;-webkit-tex
 #frame i:nth-child(2){right:3vmin;top:3vmin;border-left:0;border-bottom:0}
 #frame i:nth-child(3){left:3vmin;bottom:3vmin;border-right:0;border-top:0}
 #frame i:nth-child(4){right:3vmin;bottom:3vmin;border-left:0;border-top:0}
-#top{position:fixed;top:4.6vmin;left:0;right:0;display:flex;justify-content:space-between;padding:0 6vmin;font-size:calc(var(--u)*3.2);-webkit-text-stroke-width:calc(var(--u)*.8)}
-#film{color:var(--red);letter-spacing:.15em}
+#top{position:fixed;top:4.2vmin;left:0;right:0;display:flex;justify-content:space-between;padding:0 5vmin;font-size:calc(var(--u)*3.8);-webkit-text-stroke-width:calc(var(--u)*.8)}
+#film{color:var(--red)}#lost{color:#6d648c}#hearts{display:block;transform-origin:100% 0}#hearts.ouch{animation:ouch .9s}
+@keyframes ouch{0%,100%{scale:1;rotate:0deg}25%{scale:1.8;rotate:-6deg}45%{scale:1.6;rotate:6deg}65%{scale:1.7;rotate:-4deg}}
 #call{top:calc(var(--u)*1.5);font-size:calc(var(--u)*4.6)}
+@media(max-aspect-ratio:1/1){#call{top:calc(4.2vmin + var(--u)*5);font-size:calc(var(--u)*5.4)}}
 #call.new{animation:call 1s}
 @keyframes call{0%{scale:3;opacity:0}25%{scale:2.2;opacity:1;translate:0 calc(var(--u)*14)}70%{scale:2.2;translate:0 calc(var(--u)*14)}}
 #cheese,#start{position:fixed;bottom:calc(var(--u)*3.6);font-size:calc(var(--u)*6);white-space:nowrap;pointer-events:none}
@@ -53,7 +55,7 @@ button.small{font-size:calc(var(--u)*1.9);background:#fff;border-width:calc(var(
 #album header{display:flex;align-items:baseline;gap:calc(var(--u)*2)}
 #album h2{font-size:calc(var(--u)*4.8);white-space:nowrap}
 #album header{flex-wrap:wrap}
-#used{font:calc(var(--u)*2.6) 'Lilita One';white-space:nowrap}
+
 #rank{font-size:calc(var(--u)*2.6);color:var(--red)}
 #shots{display:grid;grid-template-rows:minmax(0,1fr) auto;gap:calc(var(--u)*1.4);min-height:0}
 #hero{min-height:0;position:relative;border:calc(var(--u)*.8) solid #fff;box-shadow:0 calc(var(--u)*.4) calc(var(--u)*1.2) rgba(33,26,56,.22);rotate:-.8deg;cursor:pointer;overflow:hidden}
@@ -83,8 +85,12 @@ aside p{font-weight:700;font-size:calc(var(--u)*1.7)}
 #bomb{position:fixed;right:calc(var(--u)*3);bottom:calc(var(--u)*3);font-size:calc(var(--u)*2.4);background:#8f86f2;color:#fff;padding:.5em .8em;transition:opacity .2s;touch-action:none}
 #bomb b{display:inline-grid;place-items:center;width:1.5em;height:1.5em;border-radius:.35em;background:#fff;color:var(--ink);font-weight:400;margin-right:.3em}
 #bomb.tired{opacity:.35}
+#bomb small{display:block;font:700 .72em Figtree}
+#bomb{line-height:1.05;display:flex;align-items:center;text-align:left}
 @media(hover:none){#bomb b{display:none}}
-@media(max-aspect-ratio:1/1){#bomb b{display:none}#bomb{right:calc(var(--u)*3);bottom:6vh;width:calc(var(--u)*11);height:calc(var(--u)*11);border-radius:50%;padding:0;font-size:calc(var(--u)*2.7);line-height:1}#bomb span{display:block;width:min-content;margin:auto}}
+/* A phone is held by one person. */
+@media(max-width:700px),(max-height:480px){#bomb{display:none!important}}
+@media(max-aspect-ratio:1/1){#bomb b{display:none}#bomb{right:calc(var(--u)*3);bottom:6vh;width:calc(var(--u)*11);height:calc(var(--u)*11);border-radius:50%;padding:0;font-size:calc(var(--u)*2.7);line-height:1}#bomb span{display:block;width:min-content;margin:auto;text-align:center}#bomb small{position:absolute;left:-1em;right:-1em;bottom:112%;color:var(--ink);text-align:center}}
 #bombs{font:calc(var(--u)*2.4) 'Lilita One';color:#7065dd}#rank,#bombs{white-space:nowrap}
 #save{display:none}
 @media(min-aspect-ratio:1/1){#shots{grid-template:minmax(0,1fr)/minmax(0,1fr) calc(var(--u)*23)}#prints{grid-template-columns:repeat(2,minmax(0,1fr));align-content:space-between;gap:calc(var(--u)*.6)}#prints figcaption{line-height:1.3}}

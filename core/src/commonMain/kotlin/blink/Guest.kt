@@ -12,7 +12,7 @@ const val SECOND = 60
 enum class Habit { BLINK, SLOW, SNEEZE, HOP, GUM, YAWN, NOSE, DREAM, TALK, TONGUE }
 
 /** What the photographer wants to see. */
-enum class Call { CHEESE, JUMP, SILLY }
+enum class Call { CHEESE, JUMP, SILLY, NAP }
 
 /** Who somebody is. Times are in seconds. */
 data class Manner(
@@ -39,6 +39,7 @@ fun act(who: Manner, t: Double, cheese: Double?): Face {
     idle(face, who, t)
     val since = if (cheese == null) -1.0 else cheese - who.hears
     if (who.call == Call.JUMP) return face.also { jump(it, who, since - who.beat * who.warms) }
+    if (who.call == Call.NAP) return face.also { nap(it, who, since - who.beat * who.warms * SHY) }
     if (who.call == Call.SILLY) return face.also { silly(it, who, since - who.beat * who.warms * SHY) }
     val smile = ease(since, 0.0, who.warms)
     if (smile > 0) pose(face, smile, since)
@@ -47,6 +48,7 @@ fun act(who: Manner, t: Double, cheese: Double?): Face {
     habit(face, who, t, since, smile)
     return face
 }
+
 
 private fun idle(face: Face, who: Manner, t: Double) {
     val b = who.beat
@@ -165,6 +167,36 @@ private fun silly(face: Face, who: Manner, since: Double) {
         3 -> set(OPEN to 1.0, WIDTH to 1.0, SMILE to 0.7, TONGUE to 0.7, POP to 1.0, BROW to 1.0, STRETCH to 0.12 + wag * 0.03, ARM_L to 1.0, ARM_R to 1.0)
         else -> set(SKEW to -1.0, OPEN to 0.3, WIDTH to 0.7, TONGUE to 0.8, LID_R to 1.0, LOOK_X to 0.6, LOOK_Y to -0.6, LEAN to 0.32 + wag * 0.08, BROW to 0.6)
     }
+}
+
+/** The part of the time that somebody keeps their eyes shut before they have to look. */
+private const val ASLEEP = 0.7
+
+/** Eyes shut, all of them, until curiosity wins. */
+private fun nap(face: Face, who: Manner, since: Double) {
+    if (since < 0) {
+        // Nobody has their eyes shut before they were asked to.
+        face[LID_L] = 0.0
+        face[LID_R] = 0.0
+        return
+    }
+    val x = since % who.warms / who.warms
+    val k = bump(x, 0.0, 0.08, ASLEEP, ASLEEP + 0.06) * (1 - ease(since, who.holds, who.holds + 0.3))
+    pose(face, 0.0, 1.0)
+    // One eye first.
+    val peek = ease(x, ASLEEP - 0.04, ASLEEP + 0.02) * (1 - ease(x, 0.97, 1.0))
+    face[if (who.trick % 2 == 0) LID_L else LID_R] = k * (1 - peek)
+    face[if (who.trick % 2 == 0) LID_R else LID_L] = k
+    face.pull(YAW, 0.0, k)
+    face.pull(ROLL, if (who.trick % 3 == 0) 0.2 else -0.16, k)
+    face.pull(LOOK_X, sin(since * 4 + who.beat * 9) * 0.95, 1 - k)
+    face.pull(BROW, 1.0, 1 - k)
+    face.pull(SMILE, 0.45, k)
+    face.pull(WIDTH, 0.2, k)
+    // They snore, too.
+    val snore = 0.5 + 0.5 * sin(since * 5 + who.beat * 9)
+    face.pull(OPEN, 0.12 + 0.3 * snore, k)
+    face[STRETCH] += 0.05 * snore * k
 }
 
 /** So many different silly faces. */
@@ -287,7 +319,7 @@ private fun sneeze(face: Face, x: Double) {
 }
 
 /** What a guest can be heard doing, apart from "cheese". */
-enum class Noise { AH, AAH, CHOO, POP, BOING, YAWN, BABBLE, BLEH }
+enum class Noise { AH, AAH, CHOO, POP, BOING, YAWN, BABBLE, BLEH, SNORE }
 
 private val NOISES = mapOf(
     Habit.SNEEZE to Triple(4.6, 5.0, listOf(0.1 to Noise.AH, 0.65 to Noise.AAH, 1.38 to Noise.CHOO)),
@@ -301,11 +333,11 @@ private val NOISES = mapOf(
 /** The noises that begin after [from] and until [to], in seconds since the group came in. The call came at [called]. */
 fun noises(who: Manner, from: Double, to: Double, called: Double? = null): List<Noise> {
     if (who.call != Call.CHEESE) {
-        val late = who.hears + who.beat * who.warms * if (who.call == Call.SILLY) SHY else 1.0
+        val late = who.hears + who.beat * who.warms * if (who.call == Call.JUMP) 1.0 else SHY
         val a = from - (called ?: return emptyList()) - late
         val b = a + to - from
         if (b < 0 || b > who.holds + 0.6 || a >= 0 && floor(a / who.warms) == floor(b / who.warms)) return emptyList()
-        return listOf(if (who.call == Call.JUMP) Noise.BOING else if (who.trick % 2 == 0) Noise.BLEH else Noise.AAH)
+        return listOf(if (who.call == Call.JUMP) Noise.BOING else if (who.call == Call.NAP) Noise.SNORE else if (who.trick % 2 == 0) Noise.BLEH else Noise.AAH)
     }
     val (every, shift, all) = NOISES[who.habit] ?: return emptyList()
     return all.filter { (at, _) -> floor((to + who.beat * shift - at) / every) > floor((from + who.beat * shift - at) / every) }.map { it.second }
