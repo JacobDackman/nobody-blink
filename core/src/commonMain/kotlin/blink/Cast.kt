@@ -29,7 +29,7 @@ private class Plan(val name: String, val tries: Int, vararg val slots: Slot)
 /** Smiles first, then something new, then more of them. */
 private val PLANS = listOf(
     Plan("Two friends", 3, EASY, BLINKER),
-    Plan("Hay fever", 3, EASY, SNEEZER, ANY),
+    Plan("Hay fever", 3, EASY, SNEEZER, ANY, EASY),
     Plan("All in the air", 3, JUMPER, JUMPER, JUMPER, JUMPER),
     Plan("Down in front", 3, HOPPER, EASY, ANY, ANY, EASY),
     Plan("The clowns", 3, CLOWN, CLOWN, CLOWN, CLOWN, CLOWN, CLOWN),
@@ -56,16 +56,18 @@ private const val MOST_CASTS = 200
 /** The groups of one round. The same numbers always bring the same people. The last group is made of [visitors]. */
 fun cast(seed: Int, visitors: List<Int> = emptyList()): List<Group> {
     val rng = Rng(seed)
+    // One and the same friend spoils the whole round.
+    val bomber = rng.below(SEEDS)
     return PLANS.map { plan ->
         // Nobody should get a group that can't be photographed.
-        var group = plan.fill(rng, if (plan === PLANS.last()) visitors else null)
+        var group = plan.fill(rng, if (plan === PLANS.last()) visitors else null, bomber)
         var left = MOST_CASTS
-        while (left-- > 0 && !group.fair()) group = plan.fill(rng, if (plan === PLANS.last()) visitors else null)
+        while (left-- > 0 && !group.fair()) group = plan.fill(rng, if (plan === PLANS.last()) visitors else null, bomber)
         group
     }
 }
 
-private fun Plan.fill(rng: Rng, visitors: List<Int>?): Group {
+private fun Plan.fill(rng: Rng, visitors: List<Int>?, bomber: Int = 0): Group {
     val shirt = if (visitors == null) rng.pick(Shirt.entries) else null
     val guests = mutableListOf<Guest>()
     val trouble = TROUBLE.filter { it !in slots }.toMutableList()
@@ -94,7 +96,7 @@ private fun Plan.fill(rng: Rng, visitors: List<Int>?): Group {
             if (slot === HOPPER) i + 1 else null,
         )
     }
-    return Group(name, guests, tries, look(rng.below(SEEDS), Size.MIDDLE))
+    return Group(name, guests, tries, bomber)
 }
 
 /** There are so many different guests. */

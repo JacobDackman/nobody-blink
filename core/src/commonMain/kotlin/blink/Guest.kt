@@ -159,11 +159,11 @@ private fun silly(face: Face, who: Manner, since: Double) {
     val wag = sin(since * 11 + who.beat * 9)
     fun set(vararg to: Pair<Dial, Double>) = to.forEach { (dial, value) -> face.pull(dial, value, k) }
     when (who.trick % TRICKS) {
-        0 -> set(TONGUE to 1.0, OPEN to 0.6, WIDTH to 0.8, SMILE to 0.6, CROSS to 1.0, ROLL to 0.22 + wag * 0.06, POP to 0.4)
-        1 -> set(PUFF to 1.0, WIDTH to 0.06, SMILE to 0.0, OPEN to 0.1, POP to 0.9, CROSS to 0.7, BROW to 1.0, STRETCH to -0.08 + wag * 0.02)
-        2 -> set(SMILE to -1.0, WIDTH to 1.0, OPEN to 0.4, TEETH to 1.0, WAVE to 1.0, LID_L to 0.7, SQUINT to 0.7, SKEW to 0.9, ROLL to -0.2 + wag * 0.04)
+        0 -> set(TONGUE to 1.0, OPEN to 0.6, WIDTH to 0.8, SMILE to 0.6, CROSS to 1.0, ROLL to 0.34 + wag * 0.08, POP to 0.5)
+        1 -> set(WIDTH to 1.0, SMILE to 1.0, OPEN to 0.5, TEETH to 1.0, TONGUE to 0.5, POP to 1.0, CROSS to 1.0, BROW to 1.0, STRETCH to 0.3 + wag * 0.08)
+        2 -> set(SMILE to -1.0, WIDTH to 1.0, OPEN to 0.4, TEETH to 1.0, WAVE to 1.0, LID_L to 0.7, SQUINT to 0.7, SKEW to 0.9, ROLL to -0.3 + wag * 0.06, STRETCH to -0.16)
         3 -> set(OPEN to 1.0, WIDTH to 1.0, SMILE to 0.7, TONGUE to 0.7, POP to 1.0, BROW to 1.0, STRETCH to 0.12 + wag * 0.03, ARM_L to 1.0, ARM_R to 1.0)
-        else -> set(SKEW to -1.0, OPEN to 0.3, WIDTH to 0.7, TONGUE to 0.8, LID_R to 1.0, LOOK_X to 0.6, LOOK_Y to -0.6, LEAN to 0.16 + wag * 0.05, BROW to 0.6)
+        else -> set(SKEW to -1.0, OPEN to 0.3, WIDTH to 0.7, TONGUE to 0.8, LID_R to 1.0, LOOK_X to 0.6, LOOK_Y to -0.6, LEAN to 0.32 + wag * 0.08, BROW to 0.6)
     }
 }
 

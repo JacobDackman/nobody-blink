@@ -54,7 +54,7 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
                 if (!game.demo) sound.shutter()
             }
             News.DROP -> sound.drop()
-            News.BOMB -> sound.giggle(game.group.bomber)
+            News.BOMB -> sound.giggle(look(game.group.bomber))
             News.TAP -> sound.drop()
             News.NEXT -> {
                 arrival = time
@@ -96,7 +96,7 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
     }
 
     private fun live(from: Int?) {
-        val faces = game.group.guests.map { it.face(game.tick, from) }
+        val faces = game.group.guests.indices.map { game.group.face(it, game.tick, from, game.bomb) }
         pen.studio(game.number, width, height)
         // A new group hurries in from the side.
         val late = 1 - ease(time - arrival, 0.0, 0.45)
@@ -197,14 +197,15 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
         })
         find("shutter").classList.toggle("down", hold)
         // Nobody has breath for ever: the ring runs out.
-        find("shutter").style.setProperty("--left", if (hold) "${100 - 100 * game.since / Game.BREATH}%" else "100%")
+        find("shutter").style.setProperty("--left", if (hold) "${100 - 100 * game.since / game.group.breath}%" else "100%")
         find("bomb").classList.toggle("tired", !game.nerve)
         find("shutter").classList.toggle("ripe", help)
         find("shutter").classList.toggle("tapped", game.tapped)
-        // The word grows on both sides of the button, where it hides nobody.
+        // The word grows beside the button, or below it on a phone, where it hides nobody.
         val (start, sound) = when (call) { Call.CHEESE -> "Ch" to "e"; Call.JUMP -> "Ju" to "u"; Call.SILLY -> "Bl" to "e" }
-        say("start", if (hold && !help) start else "")
-        say("cheese", if (hold && !help) sound.repeat(min(1 + game.since / 9, if (width > height) 5 else 7)) else "")
+        val beside = width > height
+        say("start", if (hold && !help && beside) start else "")
+        say("cheese", if (hold && !help) (if (beside) "" else start) + sound.repeat(min(1 + game.since / 9, if (beside) 5 else 9)) else "")
         say("film", "●".repeat((game.group.tries - game.tries).coerceAtLeast(0)))
         say("count", "${game.number + 1}/${game.groups.size}")
         val t = game.since / SECOND.toDouble()
@@ -218,7 +219,7 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
 
     private fun best() {
         val top = book.best().firstOrNull()
-        say("best", if (top == null) "" else "Best today: ${name(top.me)}, ${top.good} of ${top.faces}")
+        say("best", if (top == null) "" else "Best today: ${name(top.me)}, ${top.good} of ${top.faces} in ${top.used} pictures")
     }
 
     /** The end: every group's best picture, and somebody new for the next one. */
@@ -234,16 +235,26 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
             figure.appendChild(small.image)
             for (g in print.flaws.indices) small.mark(small.image.pen(), g, 1.0)
             val note = document.createElement("figcaption")
-            note.textContent = if (print.perfect) "★ Perfect" else if (print.shot.bombed) "Photobombed!" else "${print.good} of ${print.faces}"
+            note.textContent = if (print.perfect) "★" else "${print.good}/${print.faces}"
             figure.appendChild(note)
             figure.addEventListener("click", { enlarge(print) })
             box.appendChild(figure)
         }
         say("score", "${game.round.good} of ${game.round.faces} faces")
+        say("used", "in ${game.round.used} pictures")
         val rank = book.best().indexOfFirst { it.me == game.round.me } + 1
         say("rank", if (book.today.size < 2) "" else if (rank == 1) "Best today!" else "Number $rank today")
         val bombs = game.prints.count { it.shot.bombed }
-        say("bombs", if (bombs == 0) "" else if (bombs == 1) "1 photobomb" else "$bombs photobombs")
+        say("bombs", if (bombs == 0) "" else "${name(game.group.bomber)}: $bombs photobomb${if (bombs == 1) "" else "s"}")
+        // The large one gets the room that the others leave, so the page has to be there to measure it.
+        document.body!!.setAttribute("data-phase", "album")
+        val dense = min(window.devicePixelRatio, 2.0)
+        val top = find("hero")
+        top.innerHTML = ""
+        val space = top.getBoundingClientRect()
+        val picture = hero(game.round, space.width * dense, space.height * dense)
+        picture.addEventListener("click", { enlarge(game.round.worst ?: game.round.prints.last()) })
+        top.appendChild(picture)
         become()
     }
 
@@ -289,7 +300,7 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
         val drop = 1 - ease(t, 0.0, 0.25)
         face[Dial.HOP] = drop
         face[Dial.STRETCH] += -0.25 * max(0.0, 1 - kotlin.math.abs(t - 0.32) * 7)
-        p.at(c.width / 2.0, c.height - 14.0, 300 / (look.height + 60)) { figure(look, face, null, 330.0) }
+        p.at(c.width / 2.0, c.height - 14.0, min(300 / (look.height + 60), 300 / (look.base * 2.7))) { figure(look, face, null, 330.0) }
     }
 
     /** The page behind the code: somebody's pictures, on their own phone. */

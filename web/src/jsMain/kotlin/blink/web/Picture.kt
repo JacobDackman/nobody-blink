@@ -20,11 +20,11 @@ const val RED = "#ff3b4e"
 const val GOLD = "#ffd23f"
 
 /** Where the camera looks: at all of it, or part of the way to one face. */
-class Aim(val guest: Int, val part: Double, val size: Double = 0.3)
+class Aim(val guest: Int, val part: Double, val size: Double = 0.3, val least: Double = 1.4)
 
 /** A photograph of any size: as [seen] through the camera, or closer, to hang on a wall. */
 class Photo(val print: Print, val width: Double, val height: Double, seen: Boolean = false) {
-    private val places = arrange(print.group, width, height, !seen)
+    private val places = arrange(print.group, width, height, print.takeIf { !seen })
     val image: HTMLCanvasElement = canvas(width.toInt(), height.toInt()).also {
         val pen = it.pen()
         if (seen) pen.studio(print.number, width, height) else pen.room(print.number, width, height)
@@ -38,7 +38,7 @@ class Photo(val print: Print, val width: Double, val height: Double, seen: Boole
     fun aim(pen: Pen, aim: Aim) {
         val (x, y, r) = spot(aim.guest)
         val k = aim.part
-        val big = 1 + k * (min(width, height) * aim.size / r - 1).coerceAtLeast(0.4)
+        val big = 1 + k * (min(width, height) * aim.size / r - 1).coerceAtLeast(aim.least - 1)
         pen.translate(width / 2, height * 0.46)
         pen.scale(big, big)
         pen.translate(-(x * k + width / 2 * (1 - k)), -(y * k + height * 0.46 * (1 - k)))
@@ -99,9 +99,26 @@ private fun Pen.card(photo: Photo, x: Double, y: Double, turn: Double, aim: Aim?
     beginPath()
     rect(0.0, 0.0, photo.width, photo.height)
     clip()
-    aim?.let { photo.aim(this, it) }
+    aim?.let {
+        fill(wall(photo.print.number)) { rect(0.0, 0.0, photo.width, photo.height) }
+        photo.aim(this, it)
+    }
     drawImage(photo.image, 0.0, 0.0)
     if (aim != null) photo.mark(this, aim.guest, 1.0)
+}
+
+/** The picture of the round: the worst face of all, close enough to count the teeth. Everybody, if every picture was perfect. */
+fun hero(round: Round, width: Double, height: Double): HTMLCanvasElement {
+    val c = canvas(width.toInt(), height.toInt())
+    val pen = c.pen()
+    val print = round.worst ?: round.prints.last()
+    val photo = Photo(print, width, height)
+    val worst = print.worst.takeIf { round.worst != null }
+    pen.fill(wall(print.number)) { rect(0.0, 0.0, width, height) }
+    if (worst != null) photo.aim(pen, Aim(worst, 1.0, 0.25, 0.5))
+    pen.drawImage(photo.image, 0.0, 0.0)
+    if (worst != null) photo.mark(pen, worst, 1.0)
+    return c
 }
 
 /** What a player takes home: the worst face of all, large, and the six best pictures. */

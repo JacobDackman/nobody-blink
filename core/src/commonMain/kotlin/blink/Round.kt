@@ -11,7 +11,7 @@ class Print(val number: Int, val group: Group, val shot: Shot) {
     /** The guest whose face is the funniest thing in the picture. */
     val worst = flaws.indices.filter { flaws[it] != null }.minByOrNull { flaws[it]!!.ordinal }
 
-    fun face(guest: Int) = if (guest == faces) bombFace(shot) else group.guests[guest].face(shot.at, shot.from)
+    fun face(guest: Int) = if (guest == faces) bombFace(shot) else group.face(guest, shot.at, shot.from, shot.bomb)
 }
 
 /**
@@ -81,9 +81,9 @@ class Round(
 
         private fun whole(text: String): Round? {
             val all = Text41.decode(text) ?: return null
-            if (all.size < 4) return null
-            val bytes = all.copyOf(all.size - 1)
-            if (checksum(bytes) != all.last()) return null
+            if (all.size < 5) return null
+            val bytes = all.copyOf(all.size - 2)
+            if (!(bytes + checksum(bytes)).contentEquals(all)) return null
             return try {
                 read(BitReader(bytes))
             } catch (_: IllegalArgumentException) {
@@ -103,6 +103,15 @@ class Round(
             return Round(seed, visitors, kept, blooper, used, me)
         }
 
-        private fun checksum(bytes: ByteArray) = bytes.fold(0x5A) { sum, b -> (sum * 31 + b) and 0xFF }.toByte()
+/** CRC-16, which never misses damage that stays within two bytes, and so never a single wrong character. */
+        private fun checksum(bytes: ByteArray): ByteArray {
+            var crc = 0xFFFF
+            for (b in bytes) {
+                crc = crc xor ((b.toInt() and 0xFF) shl 8)
+                repeat(8) { crc = if (crc and 0x8000 != 0) (crc shl 1) xor 0x1021 else crc shl 1 }
+                crc = crc and 0xFFFF
+            }
+            return byteArrayOf((crc shr 8).toByte(), crc.toByte())
+        }
     }
 }

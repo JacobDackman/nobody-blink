@@ -29,12 +29,12 @@ private fun frame(width: Double, height: Double, print: Boolean, title: Boolean 
 }
 
 /** Puts a group in front of a camera of any shape, as large as it goes, the tall ones at the back. */
-fun arrange(group: Group, width: Double, height: Double, print: Boolean = false): List<Place> {
+fun arrange(group: Group, width: Double, height: Double, print: Print? = null): List<Place> {
     val guests = group.guests
     val byHeight = guests.indices.filter { guests[it].behind == null }.sortedBy { guests[it].look.height }
     val hidden = guests.indices.filter { guests[it].behind != null }.associateBy { guests[it].behind }
     // The first two stand below the name of the game.
-    val frame = frame(width, height, print, guests.size == 2)
+    val frame = frame(width, height, print != null, guests.size == 2)
     val room = height * (frame.floor - frame.ceiling)
     fun wide(g: Int) = guests[g].look.base * 2 + 26
     fun lift(g: Int): Double {
@@ -47,14 +47,16 @@ fun arrange(group: Group, width: Double, height: Double, print: Boolean = false)
         }
     }
     fun top(g: Int): Double = maxOf(
-        guests[g].look.height * (if (group.call == Call.JUMP) 1.08 else 1.0) + HAT + if (group.call == Call.JUMP || guests[g].behind != null) lift(g) else 0.0,
+        guests[g].look.height * (if (group.call == Call.CHEESE) 1.0 else 1.1) + HAT +
+            // A print needs no room for a jump that isn't in it.
+            if (print != null) lift(g) * print.face(g)[Dial.HOP] else if (group.call == Call.JUMP || guests[g].behind != null) lift(g) else 0.0,
         hidden[g]?.let(::top) ?: 0.0,
     )
 
     class Plan(val lines: List<List<Int>>) {
         val span = lines.maxOf { it.sumOf(::wide) } + if (lines.size > 1) 60 else 0
         fun tall(step: Double) = lines.withIndex().maxOf { (r, line) -> r * step + line.maxOf(::top) }
-        val scale = minOf(width * 0.95 / span, room / tall(CLOSE), if (width > height) 1.9 * height / 720 else 1.9 * width / 390)
+        val scale = minOf(width * 0.95 / span, room / tall(CLOSE), (if (width > height) 1.9 * height / 720 else 1.9 * width / 390) * if (print == null) 1.0 else 1.4)
         val step = generateSequence(WIDE) { it - 4 }.first { it <= CLOSE || tall(it) * scale <= room }
     }
 
@@ -120,7 +122,7 @@ fun Pen.studio(n: Int, w: Double, h: Double) = room(n, w, h, frame(w, h, false).
 /** Where the photobomber comes up: on one side, in front of everybody, and partly out of the picture. */
 fun bombPlace(group: Group, shot: Shot, width: Double, height: Double, places: List<Place>): Place {
     val scale = places.first().scale * 1.15
-    val look = group.bomber
+    val look = look(group.bomber)
     val x = width / 2 + shot.side * minOf(width / 2 - look.base * scale * 0.8, height * 0.75)
     return Place(group.guests.size, x, height + look.height * scale * 1.1, scale, look.height * 0.75 + height * 0.2 / scale)
 }
@@ -128,7 +130,7 @@ fun bombPlace(group: Group, shot: Shot, width: Double, height: Double, places: L
 fun Pen.bomber(group: Group, shot: Shot, width: Double, height: Double, places: List<Place>) {
     if (shot.bomb == 0) return
     val p = bombPlace(group, shot, width, height, places)
-    at(p.x, p.y, p.scale) { figure(group.bomber, bombFace(shot), Habit.HOP, p.lift) }
+    at(p.x, p.y, p.scale) { figure(look(group.bomber), bombFace(shot), Habit.HOP, p.lift) }
 }
 
 fun Pen.group(group: Group, places: List<Place>, faces: List<Face>) {
@@ -140,7 +142,7 @@ fun Pen.group(group: Group, places: List<Place>, faces: List<Face>) {
 
 /** Where a face is on the screen: x, y and radius. */
 fun spot(group: Group, p: Place, face: Face): Triple<Double, Double, Double> {
-    val look = group.guests.getOrNull(p.guest)?.look ?: group.bomber
+    val look = group.guests.getOrNull(p.guest)?.look ?: look(group.bomber)
     val tall = (look.height - look.head * 1.05) * (1 + face[Dial.STRETCH])
     return Triple(p.x + face[Dial.LEAN] * tall * p.scale, p.y - (tall + face[Dial.HOP] * p.lift) * p.scale, look.head * 1.22 * p.scale)
 }

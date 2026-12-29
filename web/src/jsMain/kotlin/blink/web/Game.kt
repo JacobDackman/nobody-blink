@@ -50,8 +50,8 @@ class Game(private val book: Book) {
     var tapped = false
         private set
 
-    /** The first group comes with help, and so does every other after a picture that went wrong. */
-    val learned get() = !demo && number > 0 && tries == 0
+    /** Only the first group comes with help. After that, faces are the only thing to go by. */
+    val learned get() = !demo && number > 0
 
     /** When the photobomber last came up. */
     private var bombAt = -NERVE
@@ -181,7 +181,7 @@ class Game(private val book: Book) {
             }
             Phase.HOLD -> {
                 ripe = bomb == 0 && group.flaws(Shot(from, tick)).all { it == null }
-                if (demo && (ripe && lateness-- < 0 || !ripe && since > 200) || since >= BREATH) shoot()
+                if (demo && (ripe && lateness-- < 0 || !ripe && since > 200) || since >= group.breath) shoot()
             }
             Phase.REVEAL -> if (since > if (print.perfect) PERFECT else FLAWED) proceed()
             Phase.POSE -> if (since > AWAY) home()

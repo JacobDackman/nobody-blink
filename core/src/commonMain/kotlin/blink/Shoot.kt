@@ -9,13 +9,20 @@ data class Guest(val seed: Int, val look: Look, val who: Manner, val behind: Int
 }
 
 /** People who want their picture taken. */
-data class Group(val name: String, val guests: List<Guest>, val tries: Int, /** Who comes along when a friend can't resist. */ val bomber: Look) {
+data class Group(val name: String, val guests: List<Guest>, val tries: Int, /** Who comes along when a friend can't resist. */ val bomber: Int) {
     val call get() = guests.first().who.call
+
+    /** So long the photographer can hold the button, in ticks. Shortly after that there's nobody left who still smiles. */
+    val breath get() = guests.minOf {
+        val w = it.who
+        ((w.hears + w.holds + if (w.call == Call.CHEESE) w.warms + 1.6 else w.warms + 0.6) * SECOND).toInt()
+    }.coerceAtLeast(guests.maxOf { ((it.who.hears + it.who.warms) * SECOND).toInt() } + SECOND)
 }
 
 /** What is wrong with a face in a picture, the funniest first. */
 enum class Flaw(val word: String) {
-    BOMB("photobomb!"), GUM("gum!"), SNEEZE("achoo"), TONGUE("bleh"), NOSE("nose!"), YAWN("yawn"), BLINK("blink"), HIDDEN("who?"), GROUND("jump!"), BORING("boring!"), AWAY("hello?"), GLUM("smile!")
+    BOMB("photobomb!"), GUM("gum!"), SNEEZE("achoo"), TONGUE("bleh"), NOSE("nose!"), YAWN("yawn"), BLINK("blink"), GROUND("jump!"), BORING("boring!"),
+    AWAY("hello?"), GLUM("smile!"), HIDDEN("who?")
 }
 
 /** Looks at a face the way everybody looks at a picture: at what can be seen, not at what it was meant to be. */
@@ -28,7 +35,7 @@ fun flaw(guest: Guest, face: Face): Flaw? = when {
     face[TONGUE] > 0.4 -> Flaw.TONGUE
     guest.who.habit == Habit.NOSE && face[ARM_R] > 0.45 -> Flaw.NOSE
     guest.who.habit == Habit.YAWN && face[OPEN] > 0.6 -> Flaw.YAWN
-    maxOf(face[LID_L], face[LID_R]) > 0.4 -> Flaw.BLINK
+    maxOf(face[LID_L], face[LID_R]) > 0.32 -> Flaw.BLINK
     abs(face[YAW]) > 0.3 || abs(face[LOOK_X]) > 0.5 || abs(face[LOOK_Y]) > 0.6 -> Flaw.AWAY
     face[SMILE] < 0.4 -> Flaw.GLUM
     else -> null
@@ -62,8 +69,23 @@ fun bombFace(shot: Shot): Face {
 fun Guest.face(tick: Int, from: Int?): Face =
     act(who, tick / SECOND.toDouble(), from?.let { (tick - it) / SECOND.toDouble() })
 
+/** Everybody's face, with a head turned after whoever has just come up. */
+fun Group.face(guest: Int, tick: Int, from: Int?, bomb: Int): Face {
+    val face = guests[guest].face(tick, from)
+    if (bomb == 0) return face
+    val t = bomb / SECOND.toDouble()
+    val k = bump(t, 0.12, 0.3, 0.75, 1.0)
+    val side = Shot(tick, tick, bomb).side
+    face.pull(Dial.YAW, side * 0.95, k)
+    face.pull(Dial.LOOK_X, side * 0.9, k)
+    face.pull(Dial.LOOK_Y, 0.4, k)
+    face.pull(Dial.BROW, 1.0, k)
+    if (call == Call.CHEESE) face.pull(Dial.SMILE, 0.45, k)
+    return face
+}
+
 /** What is wrong with everybody in a picture. */
-fun Group.flaws(shot: Shot) = guests.map { flaw(it, it.face(shot.at, shot.from)) }
+fun Group.flaws(shot: Shot) = guests.indices.map { flaw(guests[it], face(it, shot.at, shot.from, shot.bomb)) }
 
 /** A finger is always a bit late. So the camera keeps the best of the last moments, as real ones do. */
 const val KIND = 12
