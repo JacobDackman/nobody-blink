@@ -16,7 +16,8 @@ class Photo(val print: Print, val width: Double, val height: Double, seen: Boole
     private val faces = print.group.guests.indices.map(print::face)
     val image: HTMLCanvasElement = canvas(width.toInt(), height.toInt()).also {
         val pen = it.pen()
-        if (seen) pen.studio(print.number, width, height) else pen.room(print.number, width, height)
+        if (seen) pen.studio(print.number, width, height, print.group.hall) else pen.room(print.number, width, height, hall = print.group.hall)
+        if (print.group.call == Call.LIFT) pen.trophy(print.group, places, faces, print.shot.at / SECOND.toDouble())
         if (print.haunted && !seen) pen.ghost(print.group, places, faces, 1.0)
         pen.group(print.group, places, faces, still = true)
         for (g in print.shot.birds) if (print.group.messy) spot(g).let { (x, y, r) -> pen.pie(x, y, r, 1.0, g) } else pen.pigeon(Wings(g, 1.0, -1), print.group, 0, places, faces)
@@ -32,6 +33,10 @@ class Photo(val print: Print, val width: Double, val height: Double, seen: Boole
 
     fun spot(guest: Int) = spot(print.group, places.firstOrNull { it.guest == guest } ?: bombPlace(print.group, print.shot, width, height, places), print.face(guest))
 
+    /** What can be seen of the picture from top to bottom. */
+    private var high = 0.0
+    private var low = height
+
     /** Moves the pen so that [aim] fills the picture. */
     fun aim(pen: Pen, aim: Aim) {
         val (x, y, r) = spot(aim.guest)
@@ -43,6 +48,8 @@ class Photo(val print: Print, val width: Double, val height: Double, seen: Boole
         val ax = within(x * k + width / 2 * (1 - k), width / 2 / big, width - width / 2 / big)
         val ay = within(y * k + height * 0.46 * (1 - k), height * 0.46 / big, height - height * 0.54 / big)
         pen.translate(-ax, -ay)
+        high = ay - height * 0.46 / big
+        low = ay + height * 0.54 / big
     }
 
     /** A picture of people with nobody in it. */
@@ -68,10 +75,12 @@ class Photo(val print: Print, val width: Double, val height: Double, seen: Boole
         val half = flaw.word.length * size * 0.28
         // Above whoever stands behind somebody, whose own word goes below. Under the photobomber there is no room.
         val behind = flaw == Flaw.BOMB || print.group.guests.getOrNull(guest)?.behind != null
-        val line = if (behind) max(y - r * 1.12, height * 0.2) else min(y + r * 1.5, height - size * 0.25)
+        val line = if (behind) max(y - r * 1.12, high + (low - high) * 0.2) else min(y + r * 1.5, low - size * 0.4)
         pen.words(flaw.word, if (half * 2 < width) x.coerceIn(half, width - half) else width / 2, line, size, RED, "#ffffff", -0.08)
     }
 }
+
+val Print.wall get() = wall(number, group.hall)
 
 /** Between [from] and [to]. Rounding may put them the wrong way round when nothing is left between them. */
 private fun within(x: Double, from: Double, to: Double) = max(from, min(to, x))
@@ -119,7 +128,7 @@ private fun Pen.card(photo: Photo, x: Double, y: Double, turn: Double, aim: Aim?
     rect(0.0, 0.0, photo.width, photo.height)
     clip()
     aim?.let {
-        fill(wall(photo.print.number)) { rect(0.0, 0.0, photo.width, photo.height) }
+        fill(photo.print.wall) { rect(0.0, 0.0, photo.width, photo.height) }
         photo.aim(this, it)
     }
     drawImage(photo.image, 0.0, 0.0)
@@ -133,7 +142,7 @@ fun hero(round: Round, width: Double, height: Double): HTMLCanvasElement {
     val print = round.worst ?: round.prints.lastOrNull() ?: return c
     val photo = Photo(print, width, height)
     val worst = print.worst.takeIf { round.worst != null }
-    pen.fill(wall(print.number)) { rect(0.0, 0.0, width, height) }
+    pen.fill(print.wall) { rect(0.0, 0.0, width, height) }
     // Whoever isn't there yet is no sight from close up.
     if (worst != null && print.flaws[worst] != Flaw.LATE) photo.aim(pen, Aim(worst, 1.0, 0.25, 1.0))
     pen.drawImage(photo.image, 0.0, 0.0)
@@ -142,7 +151,7 @@ fun hero(round: Round, width: Double, height: Double): HTMLCanvasElement {
 }
 
 /** What a player takes home: the worst face of all, large, and the six best pictures. */
-fun poster(round: Round, event: String): HTMLCanvasElement {
+fun poster(round: Round): HTMLCanvasElement {
     val w = 1080.0
     val h = 1350.0
     val c = canvas(w.toInt(), h.toInt())
@@ -163,7 +172,7 @@ fun poster(round: Round, event: String): HTMLCanvasElement {
         pen.star(x + 140, y - 76, 24.0, 0.2)
     }
     pen.words("★ ${round.score}", 70.0, 1312.0, 54.0, GOLD, INK, align = CanvasTextAlign.LEFT)
-    val by = "Taken by ${name(round.me)}" + if (event.isEmpty()) "" else ", $event"
+    val by = "Taken by ${name(round.me)}" + if (round.event.isEmpty()) "" else ", ${round.event}"
     pen.fillStyle = INK
     pen.font = "700 30px Figtree"
     pen.textAlign = CanvasTextAlign.RIGHT

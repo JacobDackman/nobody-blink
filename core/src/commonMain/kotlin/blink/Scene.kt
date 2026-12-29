@@ -74,6 +74,12 @@ class Scene(val group: Group, private val patient: Boolean = false, private val 
     /** The photobomber was sent away and is on the way down. */
     private var falling = false
 
+    /** When the photobomber could be seen last. */
+    private var seen = NONE
+
+    /** Whether a photobomber was just there, or still is: long enough for somebody to have missed something else. */
+    val spooked get() = tick - seen < SECOND
+
     /** A finger hit the photobomber before anybody could have seen them. */
     private var early = false
 
@@ -199,6 +205,7 @@ class Scene(val group: Group, private val patient: Boolean = false, private val 
         }
         if (early && bomb >= SIGHT) bonk()
         val now = shot
+        if (now.bombed) seen = tick
         good = if (due != Int.MAX_VALUE && group.pretty(now)) good + 1 else 0
         if (bomb == 0) { falling = false; early = false }
         trap = if (good > 0 && now.bombed && !falling) trap + 1 else 0

@@ -12,7 +12,7 @@ const val SECOND = 60
 enum class Habit { BLINK, SLOW, SNEEZE, HOP, GUM, YAWN, NOSE, DREAM, TALK, TONGUE, RUN, CRY, SPY }
 
 /** What the photographer wants to see. */
-enum class Call { CHEESE, JUMP, SILLY, NAP, SERIOUS, FREEZE }
+enum class Call { CHEESE, JUMP, SILLY, NAP, SERIOUS, FREEZE, LIFT }
 
 /** Who somebody is. Times are in seconds. */
 data class Manner(
@@ -57,6 +57,7 @@ fun act(who: Manner, t: Double, poked: Double?, cross: Boolean = false): Face {
         Call.NAP -> nap(face, who, since, k)
         Call.SERIOUS -> serious(face, who, t, k)
         Call.FREEZE -> freeze(face, who, t, since, k)
+        Call.LIFT -> lift(face, who, t, since, k)
     }
     if (who.habit == Habit.HOP) {
         face[HOP] = PEEP + (1 - PEEP) * k
@@ -102,7 +103,7 @@ private fun hurry(face: Face, t: Double, away: Double) {
     val step = if (away < 1) t * 27 else t * 4
     face[HOP] = maxOf(face[HOP], 0.16 * abs(sin(step)) * k)
     face.pull(ROLL, 0.16 * sin(step), k)
-    for ((dial, to) in listOf(OPEN to 0.6, WIDTH to 0.7, SMILE to -0.4, TEETH to 1.0, WORRY to 1.0, BROW to 1.0, POP to 0.6, TONGUE to 0.0, LID_L to 0.0, LID_R to 0.0, SILLY to 0.0))
+    for ((dial, to) in listOf(OPEN to 0.6, WIDTH to 0.7, SMILE to -0.4, TEETH to 1.0, WORRY to 1.0, BROW to 1.0, POP to 0.6, TONGUE to 0.0, LID_L to 0.0, LID_R to 0.0))
         face.pull(dial, to, k)
 }
 
@@ -194,15 +195,14 @@ private fun jump(face: Face, who: Manner, since: Double) {
 private fun silly(face: Face, who: Manner, since: Double, k: Double) {
     if (k <= 0) return
     for (dial in listOf(YAW, PITCH, LOOK_X, LOOK_Y, LID_L, LID_R, SKEW)) face.pull(dial, 0.0, k)
-    face[SILLY] = k
     val wag = sin(since * 11 + who.beat * 9)
     fun set(vararg to: Pair<Dial, Double>) = to.forEach { (dial, value) -> face.pull(dial, value, k) }
     when (who.trick % TRICKS) {
         0 -> set(TONGUE to 1.0, OPEN to 0.6, WIDTH to 0.8, SMILE to 0.6, CROSS to 1.0, ROLL to 0.34 + wag * 0.08, POP to 0.5)
         1 -> set(WIDTH to 1.0, SMILE to 1.0, OPEN to 0.5, TEETH to 1.0, TONGUE to 0.5, POP to 1.0, CROSS to 1.0, BROW to 1.0, STRETCH to 0.3 + wag * 0.08)
-        2 -> set(SMILE to -1.0, WIDTH to 1.0, OPEN to 0.4, TEETH to 1.0, WAVE to 1.0, LID_L to 0.7, SQUINT to 0.7, SKEW to 0.9, ROLL to -0.3 + wag * 0.06, STRETCH to -0.16)
+        2 -> set(SMILE to 0.2, WIDTH to 0.12, OPEN to 0.35, TONGUE to 0.55, PUFF to 1.0, CROSS to 1.0, POP to 0.6, BROW to 1.0, ROLL to -0.22 + wag * 0.06, STRETCH to -0.14)
         3 -> set(OPEN to 1.0, WIDTH to 1.0, SMILE to 0.7, TONGUE to 0.7, POP to 1.0, BROW to 1.0, STRETCH to 0.12 + wag * 0.03, ARM_L to 1.0, ARM_R to 1.0)
-        else -> set(SKEW to -1.0, OPEN to 0.3, WIDTH to 0.7, TONGUE to 0.8, LID_R to 1.0, LOOK_X to 0.6, LOOK_Y to -0.6, LEAN to 0.32 + wag * 0.08, BROW to 0.6)
+        else -> set(SKEW to -1.0, OPEN to 0.3, WIDTH to 0.7, TONGUE to 0.8, LID_R to 1.0, LOOK_X to 0.6, LOOK_Y to -0.6, LEAN to 0.14 + wag * 0.05, BROW to 0.6)
     }
 }
 
@@ -244,6 +244,17 @@ private fun freeze(face: Face, who: Manner, t: Double, since: Double, k: Double)
     face[ARM_R] = (0.5 - 0.5 * sin(beat)) * go + k * (if (who.trick % 3 == 1) 0.0 else 1.0)
     for ((dial, to) in listOf(SMILE to 1.0, WIDTH to 0.9, OPEN to 0.6, TEETH to 1.0, LID_L to 0.0, LID_R to 0.0)) face.pull(dial, to, 0.8 * go)
     for ((dial, to) in listOf(YAW to 0.0, PITCH to 0.0, LOOK_X to 0.0, LOOK_Y to 0.0, LID_L to 0.0, LID_R to 0.0, POP to 0.7, BROW to 0.9, SMILE to 0.2, WIDTH to 0.25, OPEN to 0.22, TEETH to 0.0)) face.pull(dial, to, k)
+}
+
+/** Both arms up, as long as they can. Whoever doesn't lift lets the others do it. */
+private fun lift(face: Face, who: Manner, t: Double, since: Double, k: Double) {
+    for ((dial, to) in listOf(SMILE to -0.2, WIDTH to 0.4, WORRY to 0.5, LID_L to 0.35, LID_R to 0.35)) face.pull(dial, to, 1 - k)
+    pose(face, k, since)
+    face.pull(OPEN, 0.8, k)
+    face.pull(BROW, 1.0, k)
+    face[ARM_L] = k
+    face[ARM_R] = k
+    face[STRETCH] += (0.05 + 0.02 * sin(t * 9 + who.beat * 9)) * k
 }
 
 /** So many different silly faces. */
@@ -398,4 +409,5 @@ val Manner.answer get() = when (call) {
     Call.NAP -> Noise.SNORE
     Call.SERIOUS -> Noise.HM
     Call.FREEZE -> Noise.BOING
+    Call.LIFT -> Noise.AAH
 }

@@ -31,9 +31,6 @@ enum class Dial(val rest: Double) {
     /** Tears, and a lot of them. */
     TEARS(0.0),
 
-    /** How much of a silly face this is. */
-    SILLY(0.0),
-
     /** How fast somebody moves: too fast for a camera at 1. */
     MOVE(0.0),
 }

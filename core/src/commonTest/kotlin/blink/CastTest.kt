@@ -3,7 +3,7 @@ package blink
 import kotlin.test.*
 
 class CastTest {
-    private val rounds = (1..12).map { seed -> List(18) { cast(seed, it) } }
+    private val rounds = (1..12).map { seed -> List(FILM) { cast(seed, it) } }
     private val groups = rounds.flatten()
 
     /** Everybody was poked [ago] ticks ago. */
@@ -44,12 +44,15 @@ class CastTest {
     fun everythingNewComesEarly() {
         for (round in rounds) {
             assertEquals(Call.entries.size, round.map { it.call }.toSet().size)
-            assertEquals(Special.entries.toSet(), round.take(12).mapNotNull { it.special }.toSet())
+            assertEquals(Special.entries.toSet() - Special.FINALE, round.take(14).mapNotNull { it.special }.toSet())
+            assertTrue(round.take(6).any { it.special == Special.REUNION }, "the last player is found early")
+            assertEquals(Special.FINALE, round.last().special)
             assertTrue(round.take(3).all { it.twist == null }, "first things first")
             assertEquals(3, round.take(10).mapNotNull { it.twist }.filter { it != Twist.GHOST }.toSet().size)
         }
         assertTrue(rounds.map { r -> r.take(6).map { it.call } }.toSet().size > 4, "the order changes from game to game")
-        assertEquals(Special.entries.toSet(), (1..60).map { cast(it, 4).special }.toSet(), "nobody knows what comes next")
+        assertEquals(Special.entries.toSet() - Special.FINALE - Special.TROPHY, (1..60).map { cast(it, 4).special }.toSet(), "nobody knows what comes next")
+        assertEquals(rounds.size, rounds.count { r -> r.count { it.special == Special.FINALE } == 1 })
     }
 
     @Test
@@ -62,10 +65,20 @@ class CastTest {
 
     @Test
     fun wheneverAllAreAskedForTheSameSomeDoItAlready() {
-        for (group in groups) if (group.call in setOf(Call.NAP, Call.SILLY, Call.SERIOUS, Call.FREEZE)) {
+        for (group in groups) if (group.call in setOf(Call.NAP, Call.SILLY, Call.SERIOUS, Call.FREEZE, Call.LIFT)) {
             assertTrue(group.guests.count { it.ready } in 1..group.guests.size - 2, "${group.guests}")
         }
     }
+
+    @Test
+    fun theTeamWearsItsColor() {
+        for (n in 0 until FILM) cast(5, n, team = Shirt.SKY).let { group ->
+            if (group.special != Special.REUNION) assertTrue(group.guests.all { it.who.habit == Habit.SPY || it.look.shirt == Shirt.SKY && it.look.skin.family != Shirt.SKY.family }, "$n")
+        }
+    }
+
+    @Test
+    fun hardlyAnyTwoHaveTheSameName() = assertTrue(List(300) { name(Rng(it).below(SEEDS)) }.toSet().size >= 298)
 
     @Test
     fun nobodyHidesInTheDark() {

@@ -22,7 +22,7 @@ data class Group(val guests: List<Guest>, val time: Int, val bomber: Int, val tw
 /** What is wrong with a face in a picture, the funniest first. */
 enum class Flaw(val word: String) {
     BOMB("photobomb!"), SPY("a spy!"), PIE("yuck!"), BIRD("pigeon!"), CRY("waaah!"), CROSS("hey!"), GUM("gum!"), SNEEZE("achoo"), TONGUE("bleh"), NOSE("nose!"), YAWN("yawn"), GIGGLE("haha!"), BLUR("blurry!"), BLINK("zzz"), GROUND("jump!"), PEEK("peek!"),
-    BORING("boring!"), AWAY("hello?"), GLUM("smile!"), HIDDEN("hiding!"), LATE("wait!")
+    BORING("boring!"), AWAY("hello?"), GLUM("smile!"), HIDDEN("hiding!"), LATE("wait!"), WEAK("lift!")
 }
 
 /** Looks at a face the way everybody looks at a picture: at what can be seen, not at what it was meant to be. */
@@ -31,8 +31,9 @@ fun flaw(guest: Guest, face: Face): Flaw? = when {
     face[WORRY] < -0.4 -> Flaw.CROSS
     guest.who.call == Call.JUMP -> if (face[HOP] < 0.3) Flaw.GROUND else null
     guest.who.call == Call.NAP -> if (minOf(face[LID_L], face[LID_R]) < 0.7) Flaw.PEEK else null
-    guest.who.call == Call.SILLY -> if (face[SILLY] < 0.55) Flaw.BORING else null
+    guest.who.call == Call.SILLY -> if (maxOf(face[TONGUE], face[CROSS]) < 0.35) Flaw.BORING else null
     guest.who.call == Call.SERIOUS -> if (face[SMILE] > 0.12 || face[OPEN] > 0.2) Flaw.GIGGLE else null
+    guest.who.call == Call.LIFT -> if (minOf(face[ARM_L], face[ARM_R]) < 0.7) Flaw.WEAK else null
     guest.who.call == Call.FREEZE -> if (face[MOVE] > 0.3) Flaw.BLUR else null
     face[BUBBLE] > 0.22 -> Flaw.GUM
     guest.behind != null && face[HOP] < 0.9 -> Flaw.HIDDEN

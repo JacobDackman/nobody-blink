@@ -23,6 +23,18 @@ class Print(val number: Int, val group: Group, val shot: Shot) {
     fun face(guest: Int) = if (guest == faces) bombFace(shot) else group.face(guest, shot)
 }
 
+/** So many perfect pictures one after the other are worth extra stars. */
+const val STREAK = 3
+
+/** The extra stars for the [row]th perfect picture in a row. */
+fun gift(row: Int) = if (row > 0 && row % STREAK == 0) minOf(5 * row / STREAK, 20) else 0
+
+/** All stars of a round. */
+fun total(prints: List<Print>): Int {
+    var row = 0
+    return prints.sumOf { row = if (it.perfect) row + 1 else 0; it.stars + gift(row) }
+}
+
 /**
  * A finished round, small enough for a QR code. It has no picture in it, only when the shutter closed: every face in every
  * picture comes back from the numbers.
@@ -38,8 +50,11 @@ class Round(
     val blooper: Pair<Int, Shot>?,
     /** The guest that the player became. */
     val me: Int,
+    /** What the event is called, and what color its team wears. */
+    val event: String = "",
+    val team: Shirt? = null,
 ) {
-    private fun print(what: Pair<Int, Shot>) = what.let { (n, shot) -> Print(n, cast(seed, n, visitors), shot) }
+    private fun print(what: Pair<Int, Shot>) = what.let { (n, shot) -> Print(n, cast(seed, n, visitors, team), shot) }
     val prints by lazy { kept.map(::print) }
     val worst by lazy { blooper?.let(::print) }
 
@@ -55,6 +70,10 @@ class Round(
         for (one in kept) put(out, one)
         out.put(if (blooper == null) 0 else 1, 1)
         blooper?.let { put(out, it) }
+        out.put(if (team == null) 0 else team.ordinal + 1, 3)
+        val name = event.encodeToByteArray()
+        out.put(name.size, NAME_BITS)
+        for (b in name) out.put(b.toInt() and 0xFF, 8)
         val bytes = out.toBytes()
         val text = Text41.encode(bytes + checksum(bytes))
         return if (text.last().isLetterOrDigit()) text else text + END
@@ -74,7 +93,11 @@ class Round(
     }
 
     companion object {
-        private const val VERSION = 1
+        private const val VERSION = 2
+        private const val NAME_BITS = 5
+
+        /** As much of the name of an event as fits into a code. */
+        fun short(name: String) = generateSequence(name.trim()) { it.dropLast(1) }.first { it.encodeToByteArray().size < 1 shl NAME_BITS }
         private const val END = 'Z'
         const val NUMBER_BITS = 8
         private const val SCORE_BITS = 11
@@ -85,10 +108,10 @@ class Round(
         /** So many perfect pictures go on the last page. */
         const val KEPT = 6
 
-        fun of(seed: Int, visitors: List<Int>, prints: List<Print>, me: Int): Round {
+        fun of(seed: Int, visitors: List<Int>, prints: List<Print>, me: Int, event: String = "", team: Shirt? = null): Round {
             val good = prints.filter { it.perfect }
             val worst = prints.filter { it.worst != null }.minByOrNull { it.flaws[it.worst!!]!!.ordinal }
-            return Round(seed, visitors, prints.sumOf { it.stars }, good.takeLast(KEPT).map { it.number to it.shot }, worst?.let { it.number to it.shot }, me)
+            return Round(seed, visitors, total(prints), good.takeLast(KEPT).map { it.number to it.shot }, worst?.let { it.number to it.shot }, me, short(event), team)
         }
 
         /** Reads a round back. Null if the text isn't one, or was damaged on the way. */
@@ -126,7 +149,10 @@ class Round(
             val score = bits.take(SCORE_BITS)
             val visitors = List(bits.take(3)) { bits.take(24) }
             val kept = List(bits.take(3)) { one() }
-            return Round(seed, visitors, score, kept, if (bits.take(1) == 1) one() else null, me)
+            val blooper = if (bits.take(1) == 1) one() else null
+            val team = bits.take(3).let { if (it == 0) null else Shirt.entries[it - 1] }
+            val event = ByteArray(bits.take(NAME_BITS)) { bits.take(8).toByte() }.decodeToString()
+            return Round(seed, visitors, score, kept, blooper, me, event, team)
         }
 
         /** CRC-16, which never misses damage that stays within two bytes, and so never a single wrong character. */

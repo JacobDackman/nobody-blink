@@ -25,7 +25,7 @@ private fun frame(width: Double, height: Double, print: Boolean, title: Boolean 
     title && width > height -> Frame(0.83, 0.23)
     title -> Frame(0.82, 0.33)
     width > height -> Frame(0.8, 0.115)
-    else -> Frame(0.79, 0.135)
+    else -> Frame(0.79, 0.18)
 }
 
 /** Puts a group in front of a camera of any shape, as large as it goes, the tall ones at the back. */
@@ -48,6 +48,7 @@ fun arrange(group: Group, width: Double, height: Double, print: Print? = null): 
     }
     fun top(g: Int): Double = maxOf(
         guests[g].look.height * (if (group.call == Call.CHEESE) 1.0 else 1.1) + HAT +
+            (if (group.call == Call.LIFT) CUP else 0.0) +
             // A print needs no room for a jump that isn't in it.
             if (print != null) lift(g) * print.face(g)[Dial.HOP] else if (group.call == Call.JUMP || guests[g].behind != null) lift(g) else 0.0,
         hidden[g]?.let(::top) ?: 0.0,
@@ -86,13 +87,59 @@ fun arrange(group: Group, width: Double, height: Double, print: Print? = null): 
     return places.map { Place(it.guest, it.x, it.y, it.scale, it.lift, order.indexOf(it.guest) + 1) }
 }
 
-/** The color of the wall behind the paper. */
-fun wall(n: Int) = ROOMS[n % ROOMS.size].second
+/** The color of the wall behind the paper, or of the dark behind a stage. */
+fun wall(n: Int, hall: Boolean) = if (hall) HALL else ROOMS[n % ROOMS.size].second
+
+private const val HALL = "#2b2452"
+
+/** A stage in the dark, with lights from above, and paper that somebody threw. */
+private fun Pen.hall(w: Double, h: Double, floor: Double) {
+    fill(HALL) { rect(0.0, 0.0, w, h) }
+    val m = min(w, h)
+    for ((k, color) in listOf("rgba(143,134,242,.34)", "rgba(255,210,63,.24)", "rgba(92,201,178,.3)", "rgba(255,143,181,.26)").withIndex()) fill(color) {
+        val from = w / 2 + (k - 1.5) * m * 0.62
+        val to = w / 2 - (k - 1.5) * m * 0.34
+        corners(from - m * 0.03, -4.0, from + m * 0.03, -4.0, to + m * 0.3, h * floor, to - m * 0.3, h * floor)
+    }
+    fill("#463b80") { rect(0.0, h * (floor - 0.02), w, h) }
+    fill("#8f86f2") { rect(0.0, h * (floor - 0.02), w, h * 0.012) }
+    fill("rgba(255,255,255,.3)") { ellipse(w / 2, h * (floor + 0.012), min(w * 0.44, m * 0.95), h * 0.075, 0.0, 0.0, 2 * PI) }
+    val rng = Rng(5)
+    for (i in 0 until 46) at(rng.unit() * w, rng.unit() * h * floor, m / 720) {
+        rotate(rng.unit() * 6)
+        fill(rng.pick(listOf("#ffd23f", "#ff8fb5", "#5cc9b2", "#8f86f2", "#fffdf6"))) { rect(-7.0, -4.0, 14.0, 8.0) }
+    }
+}
+
+/** So much room a cup needs above the heads. */
+private const val CUP = 112.0
+
+/** What they have won. It comes up from behind them as far as their arms are up. */
+fun Pen.trophy(group: Group, places: List<Place>, faces: List<Face>, t: Double) {
+    val up = places.map { min(faces[it.guest][Dial.ARM_L], faces[it.guest][Dial.ARM_R]) }.average()
+    val s = places[0].scale
+    val x = places.map { it.x }.average()
+    val head = places.minOf { p -> val (_, y, r) = spot(group, p, faces[p.guest]); y - r }
+    // Too heavy for one alone.
+    val tilt = (1 - up) * 0.28 * sin(t * 5)
+    at(x, head + 95 * s - up * 128 * s, s * 1.25) {
+        rotate(tilt)
+        for (side in listOf(-1, 1)) for ((color, wide) in listOf(INK to 21.0, "#ffd23f" to 11.0)) line(color, wide) { moveTo(side * 40.0, -48.0); bezierCurveTo(side * 84.0, -56.0, side * 78.0, 6.0, side * 30.0, 6.0) }
+        inked("#eda821", 5.5) { corners(-10.0, 26.0, 10.0, 26.0, 16.0, 56.0, -16.0, 56.0) }
+        inked("#3a3159", 5.5) { box(-36.0, 54.0, 72.0, 24.0, 6.0) }
+        inked("#ffd23f", 5.5) { moveTo(-50.0, -64.0); lineTo(50.0, -64.0); bezierCurveTo(50.0, 6.0, 26.0, 32.0, 0.0, 32.0); bezierCurveTo(-26.0, 32.0, -50.0, 6.0, -50.0, -64.0); closePath() }
+        fill("#fff1b0") { moveTo(-34.0, -52.0); lineTo(-20.0, -52.0); bezierCurveTo(-20.0, -14.0, -14.0, 6.0, -8.0, 16.0); bezierCurveTo(-28.0, 4.0, -34.0, -22.0, -34.0, -52.0) }
+        // A face, too, because everybody here has one.
+        for (side in listOf(-1, 1)) fill(INK) { oval(side * 13.0, -30.0, 4.5) }
+        line(INK, 4.5) { moveTo(-12.0, -14.0); quadraticCurveTo(0.0, -4.0, 12.0, -14.0) }
+    }
+}
 
 private val ROOMS = listOf("#ffd9a0" to "#ff9f6b", "#bfe8df" to "#5cc9b2", "#ffe39a" to "#f7bd3a", "#d9d3ff" to "#9d93f5", "#ffd0df" to "#ff8fb5", "#c4e4fb" to "#62b9f5")
 
 /** A paper wall that rolls onto the floor, and lamps. */
-fun Pen.room(n: Int, w: Double, h: Double, floor: Double = 0.93) {
+fun Pen.room(n: Int, w: Double, h: Double, floor: Double = 0.93, hall: Boolean = false) {
+    if (hall) return hall(w, h, floor)
     val (light, deep) = ROOMS[n % ROOMS.size]
     fill(deep) { rect(0.0, 0.0, w, h) }
     val m = min(w, h)
@@ -119,7 +166,7 @@ fun Pen.room(n: Int, w: Double, h: Double, floor: Double = 0.93) {
 }
 
 /** The room of the camera, where the button needs its place. */
-fun Pen.studio(n: Int, w: Double, h: Double) = room(n, w, h, frame(w, h, false).floor + 0.015)
+fun Pen.studio(n: Int, w: Double, h: Double, hall: Boolean = false) = room(n, w, h, frame(w, h, false).floor + 0.015, hall)
 
 /** Where the photobomber comes up: in front of everybody, and partly out of the picture. */
 fun bombPlace(group: Group, shot: Shot, width: Double, height: Double, places: List<Place>): Place {
@@ -135,10 +182,7 @@ fun Pen.bomber(group: Group, shot: Shot, width: Double, height: Double, places: 
     at(p.x, p.y, p.scale) { figure(look(group.bomber).copy(number = 0), bombFace(shot), Habit.HOP, p.lift, dark) }
 }
 
-/** What is on the shirt of somebody, wherever they stand. */
-fun number(seed: Int) = 1 + seed % 99
-
-private val HANDS_UP = setOf(Call.JUMP, Call.SILLY, Call.FREEZE)
+private val HANDS_UP = setOf(Call.JUMP, Call.SILLY, Call.FREEZE, Call.LIFT)
 
 /** In a [still] picture, whoever moves is there more than once, and nowhere clearly. */
 fun Pen.group(group: Group, places: List<Place>, faces: List<Face>, dark: Boolean = false, still: Boolean = false, numbers: Boolean = true) {

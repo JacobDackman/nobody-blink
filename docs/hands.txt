@@ -1,8 +1,66 @@
-quick: 49 pictures (26 to 60) in 183 seconds, 549 stars, half of them between 505 and 601, best 682
-  missed 0% 0% 0% 0% 0% 0% 0% 0% 0% 1% 0% 0% 1% 0% 1% 1% 0% 0% 7% 0% 1% 6% 1% 1% 6% 0% 1% 9% 2% 12%
-normal: 21 pictures (16 to 30) in 92 seconds, 214 stars, half of them between 190 and 230, best 312
-  missed 0% 0% 0% 0% 0% 0% 0% 0% 0% 3% 1% 4% 14% 12% 17% 53% 19% 20% 74% 27% 28% 63% 25% 18% 89% 10% 55% - - -
-slow: 15 pictures (10 to 21) in 78 seconds, 140 stars, half of them between 126 and 151, best 196
-  missed 0% 0% 4% 5% 1% 1% 10% 4% 11% 33% 18% 20% 61% 29% 36% 100% 44% 46% 100% - - - - - - - - - - -
-blind: 5 pictures (4 to 10) in 37 seconds, 22 stars, half of them between 9 and 32, best 85
-  missed 0% 75% 71% 79% 52% 52% 84% 60% 88% - - - - - - - - - - - - - - - - - - - - -
+quick: 24 pictures (24 to 24, the whole film 100%) in 85 seconds, 401 stars, half of them between 404 and 411, best 417
+  missed 0% 0% 0% 0% 0% 0% 0% 0% 1% 0% 0% 0% 0% 0% 2% 0% 1% 1% 3% 0% 0% 1% 0% 1%
+    cheese         0%     -     -
+    finale          -     -    1%
+    freeze         0%    0%    2%
+    hide           0%    0%    6%
+    jump           0%    0%    1%
+    nap            0%    0%    3%
+    nursery        0%    0%    0%
+    park           0%    2%    0%
+    pies           0%    0%    0%
+    reunion        0%    6%    2%
+    serious        0%    0%    2%
+    silly          0%    1%    0%
+    spy            0%    0%    0%
+    trophy         0%    2%    1%
+    wallflowers    0%    0%    0%
+normal: 21 pictures (15 to 24, the whole film 32%) in 92 seconds, 285 stars, half of them between 249 and 324, best 402
+  missed 0% 0% 0% 0% 0% 0% 0% 1% 1% 2% 0% 0% 6% 17% 26% 38% 22% 24% 47% 30% 27% 46% 27% 27%
+    cheese         0%     -     -
+    finale          -     -   27%
+    freeze         0%   16%   30%
+    hide           0%   13%   60%
+    jump           2%   19%   52%
+    nap            0%   24%   61%
+    nursery        0%    9%   20%
+    park           0%   15%   55%
+    pies           0%   16%   58%
+    reunion        0%   22%   14%
+    serious        0%   11%   45%
+    silly          0%    6%   28%
+    spy            2%    0%    0%
+    trophy         1%    4%   13%
+    wallflowers    0%    3%   16%
+slow: 15 pictures (10 to 18, the whole film 0%) in 73 seconds, 159 stars, half of them between 146 and 177, best 233
+  missed 0% 0% 1% 3% 0% 1% 8% 4% 6% 22% 25% 42% 51% 82% 78% 98% 94% - - - - - - -
+    cheese         0%     -     -
+    freeze         1%   36%     -
+    hide           0%   35%     -
+    jump          21%   78%     -
+    nap            1%   38%     -
+    nursery        0%   52%     -
+    park           4%   63%     -
+    pies           0%   67%     -
+    reunion        0%   65%     -
+    serious        1%   34%     -
+    silly          1%   34%     -
+    spy            1%    2%     -
+    trophy         6%   17%  100%
+    wallflowers    0%   37%  100%
+blind: 5 pictures (4 to 9, the whole film 0%) in 36 seconds, 20 stars, half of them between 9 and 31, best 91
+  missed 0% 76% 81% 79% 62% 79% 79% 71% - - - - - - - - - - - - - - - -
+    cheese        38%     -     -
+    freeze        98%     -     -
+    hide          94%     -     -
+    jump           0%     -     -
+    nap           91%     -     -
+    nursery        0%     -     -
+    park           0%     -     -
+    pies           0%     -     -
+    reunion       95%     -     -
+    serious       99%     -     -
+    silly         96%     -     -
+    spy           73%     -     -
+    trophy          -     -     -
+    wallflowers  100%     -     -

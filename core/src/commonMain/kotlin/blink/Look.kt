@@ -22,6 +22,7 @@ enum class Skin(val color: String, val shade: String, val family: Int) {
 
 enum class Shirt(val color: String, val family: Int) {
     BLUE("#2f6df0", 3), RED("#f2405d", 0), GREEN("#17a673", 2), VIOLET("#7a45d6", 3), ORANGE("#f4801f", 0), BLACK("#38315c", 5),
+    SKY("#2aa5e8", 3),
 }
 
 /** How somebody looks. Sizes are in pixels of a picture about 1280 wide. */
@@ -94,10 +95,16 @@ fun size(shape: Shape) = when (shape) {
     else -> Size.MIDDLE
 }
 
-private val HOW = listOf("Sleepy", "Sunny", "Wobbly", "Grumpy", "Tiny", "Loud", "Lucky", "Fuzzy", "Salty", "Speedy", "Shy", "Fancy", "Dizzy", "Cheeky", "Chilly", "Bouncy")
-private val WHAT = listOf("Waffle", "Pickle", "Noodle", "Muffin", "Turnip", "Biscuit", "Pretzel", "Radish", "Dumpling", "Taco", "Mango", "Pancake", "Button", "Nugget", "Sprout", "Teapot")
+private val HOW = listOf("Sleepy", "Sunny", "Wobbly", "Grumpy", "Tiny", "Loud", "Lucky", "Fuzzy", "Salty", "Speedy", "Shy", "Fancy", "Dizzy", "Cheeky", "Chilly", "Bouncy",
+    "Jolly", "Rusty", "Sneaky", "Zesty", "Clumsy", "Mighty", "Nifty", "Rowdy", "Silky", "Spicy", "Swift", "Witty", "Dusty", "Frosty", "Gentle", "Peppy")
+private val WHAT = listOf("Waffle", "Pickle", "Noodle", "Muffin", "Turnip", "Biscuit", "Pretzel", "Radish", "Dumpling", "Taco", "Mango", "Pancake", "Button", "Nugget", "Sprout", "Teapot",
+    "Bagel", "Beetle", "Cactus", "Cookie", "Crumpet", "Donut", "Gherkin", "Kettle", "Lemon", "Onion", "Pebble", "Pudding", "Rocket", "Sardine", "Truffle", "Walnut")
 
+/** What is on the shirt of somebody, wherever they stand. */
+fun number(seed: Int) = 1 + seed % 99
+
+/** With the number of the shirt, so that hardly ever two at a booth have the same. */
 fun name(seed: Int): String {
     val rng = Rng(seed xor 0x2f1b)
-    return rng.pick(HOW) + " " + rng.pick(WHAT)
+    return rng.pick(HOW) + " " + rng.pick(WHAT) + " " + number(seed)
 }

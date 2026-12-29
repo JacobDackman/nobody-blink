@@ -28,6 +28,8 @@ fun main() {
     val pages = window.navigator.asDynamic().serviceWorker
     // A page from a disk or an old browser does without.
     if (pages != undefined) pages.register("worker.js").catch { _: dynamic -> }
+    // Letters in a picture need their font before anybody has seen them.
+    document.asDynamic().fonts?.load("800 30px Figtree")
     val book = Book()
     val sound = Sound()
     val game = Game(book)
@@ -47,14 +49,15 @@ fun main() {
     }
     fun click(id: String, then: () -> Unit) = find(id).addEventListener("click", { then() })
     // A finger that is still busy with the last picture means none of these.
-    click("again") { if (game.since > Game.SKIP) game.home() }
+    fun next() = if (screen.swaps) game.swap() else game.home()
+    click("again") { if (game.since > Game.READY) next() }
     click("another") { if (game.since > Game.SKIP) { game.another(); screen.become() } }
     click("large") { document.body!!.removeAttribute("data-page") }
     click("mute") { sound.muted = !sound.muted; document.body!!.classList.toggle("muted", sound.muted) }
     document.body!!.classList.toggle("muted", sound.muted)
     click("save") { if (game.since > Game.SKIP) keep(screen.mine(), "nobody-blink.png", "I had one job: nobody blinks. $HOME"); screen.say("save", "Here you are!"); window.setTimeout({ screen.say("save", "Save pictures") }, 2500) }
     staff(game, book, screen)
-    Round.decode(window.location.hash.drop(1))?.let { screen.theirs(it, "") }
+    Round.decode(window.location.hash.drop(1))?.let { screen.theirs(it) }
     fun open() = document.body!!.hasAttribute("data-page")
 
     // Fingers and mice poke directly. Everybody has a key, too, and arrows and gamepads go from one to the next.
@@ -78,7 +81,8 @@ fun main() {
             arrow != null -> screen.choose(arrow)
             it.code in KEYS && !onButton(it.target) -> {
                 it.preventDefault()
-                if (game.phase == Phase.ALBUM) { if (game.since > Game.SKIP) game.home() } else game.poke(screen.chosen())
+                // Whoever played with a finger will press the button. The friend's keys have done their work.
+                if (game.phase == Phase.ALBUM) { if (!game.fingers && game.since > Game.READY) next() } else game.poke(screen.chosen())
             }
         }
     })
@@ -111,9 +115,10 @@ fun main() {
         owed = minOf(owed + (now - last) * SECOND / 1000, MOST_TICKS)
         last = now
         try {
+            screen.pads = pads()
             val down = pressed(0) && !open()
             if (down && !pad && (game.phase == Phase.TITLE || game.demo)) game.fingers = false
-            if (down && !pad) if (game.phase == Phase.ALBUM) { if (game.since > Game.SKIP) game.home() } else game.poke(screen.chosen())
+            if (down && !pad) if (game.phase == Phase.ALBUM) { if (game.since > Game.READY) next() } else game.poke(screen.chosen())
             pad = down
             val way = leaning(0)
             if (way != 0 && way != lean && !open()) screen.choose(way)
@@ -142,6 +147,12 @@ fun main() {
         }
     }
     window.requestAnimationFrame(::loop)
+}
+
+/** So many gamepads are there. */
+private fun pads(): Int {
+    if (window.navigator.asDynamic().getGamepads == undefined) return 0
+    return js("Array.from(navigator.getGamepads()).filter(Boolean).length") as Int
 }
 
 /** Whether a face button is down on the [n]th gamepad. */

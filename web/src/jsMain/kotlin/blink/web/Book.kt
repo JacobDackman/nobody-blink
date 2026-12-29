@@ -24,7 +24,14 @@ class Book {
     var event: String
         get() = Store[EVENT].orEmpty()
         set(value) {
-            Store[EVENT] = value.trim().ifEmpty { null }
+            Store[EVENT] = Round.short(value).ifEmpty { null }
+        }
+
+    /** The color of the team at this booth. Without one, everybody comes from somewhere else. */
+    var team: Shirt?
+        get() = Shirt.entries.firstOrNull { it.name == Store[TEAM] }
+        set(value) {
+            Store[TEAM] = value?.name
         }
 
     /** Opens the staff panel. Without one, anybody who finds the panel may use it. */
@@ -45,8 +52,11 @@ class Book {
     /** Everybody who came today, in the order they came. */
     fun crowd() = today.mapNotNull { it.round?.me }.distinct()
 
+    /** On somebody's phone, and not at a booth. */
+    val home get() = window.matchMedia("(pointer:coarse) and (max-width:700px),(pointer:coarse) and (max-height:480px)").matches
+
     /** At a booth somebody else comes next. A phone stays with its owner. */
-    fun next(): Int = entries.lastOrNull()?.round?.me?.takeIf { window.matchMedia("(pointer:coarse) and (max-width:700px),(pointer:coarse) and (max-height:480px)").matches } ?: somebody()
+    fun next(): Int = entries.lastOrNull()?.round?.me?.takeIf { home } ?: somebody()
 
     /** The best of today. Of two the same, the first. */
     fun best() = today.mapNotNull { it.round }.sortedByDescending { it.score }
@@ -83,9 +93,12 @@ class Book {
         private const val KEY = "blink.book"
         private const val EVENT = "blink.event"
         private const val LOCK = "blink.lock"
+        private const val TEAM = "blink.team"
 
         fun today() = Date().let { d -> "${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}" }
         private fun two(n: Int) = n.toString().padStart(2, '0')
-        fun somebody() = Random.nextInt(SEEDS)
+
+        /** With a shirt, because the number on it belongs to the name. */
+        fun somebody() = generateSequence { Random.nextInt(SEEDS) }.first { look(it).shirt != null }
     }
 }

@@ -8,10 +8,13 @@ enum class Phase { TITLE, POSE, REVEAL, ALBUM }
 
 enum class News { TOUCH, LAND, BOMB, BEEP, CLICK, NEXT, AGAIN, ALBUM, HOME }
 
+/** What the title shows by itself, one after the other: how to play, and then the best there is. Null is the first group. */
+private val SHOW = listOf(null, Special.TROPHY, Special.SPY, Special.PARK, null, Special.PIES, Special.NURSERY)
+
 /** On the title, so long without a visitor until the camera plays by itself. */
 private const val ALONE = 11 * SECOND
 
-/** A round: one group after the other, until three pictures went wrong. */
+/** A round: one group after the other, until three pictures went wrong or the film is full. */
 class Game(private val book: Book) {
     var phase = Phase.TITLE
         private set
@@ -42,7 +45,18 @@ class Game(private val book: Book) {
     /** Another two pictures may go wrong, and then one, and then none. */
     var lives = LIVES
         private set
-    val score get() = prints.sumOf { it.stars }
+    val score get() = total(prints)
+
+    /** So many perfect pictures one after the other. */
+    val row get() = prints.takeLastWhile { it.perfect }.size
+
+    /** Two friends swap places: this is the round to beat. */
+    var rival: Round? = null
+        private set
+    private var turn = 0
+
+    /** Nobody has touched anything for so long. */
+    private var quiet = 0
     val print get() = prints.last()
     lateinit var round: Round
         private set
@@ -96,8 +110,9 @@ class Game(private val book: Book) {
     var ruined = 0
         private set
 
-    /** Whoever had to look at a friend instead of the others missed something, and that's the friend's doing, too. */
-    val sabotaged get() = meddled && !print.perfect
+    /** The friend was in the picture, or had only just gone, so that somebody else was missed. Whoever does nothing can't blame a friend. */
+    var sabotaged = false
+        private set
     var on: (News) -> Unit = {}
 
     init {
@@ -111,8 +126,18 @@ class Game(private val book: Book) {
         aimed = -1
     }
 
+    /** The other one takes the camera now, and has something to beat. */
+    fun swap() {
+        val last = round
+        home()
+        rival = last
+        on(News.HOME)
+    }
+
     /** The first group already waits behind the title: the first poke starts the camera. */
     fun home() {
+        rival = null
+        quiet = 0
         seed = Random.nextInt(1, 1 shl 20)
         visitors = book.visitors()
         prints.clear()
@@ -125,7 +150,7 @@ class Game(private val book: Book) {
         lives = LIVES
         before = null
         demo = false
-        enter(cast(seed, 0, visitors))
+        enter(cast(seed, 0, visitors, book.team))
         to(Phase.TITLE)
         on(News.HOME)
     }
@@ -139,6 +164,7 @@ class Game(private val book: Book) {
 
     /** A friend has the other button: up comes somebody who has no business in the picture. */
     fun bomb(place: Int = Random.nextInt(PLACES)) {
+        quiet = 0
         if (number == 0) pressed = since
         if (demo || number == 0 || phase != Phase.POSE || !scene.bomb(place)) return
         meddled = true
@@ -149,6 +175,7 @@ class Game(private val book: Book) {
 
     /** A finger comes down on somebody, or on nobody. */
     fun poke(on: Target?) {
+        quiet = 0
         if (demo) return home()
         when (phase) {
             Phase.TITLE -> if (on is Someone) {
@@ -174,17 +201,18 @@ class Game(private val book: Book) {
 
     private fun shoot(shot: Shot) {
         prints += Print(number, group, shot)
+        sabotaged = meddled && !print.perfect && touchedAt > 0 && scene.spooked
         if (sabotaged) ruined++
-        // The first group is for trying things out, and what only a friend has spoiled is the friend's point, but costs nobody a heart.
-        if (!print.perfect && number > 0 && !demo && !(meddled && print.good == print.faces)) lives--
+        // The first group is for trying things out, and what a friend has spoiled is the friend's point, but costs nobody a heart.
+        if (!print.perfect && number > 0 && !demo && !sabotaged) lives--
         to(Phase.REVEAL)
         on(News.CLICK)
     }
 
     private fun proceed() {
         if (demo) return home()
-        if (lives == 0 || number == (1 shl Round.NUMBER_BITS) - 1) {
-            round = Round.of(seed, visitors, prints, book.next())
+        if (lives == 0 || number == FILM - 1) {
+            round = Round.of(seed, visitors, prints, book.next(), book.event, book.team)
             book.add(round)
             to(Phase.ALBUM)
             return on(News.ALBUM)
@@ -192,14 +220,14 @@ class Game(private val book: Book) {
         before = group
         val again = number == 0 && !print.perfect
         if (again) prints.clear() else number++
-        enter(if (again) group else cast(seed, number, visitors))
+        enter(if (again) group else cast(seed, number, visitors, book.team))
         to(Phase.POSE)
         on(if (again) News.AGAIN else News.NEXT)
     }
 
     /** The player would rather be somebody else in the next picture. */
     fun another() {
-        round = Round.of(seed, visitors, prints, Book.somebody())
+        round = Round.of(seed, visitors, prints, Book.somebody(), book.event, book.team)
         book.change(round)
     }
 
@@ -214,11 +242,14 @@ class Game(private val book: Book) {
         shown = guest
         aimed = -1
         shownAt = scene.tick
-        if (demo) scene.touch(Someone(guest)) else scene.show(guest)
+        if (demo) scene.touch(if (guest in scene.shot.birds) Pigeon(guest) else Someone(guest)) else scene.show(guest)
     }
 
     fun tick() {
         since++
+        quiet++
+        // Whoever tapped once and went on, or was called away in the middle of a round.
+        if (!demo && quiet > LEFT && (phase == Phase.POSE || phase == Phase.REVEAL)) return home()
         when (phase) {
             Phase.TITLE -> {
                 scene.step()
@@ -227,8 +258,17 @@ class Game(private val book: Book) {
                 if (since % HINT == HINT / 2 && aimed >= 0) show(aimed)
                 if (since > ALONE) {
                     demo = true
-                    clumsy = Random.nextInt(3) == 0
-                    enter(group)
+                    clumsy = false
+                    val what = SHOW[turn++ % SHOW.size]
+                    if (what == null) {
+                        clumsy = turn > SHOW.size / 2
+                        enter(group)
+                    } else {
+                        // Some game has such a group early on.
+                        val (from, n) = generateSequence { Random.nextInt(1, 1 shl 20) }.firstNotNullOf { s -> (4..8).firstOrNull { cast(s, it).special == what }?.let { s to it } }
+                        number = n
+                        enter(cast(from, n, visitors, book.team))
+                    }
                     to(Phase.POSE)
                 }
             }
@@ -250,8 +290,12 @@ class Game(private val book: Book) {
 
     /** Nobody is at the camera, so it does what a visitor would do. */
     private fun play() {
-        if (since % 60 == 25) aim()
-        if (since % 60 == 55) { if (clumsy && since > 60) show(0) else if (aimed >= 0) show(aimed) }
+        // Some things have to go quickly.
+        val beat = when (group.special) { Special.PIES -> 7; Special.NURSERY -> 16; Special.PARK -> 24; Special.TROPHY -> 30; else -> 60 }
+        if (group.special == Special.SPY && since < 100) return
+        if (since < ARRIVAL + 10) return
+        if (since % beat == beat * 2 / 5) aim()
+        if (since % beat == beat * 9 / 10) { if (clumsy && since > 60) show(0) else if (aimed >= 0) show(aimed) }
     }
 
     companion object {
@@ -262,6 +306,9 @@ class Game(private val book: Book) {
         /** A finger needs so long to stop poking. */
         const val SKIP = 45
 
+        /** By then everybody has seen the last page. */
+        const val READY = 90
+
         /** By then everybody has seen whose fault it was. */
         const val SEEN = 80
         const val PERFECT = 130
@@ -270,7 +317,10 @@ class Game(private val book: Book) {
         const val QUICK = 90
         const val FLAWED = 165
 
-        /** Whoever does nothing for so long has left the booth. */
+        /** Nobody plays any more, so the booth has to be ready for somebody else. */
+        const val LEFT = 20 * SECOND
+
+        /** Whoever does nothing for so long on the last page has their pictures by now. */
         const val AWAY = 60 * SECOND
     }
 }

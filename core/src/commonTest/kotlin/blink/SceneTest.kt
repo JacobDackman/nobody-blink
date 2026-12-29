@@ -143,7 +143,7 @@ class SceneTest {
     @Test
     fun aSpyHasToGoAndEverybodyElseStays() {
         for (seed in 1..20) {
-            val group = (4..11).map { cast(seed, it) }.first { it.special == Special.SPY }
+            val group = (4..15).map { cast(seed, it) }.first { it.special == Special.SPY }
             val scene = Scene(group)
             repeat(40) { assertNull(scene.step()) }
             val spy = scene.wrong().single()
@@ -160,7 +160,7 @@ class SceneTest {
 
     @Test
     fun aPieTakesMoreThanOneWipe() {
-        val scene = Scene((4..11).map { cast(3, it) }.first { it.messy })
+        val scene = Scene((4..15).map { cast(3, it) }.first { it.messy })
         repeat(40) { scene.step() }
         repeat(WIPES - 1) { assertEquals(Touch.WIPE, scene.touch(Pigeon(0))) }
         assertEquals(Flaw.PIE, scene.group.flaw(0, scene.shot))
@@ -182,7 +182,7 @@ class SceneTest {
 
     @Test
     fun pigeonsStayAwayOnceTheyAreGone() {
-        val scene = Scene((4..8).map { cast(3, it) }.first { it.flock })
+        val scene = Scene((4..15).map { cast(3, it) }.first { it.flock })
         repeat(120) { scene.step() }
         assertEquals(5, scene.shot.birds.size)
         for (g in 0..4) assertEquals(Touch.SHOO, scene.touch(Pigeon(g)))
@@ -205,7 +205,7 @@ class SceneTest {
 
     @Test
     fun whoeverHitsAPigeonTwiceMeansNoHarm() {
-        val scene = Scene((4..8).map { cast(3, it) }.first { it.flock })
+        val scene = Scene((4..15).map { cast(3, it) }.first { it.flock })
         repeat(120) { scene.step() }
         scene.touch(Pigeon(0))
         repeat(8) { scene.step() }

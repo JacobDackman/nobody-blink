@@ -53,27 +53,38 @@ fun play(group: Group, hand: Hand, rng: Rng): Shot {
     }
 }
 
+/** What a group is about, for the table. */
+private val Group.kind get() = special?.name?.lowercase() ?: guests.firstOrNull { it.behind != null }?.let { "hide" } ?: call.name.lowercase()
+
+/** Of the pictures of one kind, how many there were and how many went wrong: early, in the middle and late in a round. */
+private class Tally(val seen: IntArray = IntArray(3), val missed: IntArray = IntArray(3))
+
 fun main() = HANDS.parallelStream().map { hand ->
-    val missed = IntArray(30)
-    val seen = IntArray(30)
+    val missed = IntArray(FILM)
+    val seen = IntArray(FILM)
+    val kinds = sortedMapOf<String, Tally>()
     val pictures = mutableListOf<Int>()
     var ticks = 0L
     val stars = (1..300).map { seed ->
         val rng = Rng(seed * 31)
-        var score = 0
+        val prints = mutableListOf<Print>()
         var lives = 3
         var n = 0
-        while (lives > 0 && n < 60) {
-            val print = Print(n, cast(seed, n), if (hand.late == 0) mash(cast(seed, n)) else play(cast(seed, n), hand, rng))
-            score += print.stars
+        while (lives > 0 && n < FILM) {
+            val group = cast(seed, n)
+            val print = Print(n, group, if (hand.late == 0) mash(group) else play(group, hand, rng))
+            prints += print
             ticks += print.shot.at + if (print.perfect) 105 else 200
-            seen[minOf(n, 29)]++
-            if (!print.perfect) { missed[minOf(n, 29)]++; if (n > 0) lives-- }
+            seen[n]++
+            val tally = kinds.getOrPut(group.kind) { Tally() }
+            tally.seen[n / 8]++
+            if (!print.perfect) { missed[n]++; tally.missed[n / 8]++; if (n > 0) lives-- }
             n++
         }
         pictures += n
-        score
+        total(prints)
     }.sorted()
-    "${hand.name}: ${pictures.average().roundToInt()} pictures (${pictures.min()} to ${pictures.max()}) in ${ticks / 300 / SECOND} seconds, ${stars.average().roundToInt()} stars, half of them between ${stars[75]} and ${stars[225]}, best ${stars.last()}\n  missed " +
-        missed.indices.joinToString(" ") { if (seen[it] < 5) "-" else "${missed[it] * 100 / seen[it]}%" }
+    "${hand.name}: ${pictures.average().roundToInt()} pictures (${pictures.min()} to ${pictures.max()}, the whole film ${pictures.count { it == FILM } / 3}%) in ${ticks / 300 / SECOND} seconds, ${stars.average().roundToInt()} stars, half of them between ${stars[75]} and ${stars[225]}, best ${stars.last()}\n  missed " +
+        missed.indices.joinToString(" ") { if (seen[it] < 5) "-" else "${missed[it] * 100 / seen[it]}%" } +
+        kinds.entries.joinToString("") { (kind, t) -> "\n    ${kind.padEnd(12)}" + t.seen.indices.joinToString(" ") { if (t.seen[it] < 5) "    -" else "${t.missed[it] * 100 / t.seen[it]}%".padStart(5) } }
 }.toList().forEach(::println)
