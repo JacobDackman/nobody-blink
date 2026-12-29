@@ -68,7 +68,7 @@ class Photo(val print: Print, val width: Double, val height: Double, seen: Boole
         val half = flaw.word.length * size * 0.28
         // Above whoever stands behind somebody, whose own word goes below. Under the photobomber there is no room.
         val behind = flaw == Flaw.BOMB || print.group.guests.getOrNull(guest)?.behind != null
-        val line = if (behind) max(y - r * 1.12, size) else min(y + r * 1.5, height - size * 0.25)
+        val line = if (behind) max(y - r * 1.12, height * 0.2) else min(y + r * 1.5, height - size * 0.25)
         pen.words(flaw.word, if (half * 2 < width) x.coerceIn(half, width - half) else width / 2, line, size, RED, "#ffffff", -0.08)
     }
 }

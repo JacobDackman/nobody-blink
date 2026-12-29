@@ -98,7 +98,8 @@ class SceneTest {
                 if (scene.group.flaw(g, scene.shot) == null) continue
                 // Impatient fingers.
                 repeat(12) { scene.touch(Someone(g)); repeat(6) { scene.step() } }
-                assertNull(scene.group.flaw(g, scene.shot), "$seed $n ${scene.group.guests[g].who}")
+                // Whatever may have landed on the face by then.
+                assertNull(flaw(scene.group.guests[g], scene.group.face(g, scene.shot)), "$seed $n ${scene.group.guests[g].who}")
                 break
             }
         }

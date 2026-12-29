@@ -85,6 +85,9 @@ class Game(private val book: Book) {
     /** The first poke for nothing of a game is forgiven. */
     private var warned = false
 
+    /** Somebody has been fetched from the edge, so that doesn't need to be shown any more. */
+    var fetched = false
+
     /** How many pictures a friend has ruined. */
     var ruined = 0
         private set
@@ -113,6 +116,7 @@ class Game(private val book: Book) {
         ruined = 0
         tries = 0
         warned = false
+        fetched = false
         friend = false
         lives = LIVES
         before = null
@@ -165,8 +169,8 @@ class Game(private val book: Book) {
     private fun shoot(shot: Shot) {
         prints += Print(number, group, shot)
         if (sabotaged) ruined++
-        // The first group is for trying things out.
-        if (!print.perfect && number > 0 && !demo) lives--
+        // The first group is for trying things out, and what only a friend has spoiled is the friend's point, but costs nobody a heart.
+        if (!print.perfect && number > 0 && !demo && !(meddled && print.good == print.faces)) lives--
         to(Phase.REVEAL)
         on(News.CLICK)
     }

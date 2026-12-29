@@ -48,6 +48,8 @@ fun act(who: Manner, t: Double, poked: Double?, cross: Boolean = false): Face {
     val end = who.warms + who.holds
     val k = ease(since, 0.0, who.warms) * (1 - ease(since, end, end + FALL))
     if (who.call == Call.CHEESE || who.habit == Habit.RUN) habit(face, who, t, 1 - k)
+    // Some of them smile as nicely as ever, which nobody has asked for this time.
+    if (who.call in setOf(Call.SILLY, Call.NAP) && who.trick % 2 == 0) pose(face, 1 - k, -1.0)
     when (who.call) {
         Call.CHEESE -> pose(face, k, since)
         Call.JUMP -> jump(face, who, since)

@@ -20,7 +20,7 @@ private val RUNNER = Slot(Habit.RUN, 0.05, 0.42, 2.2)
 private val SHY = Slot(Habit.RUN, 0.0, 0.1, 5.0)
 
 /** Very large, and it takes many pokes. */
-private val LARGE = listOf(Habit.CRY, Habit.BLINK, Habit.GUM).map { Slot(it, 0.0, 0.15, 5.0, need = 6) }
+private val LARGE = listOf(Habit.CRY, Habit.BLINK, Habit.GUM).map { Slot(it, 0.0, 0.15, 5.0, need = 5) }
 /** Doesn't belong here, and has to go. */
 private val SPY = Slot(Habit.SPY, 0.0, 0.1, 99.0)
 private val CLOWN = Slot(null, 0.03, 0.12, 2.3, Call.SILLY)
@@ -62,7 +62,10 @@ enum class Special {
 }
 
 /** Two of these, then an ordinary group. Each game has them in an order of its own, and all of them before one comes again. */
-private fun special(seed: Int, n: Int) = if (n < 4 || n % 3 == 0) null else deal(Special.entries, seed * 7 + 3, (n - 4) / 3 * 2 + (n - 4) % 3)
+private fun special(seed: Int, n: Int) = if (n < 4 || n % 3 == 0) null else deal(Special.entries, seed * 7 + 3, before(n))
+
+/** How many of them came before this one. */
+private fun before(n: Int) = (n - 4) / 3 * 2 + (n - 4) % 3
 
 /** The [n]th card of a pack that is shuffled again each time all of them have been dealt. */
 private fun <T> deal(pack: List<T>, seed: Int, n: Int): T {
@@ -94,7 +97,7 @@ private fun slots(seed: Int, n: Int, special: Special?): List<Slot> {
     val late = (n - 5).coerceAtLeast(0)
     fun some(slot: Slot) = List(minOf(4 + late / 4, 6)) { slot }
     return when (special) {
-        Special.NURSERY -> listOf(deal(LARGE, seed * 3 + 2, (n - 4) / 6))
+        Special.NURSERY -> listOf(deal(LARGE, seed * 3 + 2, before(n) / Special.entries.size))
         Special.WALLFLOWERS -> List(minOf(3 + n / 7, 5)) { SHY }
         Special.PARK -> List(5) { EASY }
         Special.PIES -> List(minOf(3 + n / 8, 4)) { EASY }
@@ -102,7 +105,7 @@ private fun slots(seed: Int, n: Int, special: Special?): List<Slot> {
         Special.SPY -> List(minOf(5 + late / 5, MOST)) { EASY }.toMutableList().also { it[Rng(seed * 17 + n).below(it.size)] = SPY }
         // Six people of whom anything can be expected.
         Special.REUNION -> listOf(HIDER, EASY, ANY, ANY, ANY, ANY)
-        null -> when (deal(Kind.entries, seed, ordinary(n))) {
+        null -> when (kind(seed, n)) {
             Kind.JUMP -> jumpers(minOf(3 + late / 5, 5))
             Kind.SILLY -> some(CLOWN)
             Kind.NAP -> some(SLEEPER)
@@ -113,13 +116,28 @@ private fun slots(seed: Int, n: Int, special: Special?): List<Slot> {
     }
 }
 
+/** What the group is about, if it isn't special. */
+private fun kind(seed: Int, n: Int) = deal(Kind.entries, seed, ordinary(n))
+
+private val SAME = setOf(Call.SILLY, Call.NAP, Call.SERIOUS, Call.FREEZE)
+
 /** How many groups of the usual kinds came before this one. They are 2, 3, 6, 9 and so on. */
 private fun ordinary(n: Int) = if (n < 4) n - 2 else n / 3
+
+private val TWISTS = Twist.entries.filter { it != Twist.GHOST }
 
 /** Something else happens in most pictures, first each kind once. */
 private fun twist(seed: Int, n: Int, special: Special?): Twist? {
     if (special == Special.REUNION) return if (Rng(seed + n * 53).unit() < 0.5) Twist.GHOST else null
-    return if (n < 3 || special != null) null else deal(Twist.entries.filter { it != Twist.GHOST }, seed * 5 + 1, ordinary(n) - 1)
+    if (n < 3 || special != null) return null
+    val one = ordinary(n) - 1
+    fun plan(k: Int) = deal(TWISTS, seed * 5 + 1, k)
+    // Nobody finds somebody who hides in the dark, so the light goes out in another group nearby.
+    val near = (one / TWISTS.size * TWISTS.size).let { it until it + TWISTS.size }
+    fun hides(k: Int) = kind(seed, 3 * k + 3) == Kind.HIDE
+    val dark = near.first { plan(it) == Twist.DARK }
+    val other = if (hides(dark)) near.first { !hides(it) } else dark
+    return plan(when (one) { dark -> other; other -> dark; else -> one })
 }
 
 /** How much time there is for so many people who need [pokes], in ticks. It gets less and less, so that every round ends. */
@@ -137,7 +155,9 @@ fun cast(seed: Int, n: Int, visitors: List<Int> = emptyList()): Group {
     val calm = special in setOf(Special.PARK, Special.PIES, Special.SPY)
     val people = fill(slots(seed, n, special), rng, visitors.takeIf { special == Special.REUNION }, nerves(n), n > 0, n < 9)
     // At least two need somebody.
-    val busy = people.indices.filter { !people[it].ready }.ifEmpty { listOf(0) }.let { if (it.size < 2) it + (people.indices - it.toSet()).take(1) else it }
+    // When all are asked for the same, half of them do it already, and whoever doesn't look can't tell which.
+    val split = people.indices.takeIf { people[0].who.call in SAME }?.let { all -> generateSequence(all.toList()) { rest -> (rest - rng.pick(rest)).ifEmpty { null } }.first { it.size <= (all.count() + 1) / 2 } }
+    val busy = split ?: people.indices.filter { !people[it].ready }.ifEmpty { listOf(0) }.let { if (it.size < 2) it + (people.indices - it.toSet()).take(1) else it }
     val guests = people.mapIndexed { i, g -> if (calm) g.copy(ready = g.who.habit != Habit.SPY, who = g.who.copy(holds = 99.0)) else g.copy(ready = i !in busy) }
     val pokes = guests.sumOf { if (it.ready) 0 else it.need }
     val time = when (special) {

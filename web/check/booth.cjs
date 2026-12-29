@@ -283,7 +283,8 @@ const checks = {
     await idle(p)
     for (let i = 0; i < 6; i++) await answer(p, () => { for (let i = 0; i < 65; i++) step(10) })
     same(await phase(p), 'title', 'a minute after the last touch')
-    same(await answer(p, () => { for (let i = 0; i < 300; i++) step(10); return phase() }), 'title', 'and a while later')
+    for (let i = 0; i < 6; i++) await answer(p, () => { for (let i = 0; i < 50; i++) step(10) })
+    same(await phase(p), 'title', 'and a while later')
   },
 
   async 'nobody is far away or covered, on any screen'(open) {

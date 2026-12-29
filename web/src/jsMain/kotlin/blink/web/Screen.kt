@@ -173,14 +173,15 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
             val (_, y, r) = spot(game.group, row[0], faces[row[0].guest])
             pen.finger(row.first().x - r + (row.last().x - row.first().x + 2 * r) * k, y + r * 0.8, r / 78)
         }
-        else if (game.group.shy && game.phase == Phase.POSE && scene.tick > ARRIVAL + 15 && held.isEmpty() && found.isEmpty()) {
-            for (home in places) pen.way(now.first { it.guest == home.guest }, home)
-            // From the edge to where there is room, again and again.
-            val home = places.first()
+        else if (game.phase == Phase.POSE && scene.tick > ARRIVAL + 15 && held.isEmpty() && places.any { game.group.missing(it.guest, shot) }) {
+            val away = places.filter { game.group.missing(it.guest, shot) }
+            for (home in away) pen.way(now.first { it.guest == home.guest }, home)
+            // From the edge to where there is room, again and again, until somebody has done it.
+            val home = away.first()
             val p = now.first { it.guest == home.guest }
             val (_, y, r) = spot(game.group, p, faces[p.guest])
             val k = ease((time * 0.9).mod(1.0), 0.1, 0.75)
-            pen.finger(p.x + (home.x - p.x) * k, y + r * 0.4, r / 78)
+            if (!game.fetched) pen.finger(p.x + (home.x - p.x) * k, y + r * 0.4, r / 78)
         }
         else if (game.group.messy && game.phase == Phase.POSE && scene.tick > ARRIVAL + 15 && places.all { scene.mess(it.guest) > 0.8 }) {
             // Left and right, and left again.
@@ -206,7 +207,7 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
             held.clear()
             moves.clear()
         }
-        if (scene.tick < ARRIVAL) return
+        if (scene.tick < ARRIVAL || game.phase == Phase.TITLE) return
         val all = game.group.fine(shot)
         // Frames would tell who the spy is.
         if (game.group.special == Special.SPY && !all) return
@@ -214,15 +215,20 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
             val g = p.guest
             val (x, y, r) = spot(game.group, p, faces[g])
             if (game.group.flaw(g, shot) == null) {
-                val since = found.getOrPut(g) { time.also { if (game.phase == Phase.POSE && !game.demo) sound.focus(found.size) } }
                 val tired = !game.group.content(g, shot)
+                // Whoever was fine from the start has to be recognized. Only the first few groups are easier.
+                if (!all && !tired && scene.felt[g] < 0 && !game.group.flock && !game.group.messy && (game.number > 2 || scene.felt.all { it < 0 })) {
+                    found -= g
+                    continue
+                }
+                val since = found.getOrPut(g) { time.also { if (game.phase == Phase.POSE && !game.demo) sound.focus(found.size) } }
                 if (tired && !all) {
                     pen.sweat(x, y, r, time)
                     // Whoever has seen it a few times knows.
                     if (game.phase == Phase.POSE && (taught.size < 4 || game.number * 10 + g in taught)) taught += game.number * 10 + g
                     if (game.phase == Phase.POSE && game.number * 10 + g in taught) pen.words("again!", x, y - r * 1.2, r * 0.5, "#ff8a1f", "#ffffff", -0.06)
                 }
-                pen.focus(x, y, r, 1 - ease(time - since, 0.0, 0.14), if (game.group.flock || game.phase == Phase.TITLE) 0.2 else game.group.rest(g, shot), tired, all, time)
+                pen.focus(x, y, r, 1 - ease(time - since, 0.0, 0.14), if (game.group.flock) 0.2 else game.group.rest(g, shot), tired, all, time)
             } else {
                 found -= g
                 val part = scene.part(g)
@@ -320,6 +326,7 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
         val home = places.first { it.guest == g }
         val x = h.x + h.dx
         moves[g] = Move(x, min(h.y + h.dy, home.y), time)
+        if (abs(x - h.from) > abs(home.x - h.from) * 0.55) game.fetched = true
         // Whoever only plays hide and seek comes back for a tap, too.
         if (!game.group.shy) return Someone(g)
         return if ((x - h.from) / (home.x - h.from) > 0.55) Someone(g) else null.also { sound.nudge(game.group.guests[g].look) }
@@ -354,9 +361,9 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
         if (t < 0) return
         val (x, y, r) = spot(game.group, p, faces[p.guest])
         // It comes closer and waits, then it pokes, and once it is gone everybody can see what it did.
-        val off = if (ahead) 2.2 * (1 - ease(t, 0.0, 0.5)) + 0.35 + 0.12 * sin(t * 7) else 2.6 * ease(t, 0.08, 0.4)
+        val off = if (ahead) 2.2 * (1 - ease(t, 0.0, 0.5)) + 0.1 + 0.1 * sin(t * 7) else 2.6 * ease(t, 0.08, 0.4)
         if (!ahead && t < 0.3) pen.pow(x, y + r * 0.3, min(width, height) / 720, t)
-        if (ahead || t < 0.4) pen.finger(x + r * (0.1 + off * 0.6), y + r * (0.35 + off * 0.6), r / 62)
+        if (ahead || t < 0.4) pen.finger(x + r * (0.05 + off * 0.6), y + r * (0.3 + off * 0.6), r / 62)
     }
 
     /** Where the photobomber was seen last. */
@@ -582,7 +589,7 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
         // A star counts once it is on the picture.
         val counted = game.score - if (game.phase == Phase.REVEAL && game.since < 45) game.print.stars else 0
         say("count", "★ $counted")
-        say("friend", if (game.ruined > 0) "Ruined: ${game.ruined}" else if (game.tries > 1) "Late is better!" else if (game.friend) "Your key picks the spot" else "Friend? Ruin it!")
+        say("friend", if (game.ruined > 0) "Ruined: ${game.ruined}" else if (game.tries > 1) "White frames? Now!" else if (game.friend) "Your key picks the spot" else "Friend? Ruin it!")
         say("pips", "●".repeat(game.scene.bombs) + "○".repeat(BOMBS - game.scene.bombs))
         say("bomb-key", if (game.fingers) "Any key" else "B")
         val t = game.since / SECOND.toDouble()

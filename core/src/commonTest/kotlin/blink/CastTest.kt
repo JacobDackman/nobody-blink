@@ -53,6 +53,11 @@ class CastTest {
     }
 
     @Test
+    fun nobodyHidesInTheDark() {
+        for (group in groups) if (group.twist == Twist.DARK) assertTrue(group.guests.all { it.behind == null })
+    }
+
+    @Test
     fun sameNumberSamePeople() = assertEquals(cast(9, 7), cast(9, 7))
 
     @Test

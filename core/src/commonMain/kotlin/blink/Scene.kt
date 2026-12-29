@@ -9,6 +9,9 @@ const val FLIGHT = 26
 /** So long everybody has to look good at the same time until the camera believes it. */
 const val SURE = 18
 
+/** With a friend around it looks twice as long, and that's the moment the friend waits for. */
+const val HEED = 36
+
 /** When only the photobomber is in the way, the camera waits no longer than this. Whoever jumps can't wait at all. */
 const val TRAP = 45
 
@@ -71,6 +74,9 @@ class Scene(val group: Group, private val patient: Boolean = false, private val 
     /** The photobomber was sent away and is on the way down. */
     private var falling = false
 
+    /** A finger hit the photobomber before anybody could have seen them. */
+    private var early = false
+
     /** How long the photobomber has been there, or 0. */
     val bomb get() = if (bombAt == NONE) 0 else (tick - bombAt + 1).let { if (it in 1..BOMB) it else 0 }
 
@@ -113,7 +119,14 @@ class Scene(val group: Group, private val patient: Boolean = false, private val 
             else Touch.SHOO.also { shooed[n] = tick; cleared[target.guest] = tick }
         }
         // Down again, faster than they came.
-        Bomber -> if (bomb in SIGHT..BOMB - FALL) Touch.BONK.also { falling = true; bombAt = tick - BOMB + FALL; gone = tick + FALL } else Touch.NOTHING
+        Bomber -> if (bomb in SIGHT..BOMB - FALL) Touch.BONK.also { bonk() } else Touch.NOTHING.also { if (bomb in 1 until SIGHT) early = true }
+    }
+
+    private fun bonk() {
+        falling = true
+        early = false
+        bombAt = tick - BOMB + FALL
+        gone = tick + FALL
     }
 
     /** How much of what [guest] needs they have had: 0 before the first poke, 1 with the last. */
@@ -143,6 +156,8 @@ class Scene(val group: Group, private val patient: Boolean = false, private val 
         // How long the last poke takes to show.
         val who = group.guests[g].who
         val way = maxOf(TWICE, ((who.hears + who.warms) * SECOND).toInt() + 6)
+        // Under a pigeon, too, somebody can be fine.
+        if (g in shot.birds && flaw(group.guests[g], group.face(g, shot)) == null) return Touch.NUDGE
         if (group.content(g, shot)) {
             // The first group is for trying things out.
             if (patient) return Touch.NUDGE
@@ -180,13 +195,14 @@ class Scene(val group: Group, private val patient: Boolean = false, private val 
             // On one of the sides, where nobody is hidden for long.
             place = if ((group.shift + tick) % 2 == 0) 0 else PLACES - 1
         }
+        if (early && bomb >= SIGHT) bonk()
         val now = shot
         good = if (due != Int.MAX_VALUE && group.pretty(now)) good + 1 else 0
-        if (bomb == 0) falling = false
+        if (bomb == 0) { falling = false; early = false }
         trap = if (good > 0 && now.bombed && !falling) trap + 1 else 0
         // What a code can keep.
         if (due == Int.MAX_VALUE && tick > (1 shl Round.TICK_BITS) / 2) tick = 0
-        return if (good >= SURE && now.bomb == 0 || trap >= if (group.call == Call.JUMP) SURE else TRAP) now else if (tick >= due && !falling) group.shoot(now) else null
+        return if (good >= (if (alone || group.call == Call.JUMP) SURE else HEED) && now.bomb == 0 || trap >= if (group.call == Call.JUMP) SURE else TRAP) now else if (tick >= due && !falling) group.shoot(now) else null
     }
 
     private companion object {
