@@ -40,7 +40,7 @@ class Album(private val game: Game, private val sound: Sound, private val book: 
         say("score", if (rival == null) stars else if (game.mine > game.theirs) "You win!" else if (game.mine == game.theirs) "A draw!" else "Your friend wins!")
         say("rank", if (rival != null) "${game.mine} to ${game.theirs}" else far)
         val best = if (book.today.size < 2) "" else if (rank == 1) "Best today!" else "Best today: ${book.best().first().score}"
-        say("bombs", if (rival != null) "Photobombs: ${game.lead} to ${game.spoils}" else if (game.spoils > 0) "Your friend starts with ★ ${game.spoils}" else best)
+        say("bombs", if (rival != null) "Photobombs: ★ ${game.lead} to ★ ${game.spoils}" else if (swaps && game.spoils > 0) "Your friend starts with ★ ${game.spoils}" else best)
         say("again", if (swaps) "Swap places!" else if (rival != null) "Rematch!" else if (book.home) "Again!" else "Next, please!")
         // The large one gets the room that the others leave, so the page has to be there to measure it.
         document.body!!.setAttribute("data-phase", "album")

@@ -228,12 +228,12 @@ const checks = {
     same(await answer(p, () => { key('KeyK', 'k'); for (let i = 0; i < 90 && phase() === 'pose'; i++) step(1); return phase() }), 'reveal', 'the camera waits no longer')
     await answer(p, () => step(130))
     same(await text(p, 'verdict'), '★ 5 for your friend!', 'the verdict')
-    same(await text(p, 'friend'), 'Your friend: ★ 5', 'on the button')
+    same(await text(p, 'friend'), 'Player 2: ★ 5', 'on the button')
     same(await answer(p, () => lost()), 0, 'hearts lost')
     // One key at the start of a picture helps nobody: whoever does nothing loses a heart, and a friend who has gone gets nothing.
     const nothing = (when) => answer(p, (when) => { for (let i = 0; i < 300 && phase() !== 'pose'; i++) step(1); step(35); tap(2, 2); for (let i = 0; i < 1200 && phase() === 'pose'; i++) { if (when === 'early' ? i === 5 : game().left < 20 && !game().bomb) key('KeyK', 'k'); step(1) } step(130) }, when)
     await nothing('early')
-    same(await answer(p, () => lost()) + await text(p, 'friend'), '1Your friend: ★ 5', 'after a friend who came too early')
+    same(await answer(p, () => lost()) + await text(p, 'friend'), '1Player 2: ★ 5', 'after a friend who came too early')
     // Sent away in time, but time was up because of it. That's worth something, too, but less.
     await answer(p, () => {
       for (let i = 0; i < 300 && phase() !== 'pose'; i++) step(1)
@@ -243,15 +243,24 @@ const checks = {
       for (let i = 0; i < 1500 && phase() === 'pose'; i++) { if (game().left === 20 && !tries++) { key('KeyK', 'k'); step(15); const b = game().wrong.find((w) => w.flaw === 'photobomb!'); tap(b.x, b.y) } step(1) }
       step(130)
     })
-    same(await answer(p, () => lost()) + await text(p, 'friend') + await text(p, 'fast'), '2Your friend: ★ 7★ 2 for your friend!', 'after a friend who was sent away late')
+    same(await answer(p, () => lost()) + await text(p, 'friend') + await text(p, 'fast'), '2Player 2: ★ 7★ 2 for your friend!', 'after a friend who was sent away late')
     // Whoever is in the picture gets something, but the faces were wrong anyway.
     await nothing('late')
-    same(await answer(p, () => lost()) + await text(p, 'friend'), '3Your friend: ★ 12', 'after a friend who came late')
+    same(await answer(p, () => lost()) + await text(p, 'friend'), '3Player 2: ★ 12', 'after a friend who came late')
     same(await text(p, 'fast'), '★ 5 for your friend!', 'the smaller verdict')
   },
 
   async 'whatever a friend hits, the album stays, and then the two swap places'(open) {
     const p = await open()
+    // Somebody alone has tried a key, and that's nobody to swap places with.
+    await well(p, 1)
+    await answer(p, () => { step(30); key('Space', ' '); step(20); const q = game().wrong[0]; tap(q.x, q.y) })
+    await idle(p)
+    same(await text(p, 'again'), 'Next, please!', 'the button after one key')
+    if (/friend/.test(await text(p, 'bombs'))) throw new Error('an imaginary friend: ' + await text(p, 'bombs'))
+    await answer(p, () => step(100))
+    await p.locator('#again').click({ noWaitAfter: true })
+    await answer(p, () => step(5))
     await well(p, 2)
     // Twice, because somebody alone tries a key once, too.
     await answer(p, () => { step(30); key('KeyK', 'k'); step(20); const q = game().wrong[0]; tap(q.x, q.y); step(40); key('KeyG', 'g'); step(5) })
@@ -279,16 +288,16 @@ const checks = {
     if (parseInt((await text(p, 'count')).slice(2)) < lead) throw new Error('the friend starts with less than ' + lead)
     await well(p, 8)
     await answer(p, () => step(5))
-    same(await text(p, 'goal'), "You're ahead!", 'later')
+    if (!/^\d+ ahead!$/.test(await text(p, 'goal'))) throw new Error('later: ' + await text(p, 'goal'))
     await idle(p)
     same(await text(p, 'score'), 'You win!', 'the verdict')
     const [mine, theirs] = (await text(p, 'rank')).split(' to ').map(Number)
-    if (!(mine > theirs) || !/^Photobombs: \d+ to \d+$/.test(await text(p, 'bombs'))) throw new Error('the numbers: ' + await text(p, 'rank') + ', ' + await text(p, 'bombs'))
+    if (!(mine > theirs) || !/^Photobombs: ★ \d+ to ★ \d+$/.test(await text(p, 'bombs'))) throw new Error('the numbers: ' + await text(p, 'rank') + ', ' + await text(p, 'bombs'))
     same(await text(p, 'again'), 'Rematch!', 'the button')
     await answer(p, () => step(100))
     await p.locator('#again').click({ noWaitAfter: true })
     await answer(p, () => step(5))
-    same(await text(p, 'go'), 'Rematch! The winner starts!', 'after both have played')
+    same(await text(p, 'go'), 'Rematch! Swap places!', 'after both have played')
     // Whoever goes away in the middle of the match leaves a title for everybody.
     await well(p, 2)
     await answer(p, () => { step(30); key('KeyK', 'k'); step(20); const q = game().wrong[0]; tap(q.x, q.y); step(40); key('KeyG', 'g'); step(5) })
@@ -386,6 +395,36 @@ const checks = {
         }
       }
     }
+  },
+
+  async 'a finger goes on at once where the friend has just been, with whoever needs it'(open) {
+    // Large ones who take many pokes, with a friend who comes up in front of them and goes somewhere else.
+    const p = await open()
+    let seen = 0
+    for (let i = 0; i < 8 && seen < 3; i++) {
+      const left = await answer(p, () => {
+        for (let n = 0; n < 2500 && !(phase() === 'pose' && game().special === 'NURSERY' && game().number > 0); n++) {
+          if (phase() === 'pose' || phase() === 'title') help()
+          if (phase() === 'album') { step(100); document.getElementById('again').click() }
+          step(6)
+        }
+        if (phase() !== 'pose') return null
+        step(40)
+        key('KeyG', 'g')
+        step(25)
+        // The friend goes to the side, and five quick pokes find the large one where the friend was a moment ago.
+        key('KeyQ', 'q')
+        for (let k = 0; k < 5; k++) { step(5); const f = game().faces[0]; tap(f.x, f.y) }
+        step(20)
+        const left = game().wrong.map((w) => w.flaw).filter((f) => f !== 'photobomb!').join()
+        for (let n = 0; n < 200 && phase() === 'pose'; n++) step(6)
+        return left
+      })
+      if (left === null) continue
+      seen++
+      same(left, '', 'what is still wrong with somebody large')
+    }
+    if (seen === 0) throw new Error('nobody large came')
   },
 
   async 'a pie is rubbed off, and a spy is found'(open) {
@@ -507,7 +546,7 @@ const checks = {
       if (off) throw new Error(`album at ${width}x${height}: ${off}`)
       // The longest that can stand there, each in one line and in nobody's way.
       const long = await answer(p, () => {
-        const ids = ['score', 'rank', 'bombs'], all = [['Your friend wins!', '388 to 401', 'Photobombs: 25 to 30'], ['401 stars', 'Picture 19 of 24', 'Your friend starts with ★ 25'], ['401 stars', 'The whole film!', 'Best today: 401']]
+        const ids = ['score', 'rank', 'bombs'], all = [['Your friend wins!', '388 to 401', 'Photobombs: ★ 25 to ★ 30'], ['401 stars', 'Picture 19 of 24', 'Your friend starts with ★ 25'], ['401 stars', 'The whole film!', 'Best today: 401']]
         const was = ids.map((id) => document.getElementById(id).textContent)
         const button = document.getElementById('again').getBoundingClientRect()
         let bad = ''

@@ -72,7 +72,8 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
                 if (game.scene.dodged) {
                     fled = lurked
                     left = last
-                    words += Word("Catch me!", lurked.x, lurked.y - lurked.r * 0.6, time)
+                    // Over where they come up now, and not where they were.
+                    words += Word("Catch me!", bombPlace(game.group, game.scene.shot, width, height, now).x, lurked.y - lurked.r * 1.5, time)
                 }
             }
             News.NEXT -> {
@@ -89,6 +90,7 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
             News.ALBUM -> album.open()
             News.HOME -> {
                 taught.clear()
+                sent = false
                 best()
                 // Whoever looked at a picture has left.
                 if (document.body!!.getAttribute("data-page") == "large") document.body!!.removeAttribute("data-page")
@@ -113,7 +115,10 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
             }
             Touch.SHOO -> if (game.group.messy) sound.focus(4) else sound.wings()
             Touch.WIPE -> sound.squeak()
-            Touch.BONK -> sound.bonk()
+            Touch.BONK -> {
+                sent = true
+                sound.bonk()
+            }
             Touch.CLING -> sound.squeak()
             Touch.NOTHING -> Unit
         }
@@ -212,11 +217,17 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
         // Nobody has touched a key, so it has to be said who this is.
         // On their own shirt, because the faces around are what everybody looks at.
         if (!scene.invited) label("stranger!", x.coerceIn(r * 1.4, width - r * 1.4), min(y + r * 1.6, floor(r * 0.5)), r * 0.5, RED, -0.06)
+        if (!sent && game.phase == Phase.POSE && scene.bomb > SIGHT * 2 && !scene.falling) (if (time * 3 % 1 < 0.4) 0.0 else 0.16).let { off -> pen.finger(x + r * (0.35 + off), y + r * (0.55 + off), r / 78) }
     }
+
+    /** Somebody has sent a photobomber away in this game, so nobody has to be told any more that this works. */
+    private var sent = false
 
     /** A hand that shows what to do, as long as nobody has done it. */
     private fun guide(scene: Scene, shot: Shot) {
         pointing = false
+        // One hand is enough, and it is busy with whoever is in the way.
+        if (!sent && shot.bombed && game.number > 0) return
         if (game.number == 0 || game.demo) finger()
         else if (game.group.giant && scene.part(0) == 0.0 && scene.tick > ARRIVAL + 20) {
             // Many pokes, and quickly.
@@ -520,25 +531,35 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
         for (w in game.scene.wings) if (w.near > 0.4) w.spot(game.group, now, faces).let { (bx, by, r) ->
             // Beside a pie or a pigeon, the photobomber is meant if their face is closer.
             val closer = bomber != null && near(x - bomber.first, y - bomber.second, hypot(x - bx, y - by))
-            if (near(x - bx, y - by, r * 1.35) && !closer) return Pigeon(w.guest)
+            if (near(x - bx, y - by, r * 1.35) && !closer) {
+                // One that is leaving already doesn't stand between a finger and whoever needs it.
+                if (!game.scene.around(w.guest)) meant(x, y)?.let { return it }
+                return Pigeon(w.guest)
+            }
         }
         // Nobody can hit what can't be seen yet, so a finger that was quicker than that meant somebody else.
-        // They were quicker, and whoever stands behind wasn't meant.
-        if (time - fled.at < 0.5 && abs(x - fled.x) < fled.r * 1.35 && y > fled.y - fled.r * 1.4) return null
+        // They were quicker, and whoever stands behind and looks good wasn't meant.
+        if (time - fled.at < 0.5 && abs(x - fled.x) < fled.r * 1.35 && y > fled.y - fled.r * 1.4) return meant(x, y)
         if (shot.bombed && bomber == null) someone(x, y)?.let { return it }
         if (shot.bombed) {
             val (bx, by, r) = bomber ?: spot(game.group, bombPlace(game.group, shot, width, height, now), bombFace(shot))
-            if (abs(x - bx) < r * 1.35 && y > by - r * 1.4) return Bomber
+            if (abs(x - bx) < r * 1.35 && y > by - r * 1.4) return if (game.scene.falling) meant(x, y) ?: Bomber else Bomber
         } else if (lurked.let { time - it.at < 0.45 && abs(x - it.x) < it.r * 1.35 && y > it.y - it.r * 1.4 }) {
-            // Whoever was there a moment ago was meant, and not somebody behind them.
-            return Bomber
+            // Whoever was there a moment ago was meant, and not somebody behind them, unless they need it.
+            return meant(x, y) ?: Bomber
         }
         return someone(x, y)
     }
 
+    /** Whoever has something wrong with them right under the finger, even if the shoulder of a neighbor is there, too. */
+    private fun meant(x: Double, y: Double): Target? = now.filter { p -> game.group.flaw(p.guest, game.scene.shot).let { it != null && it != Flaw.HIDDEN } }
+        .map { p -> p.guest to spot(game.group, p, faces[p.guest]).let { (gx, gy, r) -> hypot(x - gx, y - gy) / r } }
+        .minByOrNull { it.second }?.takeIf { it.second < 0.9 }?.let { Someone(it.first) }
+
     /** Whoever is there, or as good as there. */
     private fun someone(x: Double, y: Double): Target? {
         val shot = game.scene.shot
+        if (!game.group.shy) meant(x, y)?.let { return it }
         // Those in front first.
         for (p in now.reversed()) {
             val look = game.group.guests[p.guest].look
@@ -752,13 +773,13 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
         val goal = if (game.rival != null) game.theirs else toBeat
         val beaten = counted > goal
         if (beaten && !passed && goal > 0 && !game.demo) { passed = true; sound.star(7) }
-        say("goal", if (goal == 0) "" else if (beaten) (if (game.rival != null) "You're ahead!" else "New best!") else (if (game.rival != null) "Beat $goal" else "Best $goal"))
+        say("goal", if (goal == 0) "" else if (beaten) (if (game.rival != null) "${counted - goal} ahead!" else "New best!") else (if (game.rival != null) "Beat $goal" else "Best $goal"))
         find("goal").classList.toggle("won", beaten)
         say("friend", when {
             game.eager -> "Wait for the next one!"
             game.phase == Phase.POSE && game.since - game.refused < 45 -> if (game.scene.bombs == 0) "No more this time!" else "Not yet!"
             game.phase == Phase.POSE && game.scene.bomb > 0 && game.scene.nerve -> "Again: dodge!"
-            game.spoils > 0 -> "Your friend: ★ ${game.spoils}"
+            game.spoils > 0 -> "Player 2: ★ ${game.spoils}"
             game.tries > 1 || game.tries > 0 && touches -> "Two left? Press!"
             game.tries > 0 -> if (game.fingers && pads < 2) "Keys pick the spot" else "Two left? Press!"
             else -> "Player 2: ruin it!"

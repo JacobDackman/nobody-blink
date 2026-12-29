@@ -35,6 +35,7 @@ are AI, too.
 | 11:07 | The third auditor. The debugger |
 | 12:04 | The fourth auditor. A friend who earns something |
 | 12:45 | The fifth auditor. A friend who dodges |
+| 13:25 | The fourteenth round. A poke that counted for nobody |
 
 Most of that time isn't typing. It is other agents playing, reading and complaining, while the clock runs.
 
@@ -118,7 +119,7 @@ When files change behind the IDE's back it can answer about the past: twice it i
 
 ## 5. Players who know nothing
 
-Thirteen rounds, each with three new ones: at a computer, on a phone, and one who plays both of two friends at the same computer. They got a screen and a finger and no explanation.
+Fourteen rounds, each with three new ones: at a computer, on a phone, and one who plays both of two friends at the same computer (in the last one, two such pairs and no phone). They got a screen and a finger and no explanation.
 Their grades and complaints, and what came of each, are in [docs/players](docs/players).
 
 **The hint that pointed at the wrong one.** On the title a hand pokes somebody who then looks good. It stayed there. Newcomers saw a hand on a face and
@@ -127,7 +128,7 @@ poked that face, the only one that was fine, and it got cross. Now the hand poin
 **The help that became the game.** To show that a face was fine, the camera drew a green frame around it, as cameras do. Round 6 put it best: never mind the
 headline, tap whoever has no frame. They were right, and it worked in every group. We had written a game about reading faces and then
 printed the answers on top. Now only a poke earns a frame, except in the first three pictures, where the frames still show how it works. In a group that is asked to look silly or serious or asleep, half of them do
-it already, and nobody tells you who. In every round one or two try to win without reading. In rounds 9 to 13 that mostly went well for three or four pictures. Then everybody was angry, and between picture 6 and 10 it was over.
+it already, and nobody tells you who. In every round one or two try to win without reading. In rounds 9 to 14 that mostly went well for three or four pictures. Then everybody was angry, and between picture 6 and 10 it was over.
 
 **The friend.** The second player had a key and nothing to win. In round 6 they had so much power that the first one lost every heart to them. So a ruined picture cost nothing any more, and in round 9 two friends
 found out what that means: *the friend's key saves the enemy's hearts.* Now it is worth something. A ruined picture gives the friend five stars, the two swap places, and the friend starts with them. That was still
@@ -146,7 +147,7 @@ and *Everybody blink!* in a game called *Nobody Blink!* is where they find out w
 **What this can't tell.** Every look cost the AI players half a second, and apart from that the clock stood still while they were thinking. They heard no sound. So they say whether it is clear, not
 whether it is too fast or too loud. In most of the first eight rounds their last game was less fun to them than their first minute: in rounds 7 and 8 whoever poked gave it 2.6 to 3.0, against 3.4 to 4.3 for the beginning. The friend gave 2.4 and 3.7.
 After the first audit, with a film that ends, a score to beat, a trophy and fairer groups, whoever plays alone gives the last game 3.5 to 4.5. The friend with the keys still likes the
-beginning better. Those are five rounds with three AI players each. Only people can say, and none has played it yet.
+beginning better. Those are six rounds with three AI players each. Only people can say, and none has played it yet.
 
 ## 6. Auditors who don't like us
 
@@ -180,13 +181,14 @@ also knew better than our own button. It said *Late is better!*, and against an 
 The fifth gave **4.0** again ([report](docs/audit/report-5.md)), found no bug that stops or spoils a round, and wrote that another round of players would find little. That round was running at the same time, and it did find something. A friend with a key gave
 the last game 3.0. *One move for 24 pictures, and a quick opponent just waits for it.* That is not a mistake in the code, and no auditor looking for mistakes will see it. Now there is a second move: press again, and the
 photobomber is somewhere else before the finger comes. In our first version whoever dodged was worse off than whoever stayed, 0.5 ruined pictures in a round instead of 2.7, because the camera began to wait from the start again. `lab` said so at once. Then we tried how much time a
-finger gets to follow. With half a second it was 7.1 pictures, far too many, with six tenths 4.5, and that is what it gets.
+finger gets to follow. With half a second it was 7.1 pictures, far too many, and with six tenths 4.5. That looked fair, and in round 14 one of them clicked five times
+and never caught anybody. Now it is 0.65 seconds and 1.9 pictures, and *Catch me!* stands over the new place. The same round reported a broken mouse: pokes that counted for nobody. It wasn't the mouse. A rule that was meant to protect those who look good swallowed them for half a second after each dodge.
 
 What became of each point is in [docs/audit](docs/audit).
 
 ## 7. Playing the page the way a booth does
 
-[`web/check/booth.cjs`](web/check/booth.cjs) opens the built page in a real browser and goes through what happens at a booth, in 25 checks: a whole film, a round with nothing but a keyboard, one
+[`web/check/booth.cjs`](web/check/booth.cjs) opens the built page in a real browser and goes through what happens at a booth, in 26 checks: a whole film, a round with nothing but a keyboard, one
 with a gamepad, two friends who swap places, a phone that opens the code, no network, no sound, no storage, somebody who leaves in the middle, and nine sizes of screen where no word may lie on a face or on another word. It found that short rubs did nothing to a pie. It also
 plays blind, five games, because what the simulation says about luck has to be true on the page as well. There it was a bit luckier, 4 to 11 pictures.
 

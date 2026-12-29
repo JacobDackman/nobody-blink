@@ -1,6 +1,6 @@
 # What the AI players said
 
-Three new ones came to each round: one with a mouse at a computer, one on a phone, and one who played both friends at one computer: the one at
+Three new ones came to each round (in round 14 one at a computer and two pairs of friends): one with a mouse at a computer, one on a phone, and one who played both friends at one computer: the one at
 the mouse, and the one at the keyboard who spoils pictures. Nobody told them what the game is. They saw the
 screen, had a finger or a key, played a few games each and wrote down what they thought. From round 5 on, one of the four games
 was meant to be lazy: win without reading or looking. Grades go from 1 to 5.
@@ -9,7 +9,7 @@ What was wrong was repaired before the next round, and nobody played twice. **Th
 they were thinking, and they heard nothing, so this says whether the game is clear, and little about whether it is hectic or loud.
 
 From the first eight rounds, all on December 29, we kept their grades and their complaints, but not their full reports. From round 9 on the reports are here, word for word, only without a folder's path. Round 9: [computer](round-9/computer.md), [phone](round-9/phone.md),
-[two friends](round-9/friends.md). Round 10: [computer](round-10/computer.md), [phone](round-10/phone.md), [two friends](round-10/friends.md). Round 11: [computer](round-11/computer.md), [phone](round-11/phone.md), [two friends](round-11/friends.md). Round 12: [computer](round-12/computer.md), [phone](round-12/phone.md), [two friends](round-12/friends.md). Round 13: [computer](round-13/computer.md), [phone](round-13/phone.md), [two friends](round-13/friends.md). The pictures they name aren't kept. The players before that,
+[two friends](round-9/friends.md). Round 10: [computer](round-10/computer.md), [phone](round-10/phone.md), [two friends](round-10/friends.md). Round 11: [computer](round-11/computer.md), [phone](round-11/phone.md), [two friends](round-11/friends.md). Round 12: [computer](round-12/computer.md), [phone](round-12/phone.md), [two friends](round-12/friends.md). Round 13: [computer](round-13/computer.md), [phone](round-13/phone.md), [two friends](round-13/friends.md). Round 14: [computer](round-14/computer.md), [two friends](round-14/friends-1.md), [two more](round-14/friends-2.md), and nobody on a phone, because it was about the friend's new move. The pictures they name aren't kept. The players before that,
 who saw earlier rules, gave the first minute 3.2 to 4.2.
 
 | Round | Clear: computer / phone / mouse | First minute is fun: computer / phone / mouse / friend | Last game is fun: the same | Would show it to somebody: computer / phone / friend |
@@ -27,6 +27,8 @@ who saw earlier rules, gave the first minute 3.2 to 4.2.
 | 11 | 4.0 / 4.3 / 4.0 | 4.0 / 4.4 / 4.0 / 3.5 | 4.5 / 4.0 / 4.5 / 2.5 | 4.5 / 4.4 / 4.0 |
 | 12 | 4.3 / 4.3 / 4.4 | 4.4 / 4.5 / 4.2 / 3.8 | 3.5 / 4.3 / 4.1 / 3.4 | 4.3 / 4.6 / 4.2 |
 | 13 | 4.4 / 4.6 / 4.4 | 4.4 / 4.5 / 4.2 / 4.3 | 4.0 / 4.2 / 3.9 / 3.0 | 4.5 / 4.6 / 4.3 |
+| 14, first two friends | 4.0 / – / 4.5 | 4.5 / – / 4.4 / 4.2 | 3.8 / – / 4.0 / 3.3 | 4.4 / – / 4.3 |
+| 14, the other two | – / – / 4.0 | – / – / 4.0 / 4.5 | – / – / 3.0 / 4.0 | – / – / 4.5 |
 
 A dash is a grade we didn't keep. Laziness never paid: for each of the eighteen who tried it alone, that game was the worst of the four (15 to
 82 stars, and 62 to 391 for the others).
@@ -103,10 +105,18 @@ A dash is a grade we didn't keep. Laziness never paid: for each of the eighteen 
 | 13 | Everybody is right, and a stranger spoils the picture while I reach for him | For a stranger the camera waits twice as long as for a friend |
 | 13 | *Friend? Ruin it!* and I'm alone. Who is meant? | *Player 2: ruin it!* |
 | 13 | *I'm fine!* is cut off at the edge | It stays in the picture |
+| 14 | After a dodge I had no chance, 0 of 5 clicks in time | A bit more time to follow, and *Catch me!* stands where they are now, not where they were |
+| 14 | After a photobomb my pokes stop counting | They did. For half a second, a finger where the friend had just been counted for nobody. That was meant to protect those who look good. Now whoever needs a poke gets it. A check that fails on the old version makes sure |
+| 14 | I pressed one key out of curiosity, and an imaginary friend beat me | One key makes no friend any more |
+| 14 | Nobody says that the photobomber can be poked away | A hand shows it, until somebody has done it |
+| 14 | *Your friend: 15*, whose friend? | *Player 2: ★ 15* |
+| 14 | *You're ahead!*, but by how much? | *34 ahead!* |
+| 14 | *Photobombs: 46 to 56*, are those pictures? | They are stars, and now there is one in front of them |
+| 14 | *The winner starts!*, so the loser sits at the keyboard twice in a row | They swap places every time |
 
 Left as it is: there is a flash after each picture, though a softer one, because it's a camera. Everybody who plays gets a new name, because at a booth somebody
-else comes next (a phone keeps the name). After two games one has seen every kind of group. And *Freeze!* leaves a smear in the picture, because that is what the picture shows. A photobomb that costs the other one a heart earns nothing extra: the heart is enough. At a booth *Again!* leads to the title, where the next poke starts the game, because there the next poke is somebody else's.
+else comes next (a phone keeps the name). After two games one has seen every kind of group. On the last page the people stand closer together than in the game, because those pictures are upright, and whoever opens one sees it as it was. And *Freeze!* leaves a smear in the picture, because that is what the picture shows. A photobomb that costs the other one a heart earns nothing extra: the heart is enough. At a booth *Again!* leads to the title, where the next poke starts the game, because there the next poke is somebody else's.
 In round 12 one player poked the tall one below *can't see!* and it worked, and another one says it didn't. We tried it thirty times, and it always worked. Orange corners around a face mean that it is about to slip. Nobody is told, and
 several asked. The word *again!* comes a moment later.
 
-In the first eight rounds, whoever played alone liked the first minute better than the last game, every time at the computer and seven times on the phone. In rounds 9 to 13 it was the other way round for four of those ten. The friend with the keys has liked the beginning better in all five, the one with the mouse in four. The friend's grades have always swung the most, from 1.8 to 4.3 for the first minute.
+In the first eight rounds, whoever played alone liked the first minute better than the last game, every time at the computer and seven times on the phone. In rounds 9 to 14 it was the other way round for four of those eleven. The friend with the keys has liked the beginning better in all seven pairs, the one with the mouse in six. The friend's grades have always swung the most, from 1.8 to 4.3 for the first minute.

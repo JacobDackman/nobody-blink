@@ -111,7 +111,7 @@ class Game(private val book: Book) {
     private var touchedAt = 0
 
     /** Whether there is a friend at all. Somebody alone tries a key once, and then never again. */
-    val friend get() = tries > 1 || spoils > 0
+    val friend get() = tries > 1
 
     /** How often a friend has come up. */
     var tries = 0
@@ -129,7 +129,7 @@ class Game(private val book: Book) {
     var refused = -9 * SECOND
         private set
 
-    /** The same two play again, and this is who begins. */
+    /** What the title says when the same two play again. */
     var rematch = ""
         private set
 
@@ -198,11 +198,10 @@ class Game(private val book: Book) {
         refused = -9 * SECOND
     }
 
-    /** Both have had the camera, and want to know it again. Whoever is second knows what there is to beat, so the winner begins. */
+    /** Both have had the camera, and want to know it again. Nobody sits at the keyboard twice in a row. */
     fun rematch() {
-        val first = if (mine == theirs) "Rematch!" else "Rematch! The winner starts!"
         home()
-        rematch = first
+        rematch = "Rematch! Swap places!"
     }
 
     /** Somebody with a phone has seen the title already. The first group waits for a poke all the same. */

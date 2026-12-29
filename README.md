@@ -96,7 +96,7 @@ You need JDK 21.
 ./gradlew :lab:run         # how simulated people do, group by group
 ```
 
-The browser checks need Node and Playwright: `npm install -g playwright && npx playwright install chromium`. All 25 take three to four minutes on a machine with four cores. For one of them:
+The browser checks need Node and Playwright: `npm install -g playwright && npx playwright install chromium`. All 26 take three to four minutes on a machine with four cores. For one of them:
 `node web/check/booth.cjs web/build/site "swap places"`.
 
 The same tasks are in the project as IntelliJ IDEA run configurations: *Build the page*, *Tests*, *Play the page in a browser* and

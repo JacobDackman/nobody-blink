@@ -16,7 +16,7 @@ const val HEED = 36
 const val TRAP = 44
 
 /** Whoever goes somewhere else in the last moment leaves at least so much time to follow them. */
-const val CATCH = 36
+const val CATCH = 39
 
 /** For a stranger, whom nobody has asked for, there is more time. */
 const val STRANGE = 90
@@ -98,7 +98,8 @@ class Scene(val group: Group, private val patient: Boolean = false, private val 
         private set
 
     /** The photobomber was sent away and is on the way down. */
-    private var falling = false
+    var falling = false
+        private set
 
     /** It is a friend who has come up, and not a stranger. */
     var invited = false
@@ -140,6 +141,11 @@ class Scene(val group: Group, private val patient: Boolean = false, private val 
         else ease((tick - shooed[n]).toDouble(), 0.0, FLIGHT.toDouble()).takeIf { it < 1 }?.let { Wings(l.guest, 1 - it, back) }
     }
 
+    /** The pigeon on [guest], or on its way to them, can still be chased away. */
+    fun around(guest: Int) = sitting(guest) != null
+
+    private fun sitting(guest: Int) = landings.indices.firstOrNull { landings[it].guest == guest && shooed[it] == NONE && tick > landings[it].at + FLIGHT / 2 }
+
     /** How much of the pie is left in the face of [guest], from 1 to 0. */
     fun mess(guest: Int): Double {
         val n = landings.indexOfFirst { it.guest == guest }
@@ -154,7 +160,7 @@ class Scene(val group: Group, private val patient: Boolean = false, private val 
         is Someone -> poke(target.guest)
         is Pigeon -> {
             // One that is still on its way can be shooed, too.
-            val n = landings.indices.firstOrNull { landings[it].guest == target.guest && shooed[it] == NONE && tick > landings[it].at + FLIGHT / 2 }
+            val n = sitting(target.guest)
             if (n == null) Touch.NOTHING
             else if (group.messy && ++wiped[n] < WIPES) Touch.WIPE
             else Touch.SHOO.also { shoo(n); cleared[target.guest] = tick }
