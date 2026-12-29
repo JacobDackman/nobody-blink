@@ -127,16 +127,16 @@ fun bombPlace(group: Group, shot: Shot, width: Double, height: Double, places: L
     return Place(group.guests.size, x, height + look.height * scale * 1.1, scale, look.height * 0.75 + height * 0.2 / scale)
 }
 
-fun Pen.bomber(group: Group, shot: Shot, width: Double, height: Double, places: List<Place>) {
+fun Pen.bomber(group: Group, shot: Shot, width: Double, height: Double, places: List<Place>, dark: Boolean = false) {
     if (shot.bomb == 0) return
     val p = bombPlace(group, shot, width, height, places)
-    at(p.x, p.y, p.scale) { figure(look(group.bomber), bombFace(shot), Habit.HOP, p.lift) }
+    at(p.x, p.y, p.scale) { figure(look(group.bomber), bombFace(shot), Habit.HOP, p.lift, dark) }
 }
 
-fun Pen.group(group: Group, places: List<Place>, faces: List<Face>) {
+fun Pen.group(group: Group, places: List<Place>, faces: List<Face>, dark: Boolean = false) {
     for (p in places) {
         val g = group.guests[p.guest]
-        at(p.x, p.y, p.scale) { figure(g.look, faces[p.guest], g.who.habit, p.lift) }
+        at(p.x, p.y, p.scale) { figure(g.look, faces[p.guest], if (p.guest == group.runner) Habit.HOP else g.who.habit, p.lift, dark) }
     }
 }
 

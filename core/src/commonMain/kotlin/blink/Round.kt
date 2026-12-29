@@ -11,8 +11,18 @@ class Print(val number: Int, val group: Group, val shot: Shot) {
     /** The guest whose face is the funniest thing in the picture. */
     val worst = flaws.indices.filter { flaws[it] != null }.minByOrNull { flaws[it]!!.ordinal }
 
+    /** Whether the finger was there as soon as there was something to catch. Whoever waited for a second chance wasn't quick. */
+    val quick by lazy { perfect && (shot.from..shot.at).first { group.fine(it, shot.from, 0) } >= shot.at - QUICK }
+    val stars get() = if (quick) 2 else if (perfect) 1 else 0
+
+    /** Only pictures that have nothing wrong with them are haunted. */
+    val haunted get() = perfect && group.twist == Twist.GHOST
+
     fun face(guest: Int) = if (guest == faces) bombFace(shot) else group.face(guest, shot.at, shot.from, shot.bomb)
 }
+
+/** So many ticks are quick. */
+const val QUICK = 26
 
 /**
  * A finished round, small enough for a QR code. It has no picture in it, only when the shutter closed: every face in every
@@ -21,7 +31,7 @@ class Print(val number: Int, val group: Group, val shot: Shot) {
 class Round(
     val seed: Int,
     val visitors: List<Int>,
-    /** How many perfect pictures it was. */
+    /** One star for every perfect picture, two for a quick one. */
     val score: Int,
     /** The last perfect ones, by number. */
     val kept: List<Pair<Int, Shot>>,
@@ -39,7 +49,7 @@ class Round(
         out.put(VERSION, 4)
         out.put(seed, 20)
         out.put(me, 24)
-        out.put(score, NUMBER_BITS)
+        out.put(score, NUMBER_BITS + 1)
         out.put(visitors.size, 3)
         for (v in visitors) out.put(v, 24)
         out.put(kept.size, 3)
@@ -72,7 +82,7 @@ class Round(
         fun of(seed: Int, visitors: List<Int>, prints: List<Print>, me: Int): Round {
             val good = prints.filter { it.perfect }
             val worst = prints.filter { it.worst != null }.minByOrNull { it.flaws[it.worst!!]!!.ordinal }
-            return Round(seed, visitors, good.size, good.takeLast(KEPT).map { it.number to it.shot }, worst?.let { it.number to it.shot }, me)
+            return Round(seed, visitors, prints.sumOf { it.stars }, good.takeLast(KEPT).map { it.number to it.shot }, worst?.let { it.number to it.shot }, me)
         }
 
         /** Reads a round back. Null if the text isn't one, or was damaged on the way. */
@@ -95,7 +105,7 @@ class Round(
             require(bits.take(4) == VERSION)
             val seed = bits.take(20)
             val me = bits.take(24)
-            val score = bits.take(NUMBER_BITS)
+            val score = bits.take(NUMBER_BITS + 1)
             val visitors = List(bits.take(3)) { bits.take(24) }
             val kept = List(bits.take(3)) { one() }
             return Round(seed, visitors, score, kept, if (bits.take(1) == 1) one() else null, me)

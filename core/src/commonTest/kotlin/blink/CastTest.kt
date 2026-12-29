@@ -17,7 +17,7 @@ class CastTest {
     fun nobodyLooksFineWithoutACheese() {
         // Waiting for a lucky moment must not be the best plan.
         for (round in rounds) for (group in round) for (tick in 60..1200 step 7)
-            assertTrue(group.guests.any { flaw(it, it.face(tick, null)) != null }, group.call.name)
+            assertTrue(!group.fine(tick, null), group.call.name)
     }
 
     @Test
@@ -52,5 +52,34 @@ class CastTest {
             val late = group.flaws(Shot(200, 200 + 7 * SECOND))
             assertTrue(late.all { it != null }, group.call.name)
         }
+    }
+
+    @Test
+    fun everyRoundHasEveryTwist() {
+        for (round in rounds) {
+            assertTrue(round.take(3).all { it.twist == null }, "first things first")
+            assertEquals(3, round.take(8).mapNotNull { it.twist }.filter { it != Twist.GHOST }.toSet().size)
+        }
+    }
+
+    @Test
+    fun aTwistCanSpoilAPictureAndLeavesTimeForOne() {
+        for (round in rounds) for (group in round) {
+            val spoiled = (60..1200).count { tick -> group.guests.indices.any { group.outside(it, tick) != null } } / 1141.0
+            when (group.twist) {
+                Twist.BIRD, Twist.RUNNER -> assertTrue(spoiled in 0.2..0.6, "${group.twist} $spoiled")
+                else -> assertEquals(0.0, spoiled)
+            }
+        }
+    }
+
+    @Test
+    fun whoeverIsQuickGetsTwoStars() {
+        val group = rounds[0][0]
+        val first = (200..500).first { group.fine(it, 200) }
+        assertEquals(2, Print(0, group, Shot(200, first + 10)).stars)
+        val late = (first + QUICK + 1..500).first { group.fine(it, 200) }
+        assertEquals(1, Print(0, group, Shot(200, late)).stars)
+        assertEquals(0, Print(0, group, Shot(200, 201)).stars)
     }
 }

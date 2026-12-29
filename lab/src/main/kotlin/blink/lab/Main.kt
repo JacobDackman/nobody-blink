@@ -11,11 +11,11 @@ val HANDS = listOf(Hand("quick", 13, 4, 200), Hand("normal", 19, 6, 170), Hand("
 /** Starts at a random moment, waits until every face looks fine and lets go, a bit late. */
 fun Group.shoot(hand: Hand, from: Int, rng: Rng): Shot {
     var at = from
-    while (at < from + hand.patience && guests.any { flaw(it, it.face(at, from)) != null }) at++
+    while (at < from + hand.patience && !fine(at, from)) at++
     return shoot(from, at + hand.late + rng.below(hand.shake * 2 + 1) - hand.shake)
 }
 
-/** How many perfect pictures somebody gets before three went wrong, and how often each number is missed. */
+/** How many stars somebody gets before three went wrong, and how often each number is missed. */
 fun play(seed: Int, hand: Hand, missed: IntArray, seen: IntArray): Int {
     val rng = Rng(seed * 31)
     var score = 0
@@ -27,7 +27,8 @@ fun play(seed: Int, hand: Hand, missed: IntArray, seen: IntArray): Int {
         val blind = rng.unit() < 0.012 * group.guests.size
         val shot = if (blind) group.shoot(from, from + 50 + rng.below(80)) else group.shoot(hand, from, rng)
         seen[minOf(n, 19)]++
-        if (group.flaws(shot).all { it == null }) score++ else {
+        val print = Print(n, group, shot)
+        if (print.perfect) score += print.stars else {
             missed[minOf(n, 19)]++
             if (n > 0 && --lives == 0) return score
         }
@@ -49,7 +50,7 @@ fun main(args: Array<String>) {
         val missed = IntArray(20)
         val seen = IntArray(20)
         val scores = (1..100).map { play(it, hand, missed, seen) }.sorted()
-        "${hand.name}: ${scores.average().roundToInt()} pictures, half of them between ${scores[25]} and ${scores[75]}, best ${scores.last()}\n  missed " +
+        "${hand.name}: ${scores.average().roundToInt()} stars, half of them between ${scores[25]} and ${scores[75]}, best ${scores.last()}\n  missed " +
             missed.indices.joinToString(" ") { if (seen[it] < 5) "-" else "${missed[it] * 100 / seen[it]}%" }
     }.toList().forEach(::println)
 }

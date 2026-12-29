@@ -44,7 +44,7 @@ class Game(private val book: Book) {
     /** Another two pictures may go wrong, and then one, and then none. */
     var lives = LIVES
         private set
-    val score get() = prints.count { it.perfect }
+    val score get() = prints.sumOf { it.stars }
     val print get() = prints.last()
     lateinit var round: Round
         private set
@@ -52,6 +52,9 @@ class Game(private val book: Book) {
     /** Would it be a perfect picture now? */
     var ripe = false
         private set
+
+    /** The button is down, whatever it is good for at the moment. */
+    private var down = false
 
     /** The last press was too short for a picture. */
     var tapped = false
@@ -74,7 +77,7 @@ class Game(private val book: Book) {
         on(News.BOMB)
     }
     /** Would it still be perfect after the time a finger needs to obey? Only then "Let go!" is good advice. */
-    val now get() = ripe && (3..REACT step 3).all { ahead -> group.flaws(Shot(from, tick + ahead)).all { it == null } }
+    val now get() = ripe && (3..REACT step 3).all { ahead -> group.fine(tick + ahead, from) }
     var on: (News) -> Unit = {}
 
     init {
@@ -112,6 +115,7 @@ class Game(private val book: Book) {
     }
 
     fun press() {
+        down = true
         if (demo) {
             demo = false
             prints.clear()
@@ -127,6 +131,7 @@ class Game(private val book: Book) {
     }
 
     fun release() {
+        down = false
         if (phase != Phase.HOLD || demo) return
         // Nobody can get ready that fast: a tap costs no picture.
         if (since < TAP) {
@@ -149,6 +154,7 @@ class Game(private val book: Book) {
 
     /** The shutter doesn't close: a finger slid off the screen, or the window went away. */
     fun drop() {
+        down = false
         if (phase != Phase.HOLD || demo) return
         to(Phase.POSE)
         ripe = false
@@ -193,11 +199,12 @@ class Game(private val book: Book) {
                 hold()
             }
             Phase.HOLD -> {
-                ripe = bomb == 0 && group.flaws(Shot(from, tick)).all { it == null }
+                ripe = bomb == 0 && group.fine(tick, from)
                 if (demo && (ripe && lateness-- < 0 || !ripe && since > 200) || since >= group.breath) shoot()
             }
-            Phase.REVEAL -> if (since > if (!print.perfect) FLAWED else if (number < 3) PERFECT else QUICK) proceed()
-            Phase.POSE -> if (since > AWAY) home()
+            // Whoever can't wait and keeps the button down is ready for the next group.
+            Phase.REVEAL -> if (down && !demo && since > (if (print.perfect) SKIP else SEEN)) proceed() else if (since > if (!print.perfect) FLAWED else if (number < 3) PERFECT else QUICK) proceed()
+            Phase.POSE -> if (down && !tapped && since > ARRIVAL) hold() else if (since > AWAY) home()
             Phase.ALBUM -> if (since > AWAY) home()
         }
     }
@@ -215,6 +222,9 @@ class Game(private val book: Book) {
         const val TAP = 20
         private const val REACT = 12
         const val SKIP = 60
+
+        /** By then everybody has seen whose fault it was. */
+        const val SEEN = 100
         const val PERFECT = 165
 
         /** Whoever has seen a few perfect pictures wants the next group. */

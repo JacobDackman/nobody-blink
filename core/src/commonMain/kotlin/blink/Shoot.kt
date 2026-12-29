@@ -8,8 +8,11 @@ data class Guest(val seed: Int, val look: Look, val who: Manner, val behind: Int
     val name get() = name(seed)
 }
 
-/** People who want their picture taken. [kind] is how many ticks late a finger may be, [bomber] who comes along when a friend can't resist. */
-data class Group(val guests: List<Guest>, val kind: Int, val bomber: Int) {
+/**
+ * People who want their picture taken. [kind] is how many ticks late a finger may be, [bomber] who comes along when a friend
+ * can't resist, and [shift] moves what the [twist] does, so that it's never the same.
+ */
+data class Group(val guests: List<Guest>, val kind: Int, val bomber: Int, val twist: Twist? = null, val shift: Int = 0) {
     val call get() = guests.first().who.call
 
     /** So long the photographer can hold the button, in ticks. Shortly after that there's nobody left who still smiles. */
@@ -21,7 +24,7 @@ data class Group(val guests: List<Guest>, val kind: Int, val bomber: Int) {
 
 /** What is wrong with a face in a picture, the funniest first. */
 enum class Flaw(val word: String) {
-    BOMB("photobomb!"), GUM("gum!"), SNEEZE("achoo"), TONGUE("bleh"), NOSE("nose!"), YAWN("yawn"), BLINK("blink"), GROUND("jump!"), PEEK("peek!"), BORING("boring!"),
+    BOMB("photobomb!"), BIRD("pigeon!"), LATE("wait!"), GUM("gum!"), SNEEZE("achoo"), TONGUE("bleh"), NOSE("nose!"), YAWN("yawn"), BLINK("blink"), GROUND("jump!"), PEEK("peek!"), BORING("boring!"),
     AWAY("hello?"), GLUM("smile!"), HIDDEN("hiding!")
 }
 
@@ -73,6 +76,7 @@ fun Guest.face(tick: Int, from: Int?): Face =
 /** Everybody's face, with a head turned after whoever has just come up. */
 fun Group.face(guest: Int, tick: Int, from: Int?, bomb: Int): Face {
     val face = guests[guest].face(tick, from)
+    if (guest == runner) hurry(face, tick, away(tick))
     if (bomb == 0) return face
     val t = bomb / SECOND.toDouble()
     val k = bump(t, 0.12, 0.3, 0.75, 1.0)
@@ -85,8 +89,14 @@ fun Group.face(guest: Int, tick: Int, from: Int?, bomb: Int): Face {
     return face
 }
 
+private fun Group.flaw(guest: Int, tick: Int, from: Int?, bomb: Int = 0) =
+    outside(guest, tick) ?: flaw(guests[guest], face(guest, tick, from, bomb))
+
 /** What is wrong with everybody in a picture. */
-fun Group.flaws(shot: Shot) = guests.indices.map { flaw(guests[it], face(it, shot.at, shot.from, shot.bomb)) }
+fun Group.flaws(shot: Shot) = guests.indices.map { flaw(it, shot.at, shot.from, shot.bomb) }
+
+/** Whether everybody looks good. */
+fun Group.fine(tick: Int, from: Int?, bomb: Int = 0) = guests.indices.all { flaw(it, tick, from, bomb) == null }
 
 /** The picture somebody gets who lets go at [at]. A finger is always a bit late, so the camera keeps the best of the last moments, as real ones do. */
 fun Group.shoot(from: Int, at: Int, bomb: Int = 0): Shot =
@@ -99,7 +109,7 @@ fun Group.window(from: Int, most: Int = 4 * SECOND): Int {
     var run = 0
     // Every third tick will do, and phones have to do it too.
     for (at in from..from + most step 3) {
-        run = if (guests.all { flaw(it, it.face(at, from)) == null }) run + 3 else 0
+        run = if (fine(at, from)) run + 3 else 0
         best = maxOf(best, run)
     }
     return best

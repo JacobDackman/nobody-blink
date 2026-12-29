@@ -83,6 +83,7 @@ fun main() {
                 owed--
                 game.tick()
                 if (!game.demo && (game.phase == Phase.POSE || game.phase == Phase.HOLD)) {
+                    if (game.group.rustles(game.tick)) sound.rustle(game.group.twist!!)
                     val t = game.tick / SECOND.toDouble()
                     for (g in game.group.guests) for (n in noises(g.who, t - 1.0 / SECOND, t, if (game.phase == Phase.HOLD) game.from / SECOND.toDouble() else null))
                         // With "cheese" on their lips only those who can't help it are heard.

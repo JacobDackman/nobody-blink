@@ -24,12 +24,22 @@ class Aim(val guest: Int, val part: Double, val size: Double = 0.3, val least: D
 
 /** A photograph of any size: as [seen] through the camera, or closer, to hang on a wall. */
 class Photo(val print: Print, val width: Double, val height: Double, seen: Boolean = false) {
-    private val places = arrange(print.group, width, height, print.takeIf { !seen })
+    private val places = arrange(print.group, width, height, print.takeIf { !seen }).at(print.group, print.shot.at, width)
+    private val faces = print.group.guests.indices.map(print::face)
     val image: HTMLCanvasElement = canvas(width.toInt(), height.toInt()).also {
         val pen = it.pen()
         if (seen) pen.studio(print.number, width, height) else pen.room(print.number, width, height)
-        pen.group(print.group, places, print.group.guests.indices.map(print::face))
+        if (print.haunted && !seen) pen.ghost(print.group, places, faces, 1.0)
+        pen.group(print.group, places, faces)
+        pen.pigeon(print.group, print.shot.at, places, faces)
         pen.bomber(print.group, print.shot, width, height, places)
+    }
+
+    /** The same picture, with somebody in it whom nobody has seen. */
+    fun haunt(pen: Pen, part: Double) {
+        pen.studio(print.number, width, height)
+        pen.ghost(print.group, places, faces, part)
+        pen.group(print.group, places, faces)
     }
 
     fun spot(guest: Int) = spot(print.group, places.firstOrNull { it.guest == guest } ?: bombPlace(print.group, print.shot, width, height, places), print.face(guest))

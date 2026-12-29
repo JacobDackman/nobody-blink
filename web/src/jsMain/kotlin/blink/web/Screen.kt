@@ -97,15 +97,18 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
 
     private fun live(from: Int?) {
         val faces = game.group.guests.indices.map { game.group.face(it, game.tick, from, game.bomb) }
-        pen.studio(game.number, width, height)
+        val dark = game.phase != Phase.TITLE && game.group.dark(game.tick)
+        val places = places.at(game.group, game.tick, width)
+        if (dark) pen.fill(NIGHT) { rect(0.0, 0.0, width, height) } else pen.studio(game.number, width, height)
         // A new group hurries in from the side.
         val late = 1 - ease(time - arrival, 0.0, 0.45)
         pen.save()
         if (game.number > 0 && late > 0) pen.translate(width * late * late, 0.0)
-        pen.group(game.group, places, faces)
+        pen.group(game.group, places, faces, dark)
         pen.restore()
+        pen.pigeon(game.group, game.tick, places, faces)
         if (game.phase == Phase.POSE && game.number == REUNION) tag()
-        pen.bomber(game.group, Shot(from ?: 0, game.tick, game.bomb), width, height, places)
+        pen.bomber(game.group, Shot(from ?: 0, game.tick, game.bomb), width, height, places, dark)
     }
 
     /** Whoever played last finds themselves here. */
@@ -153,7 +156,10 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
             pen.fill("rgba(33,26,56,.25)") { rect(-rim + 14, -rim + 18, width + rim * 2, height + rim * 4) }
             pen.fill("#ffffff") { rect(-rim, -rim, width + rim * 2, height + rim * 4) }
         }
-        pen.drawImage(shot.image, 0.0, 0.0)
+        if (print.haunted) {
+            shot.haunt(pen, ease(t, 0.5, 0.9))
+            once(4, t > 0.5) { sound.boo() }
+        } else pen.drawImage(shot.image, 0.0, 0.0)
         var stars = 0
         for ((n, flaw) in print.flaws.withIndex()) {
             if (flaw == null) {
@@ -219,20 +225,24 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
         say("lost", "♥".repeat(Game.LIVES - game.lives))
         find("hearts").classList.toggle("ouch", game.phase == Phase.REVEAL && !game.print.perfect && game.number > 0)
         // A star counts once it is on the picture.
-        val counted = game.score - if (game.phase == Phase.REVEAL && game.print.perfect && game.since < 45) 1 else 0
+        val counted = game.score - if (game.phase == Phase.REVEAL && game.since < 45) game.print.stars else 0
         say("count", "★ $counted")
+        val bombs = game.prints.count { it.shot.bombed }
+        say("bombed", if (bombs == 0) "" else "$bombs")
         val t = game.since / SECOND.toDouble()
         val open = game.phase == Phase.REVEAL && !game.demo && t > if (game.print.perfect) 0.75 else 2.2
         say("verdict", when {
             !open -> ""
-            game.print.perfect -> "Perfect!"
+            game.print.quick -> "Quick as a flash! ★★"
+            game.print.perfect -> "Perfect! ★"
+            game.print.shot.bombed -> "Point for ${name(game.group.bomber)}!"
             else -> "${game.print.good} of ${game.print.faces}"
         })
     }
 
     private fun best() {
         val top = book.best().firstOrNull()
-        say("best", if (top == null) "" else "Best today: ${name(top.me)}, ${top.score}")
+        say("best", if (top == null) "" else "Best today: ${name(top.me)}, ★ ${top.score}")
     }
 
     /** The end: every group's best picture, and somebody new for the next one. */
@@ -248,17 +258,17 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
             figure.appendChild(small.image)
             for (g in print.flaws.indices) small.mark(small.image.pen(), g, 1.0)
             val note = document.createElement("figcaption")
-            note.textContent = "★"
+            note.textContent = "★".repeat(print.stars)
             figure.appendChild(note)
             figure.addEventListener("click", { enlarge(print) })
             box.appendChild(figure)
         }
         val score = game.round.score
-        say("score", if (score == 1) "1 perfect picture" else "$score perfect pictures")
+        say("score", if (score == 1) "1 star" else "$score stars")
         val rank = book.best().indexOfFirst { it.me == game.round.me } + 1
         say("rank", if (book.today.size < 2) "" else if (rank == 1) "Best today!" else "Number $rank today")
         val bombs = game.prints.count { it.shot.bombed }
-        say("bombs", if (bombs == 0) "" else "${name(game.group.bomber)}: $bombs photobomb${if (bombs == 1) "" else "s"}")
+        say("bombs", if (bombs == 0) "" else "${name(game.group.bomber)} ruined $bombs of them")
         // The large one gets the room that the others leave, so the page has to be there to measure it.
         document.body!!.setAttribute("data-phase", "album")
         val dense = min(window.devicePixelRatio, 2.0)

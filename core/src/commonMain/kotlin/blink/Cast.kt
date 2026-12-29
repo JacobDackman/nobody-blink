@@ -5,7 +5,7 @@ private class Slot(val habit: Habit?, val hears: Double, val warms: Double, val 
 private val EASY = Slot(null, 0.25, 0.3, 2.6)
 private val BLINKER = Slot(Habit.BLINK, 0.2, 0.3, 2.6)
 private val SLOW = Slot(Habit.SLOW, 0.75, 0.75, 2.2)
-private val QUICK = Slot(null, 0.1, 0.2, 1.1)
+private val NIMBLE = Slot(null, 0.1, 0.2, 1.1)
 private val SNEEZER = Slot(Habit.SNEEZE, 0.25, 0.35, 2.4)
 private val HOPPER = Slot(Habit.HOP, 0.2, 0.3, 3.0)
 private val CHEWER = Slot(Habit.GUM, 0.25, 0.3, 2.4)
@@ -20,7 +20,7 @@ private val CLOWN = Slot(Habit.HOP, 0.3, 2.1, 3.5, Call.SILLY)
 private val SLEEPER = Slot(null, 0.3, 1.9, 4.0, Call.NAP)
 
 /** All kinds of trouble, in no order. */
-private val TROUBLE = listOf(BLINKER, SLOW, QUICK, SNEEZER, CHEWER, PICKER, YAWNER, DREAMER, TALKER, TEASER)
+private val TROUBLE = listOf(BLINKER, SLOW, NIMBLE, SNEEZER, CHEWER, PICKER, YAWNER, DREAMER, TALKER, TEASER)
 
 /** Somebody from [TROUBLE], and nobody twice in a group. */
 private val ANY = Slot(null, 0.0, 0.0, 0.0)
@@ -59,6 +59,17 @@ private fun slots(seed: Int, n: Int, rng: Rng): List<Slot> {
     }.also { rng.unit() }
 }
 
+/** Something else happens in every other picture, and later in every one, first each kind once. */
+private fun twist(seed: Int, n: Int): Twist? {
+    if (n < 3 || n % 6 == REUNION) return null
+    if (n % 2 == 0 && n < 12) return if (Rng(seed + n * 53).unit() < 0.3) Twist.GHOST else null
+    val order = Twist.entries.filter { it != Twist.GHOST }.toMutableList()
+    val deal = (n - 3) / 2
+    val shuffle = Rng(seed xor (deal / order.size * 3571 + 5))
+    repeat(deal % order.size) { order -= shuffle.pick(order) }
+    return shuffle.pick(order)
+}
+
 /** How often a start leads to a chance, and how long that chance lasts, in ticks. */
 class Odds(val chance: Double, val length: Double)
 
@@ -83,7 +94,7 @@ fun cast(seed: Int, n: Int, visitors: List<Int> = emptyList()): Group {
     var best: Group? = null
     var most = -1.0
     repeat(MOST_CASTS) {
-        val group = fill(slots(seed, n, rng), rng, visitors.takeIf { n % 6 == REUNION }, maxOf(6, 14 - n / 2), bomber)
+        val group = fill(slots(seed, n, rng), rng, visitors.takeIf { n % 6 == REUNION }, maxOf(6, 14 - n / 2), bomber).copy(twist = twist(seed, n), shift = rng.below(1000))
         val odds = group.odds()
         if (odds.chance >= 0.34 && odds.length >= long(n)) return group
         if (odds.chance * odds.length > most) {

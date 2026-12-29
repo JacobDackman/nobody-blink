@@ -129,3 +129,7 @@ aside .small{margin:.6vh 0}
 #staff h2{font-size:30px}#staff button{font-size:19px;border-width:3px;box-shadow:0 4px 0 var(--ink)}#staff #staff-close{font-size:24px;align-self:center}
 #staff label{display:grid;gap:4px;font-weight:700}
 input{font:600 18px Figtree;padding:9px 12px;border:3px solid var(--ink);border-radius:10px;background:#fff;color:var(--ink);user-select:auto;-webkit-user-select:auto;touch-action:auto}
+
+#bombed{position:absolute;right:-.5em;top:-.7em;min-width:1.5em;line-height:1.5em;border-radius:1em;background:var(--gold);color:var(--ink);text-align:center;font-style:normal;box-shadow:0 0 0 calc(var(--u)*.35) var(--ink)}
+#bombed:empty{display:none}
+@media(max-aspect-ratio:1/1){#verdict{font-size:calc(var(--u)*6)}}

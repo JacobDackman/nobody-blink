@@ -197,6 +197,32 @@ class Sound {
         }
     }
 
+    /** Wings, feet, or a bulb. */
+    fun rustle(twist: Twist) = safely {
+        val t = now
+        when (twist) {
+            Twist.BIRD -> {
+                for (i in 0..4) air(t + i * 0.075, 0.05, 0.3, 900.0, 500.0, 0.8)
+                for (i in 0..1) wave("sine", 420.0, t + 0.1 + i * 0.26, 0.22, swell(t + 0.1 + i * 0.26, 0.22, 0.2, 0.05)).frequency.linearRampToValueAtTime(350, t + 0.32 + i * 0.26)
+            }
+            Twist.RUNNER -> air(t, 0.05, 0.3, 260.0, 160.0, 1.4, 0.002)
+            Twist.DARK -> {
+                air(t, 0.02, 0.6, 3200.0, 2200.0, 1.5, 0.001)
+                wave("square", 118.0, t, 0.12, swell(t, 0.12, 0.06))
+            }
+            Twist.GHOST -> Unit
+        }
+    }
+
+    /** Nobody can have seen that coming. */
+    fun boo() = safely {
+        val t = now
+        val o = wave("sine", 420.0, t, 1.0, swell(t, 1.0, 0.24, 0.2))
+        o.frequency.linearRampToValueAtTime(640, t + 0.4)
+        o.frequency.linearRampToValueAtTime(330, t + 1.0)
+        wave("sine", 6.0, t, 1.0, made(context.createGain()) { it.gain.value = 22; it.connect(o.frequency) })
+    }
+
     private fun pluck(key: Int, at: Double, loud: Double = 0.3) {
         wave("triangle", hertz(key.toDouble()), at, 0.4, swell(at, 0.4, loud, 0.003))
         wave("sine", hertz(key + 12.0), at, 0.2, swell(at, 0.2, loud * 0.4, 0.002))

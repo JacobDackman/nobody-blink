@@ -25,17 +25,26 @@ private const val WHITE = "#fffdf6"
 private const val MOUTH = "#5a1531"
 private const val PINK = "#ff7d92"
 
-/** Draws one guest with the feet at 0, 0. */
-fun Pen.figure(look: Look, face: Face, habit: Habit?, lift: Double = look.height * 0.42) {
+/** Draws one guest with the feet at 0, 0. In the [dark] there are only eyes and teeth. */
+fun Pen.figure(look: Look, face: Face, habit: Habit?, lift: Double = look.height * 0.42, dark: Boolean = false) {
     lineJoin = CanvasLineJoin.ROUND
     lineCap = CanvasLineCap.ROUND
     // The shadow stays on the ground.
-    fill("rgba(33,26,56,.18)") { oval(0.0, 2.0, look.base * (1.15 - 0.25 * face[HOP]), 9.0) }
+    if (!dark) fill("rgba(33,26,56,.18)") { oval(0.0, 2.0, look.base * (1.15 - 0.25 * face[HOP]), 9.0) }
     save()
     translate(0.0, -face[HOP] * lift)
     transform(1.0, 0.0, -face[LEAN], 1.0, 0.0, 0.0)
     val s = face[STRETCH]
     scale(1 - s * 0.55, 1 + s)
+    if (dark) {
+        inked("#231b41", LINE) { outline(look, face[PUFF]) }
+        translate(0.0, -(look.height - look.head))
+        rotate(face[ROLL])
+        mouth(look, face)
+        for (side in listOf(-1, 1)) eye(look, face, side, "#231b41")
+        bubble(look, face)
+        return restore()
+    }
     feet(look, face)
     ears(look, face)
     body(look, face)
@@ -144,7 +153,7 @@ private fun Pen.features(look: Look, face: Face) {
     bubble(look, face)
 }
 
-private fun Pen.eye(look: Look, face: Face, side: Int) {
+private fun Pen.eye(look: Look, face: Face, side: Int, skin: String = look.skin.shade) {
     val at = Spot(look, face, side * look.gap, 0.2)
     val e = look.eye * (1 + 0.22 * face[POP] + 0.05 * face[BROW])
     val lid = face[if (side < 0) LID_L else LID_R].coerceIn(0.0, 1.0)
@@ -165,7 +174,7 @@ private fun Pen.eye(look: Look, face: Face, side: Int) {
     if (lid > 0.02) {
         val y = -e * 1.1 + e * 2.05 * lid
         val sag = e * (0.38 - 0.1 * lid)
-        fill(look.skin.shade) {
+        fill(skin) {
             moveTo(-e * 1.2, -e * 1.3)
             lineTo(e * 1.2, -e * 1.3)
             lineTo(e * 1.2, y - sag * 0.4)
@@ -177,7 +186,7 @@ private fun Pen.eye(look: Look, face: Face, side: Int) {
     val low = max(face[SQUINT], 0.42 * max(0.0, face[SMILE] - 0.3) * (1 - lid))
     if (low > 0.05) {
         val y = e * 1.15 - e * 0.95 * low
-        fill(look.skin.shade) {
+        fill(skin) {
             moveTo(-e * 1.2, e * 1.3)
             lineTo(e * 1.2, e * 1.3)
             lineTo(e * 1.2, y + e * 0.2)

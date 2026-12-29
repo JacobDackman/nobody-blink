@@ -212,7 +212,8 @@ private fun habit(face: Face, who: Manner, t: Double, since: Double, smile: Doub
         Habit.HOP -> {
             val x = (t + b) % 0.85
             // First of all, a good look at everybody: here I am.
-            val up = maxOf(if (x < 0.55) sin(x / 0.55 * PI) else 0.0, 0.92 * (1 - ease(t, 2.0, 2.3)))
+            // The hat always shows a bit.
+            val up = maxOf(if (x < 0.55) sin(x / 0.55 * PI) else 0.0, 0.16, 0.92 * (1 - ease(t, 2.0, 2.3)))
             face[HOP] = up
             face[STRETCH] += if (x < 0.55) 0.12 * (1 - 2 * abs(x / 0.55 - 0.5)) else -0.22 * bump(x, 0.55, 0.62, 0.66, 0.85)
             face[ARM_L] = 0.5 + 0.5 * up
