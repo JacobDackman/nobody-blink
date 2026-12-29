@@ -61,9 +61,7 @@ class SceneTest {
         assertEquals(Flaw.CROSS, scene.group.flaw(0, scene.shot))
         assertEquals(Touch.NUDGE, scene.touch(Someone(0)))
         repeat(40) { scene.step() }
-        assertEquals(Touch.CROSS, scene.touch(Someone(0)), "whoever goes on makes it worse")
-        repeat(100) { scene.step() }
-        assertEquals(Touch.POKE, scene.touch(Someone(0)))
+        assertEquals(Touch.POKE, scene.touch(Someone(0)), "one more poke makes up for it")
         repeat(12) { scene.step() }
         assertNull(scene.group.flaw(0, scene.shot))
     }

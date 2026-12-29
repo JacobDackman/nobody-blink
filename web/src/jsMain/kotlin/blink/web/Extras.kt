@@ -138,10 +138,11 @@ fun Pen.zzz(x: Double, y: Double, r: Double, n: Int, t: Double) {
     for (k in 0 until n) words("z", x + r * (0.6 + k * 0.3), y - r * (0.75 + k * 0.36) + sin(t * 3 + k) * r * 0.07, r * (0.5 + k * 0.14), "#ffffff", INK, 0.12)
 }
 
-/** How far somebody is who takes more than one poke. */
-fun Pen.meter(x: Double, y: Double, r: Double, part: Double) {
+/** How far somebody is who takes [need] pokes. */
+fun Pen.meter(x: Double, y: Double, r: Double, part: Double, need: Int) {
     for ((color, wide, to) in listOf(Triple(INK, r * 0.2, 1.0), Triple("#6d648c", r * 0.11, 1.0), Triple("#3df08a", r * 0.11, part)))
         line(color, wide) { arc(x, y, r, -PI / 2, -PI / 2 + 2 * PI * to) }
+    for (k in 0 until need) (-PI / 2 + 2 * PI * k / need).let { a -> line(INK, r * 0.05) { moveTo(x + kotlin.math.cos(a) * r * 0.93, y + sin(a) * r * 0.93); lineTo(x + kotlin.math.cos(a) * r * 1.07, y + sin(a) * r * 1.07) } }
 }
 
 /** What is left of a room when the light is out. */

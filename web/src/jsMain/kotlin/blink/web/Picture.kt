@@ -122,7 +122,8 @@ fun hero(round: Round, width: Double, height: Double): HTMLCanvasElement {
     val photo = Photo(print, width, height)
     val worst = print.worst.takeIf { round.worst != null }
     pen.fill(wall(print.number)) { rect(0.0, 0.0, width, height) }
-    if (worst != null) photo.aim(pen, Aim(worst, 1.0, 0.25, 1.0))
+    // Whoever isn't there yet is no sight from close up.
+    if (worst != null && print.flaws[worst] != Flaw.LATE) photo.aim(pen, Aim(worst, 1.0, 0.25, 1.0))
     pen.drawImage(photo.image, 0.0, 0.0)
     if (worst != null) photo.mark(pen, worst, 1.0)
     return c

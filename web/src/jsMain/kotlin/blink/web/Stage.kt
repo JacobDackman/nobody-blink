@@ -142,9 +142,12 @@ private val HANDS_UP = setOf(Call.JUMP, Call.SILLY, Call.FREEZE)
 
 /** In a [still] picture, whoever moves is there more than once, and nowhere clearly. */
 fun Pen.group(group: Group, places: List<Place>, faces: List<Face>, dark: Boolean = false, still: Boolean = false, numbers: Boolean = true) {
+    val shirts = mutableListOf<Int>()
+    // Nobody shares a number.
+    for (g in group.guests) shirts += generateSequence(number(g.seed)) { it % 99 + 1 }.first { it !in shirts }
     for (p in places) {
         val g = group.guests[p.guest]
-        val look = g.look.copy(number = if (numbers) number(g.seed) else 0)
+        val look = g.look.copy(number = if (numbers) shirts[p.guest] else 0)
         if (still && faces[p.guest][Dial.MOVE] > 0.3) {
             for (k in listOf(-1.0, 1.0, -0.45, 0.45)) at(p.x + k * 26 * p.scale, p.y, p.scale) {
                 globalAlpha = 0.42

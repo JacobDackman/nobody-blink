@@ -20,7 +20,7 @@ private val RUNNER = Slot(Habit.RUN, 0.05, 0.42, 2.2)
 private val SHY = Slot(Habit.RUN, 0.0, 0.1, 5.0)
 
 /** Very large, and it takes many pokes. */
-private val LARGE = listOf(Habit.CRY, Habit.BLINK, Habit.GUM).map { Slot(it, 0.0, 0.15, 5.0, need = 8) }
+private val LARGE = listOf(Habit.CRY, Habit.BLINK, Habit.GUM).map { Slot(it, 0.0, 0.15, 5.0, need = 6) }
 private val CLOWN = Slot(null, 0.03, 0.12, 2.3, Call.SILLY)
 private val SLEEPER = Slot(null, 0.03, 0.12, 2.1, Call.NAP)
 private val GIGGLER = Slot(null, 0.03, 0.12, 2.2, Call.SERIOUS)
@@ -112,10 +112,10 @@ private fun twist(seed: Int, n: Int, special: Special?): Twist? {
 
 /** How much time there is for so many people who need [pokes], in ticks. */
 private fun time(n: Int, people: Int, pokes: Int): Int =
-    ((2.0 + 0.22 * people + 0.62 * pokes) * maxOf(0.6, 1.5 - 0.075 * n) * SECOND).toInt()
+    ((2.0 + 0.22 * people + 0.62 * pokes) * maxOf(0.48, 1.5 - 0.085 * n) * SECOND).toInt()
 
 /** How much of their patience everybody has left. */
-private fun nerves(n: Int) = if (n < 7) 1.75 - 0.1 * n else maxOf(0.62, 1.22 - 0.026 * n)
+private fun nerves(n: Int) = maxOf(0.8, 2.3 - 0.09 * n)
 
 /** The group for picture [n] of a round. Some of them are made of [visitors]. */
 fun cast(seed: Int, n: Int, visitors: List<Int> = emptyList()): Group {

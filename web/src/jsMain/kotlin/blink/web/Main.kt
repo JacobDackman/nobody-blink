@@ -68,6 +68,8 @@ fun main() {
             if ((it.key.length == 1 || it.code in KEYS || it.code in PLACE) && !it.ctrlKey && !it.metaKey && !it.altKey) { it.preventDefault(); PLACE[it.code].let { p -> if (p == null) game.bomb() else game.bomb(p) } }
             return@addEventListener
         }
+        // Between two pictures, too, the keyboard is the friend's.
+        if (game.phase == Phase.REVEAL && !game.demo && game.fingers) return@addEventListener
         if (game.phase == Phase.TITLE || game.demo) game.fingers = false
         val number = it.key.toIntOrNull()
         val arrow = ARROWS[it.code]

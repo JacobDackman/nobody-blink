@@ -93,7 +93,7 @@ class Scene(val group: Group, private val patient: Boolean = false, private val 
             if (n == null) Touch.NOTHING else Touch.SHOO.also { shooed[n] = tick }
         }
         // Down again, faster than they came.
-        Bomber -> if (bomb in 1..BOMB - FALL) Touch.BONK.also { bombAt = tick - BOMB + FALL; gone = tick + FALL } else Touch.NOTHING
+        Bomber -> if (bomb in SIGHT..BOMB - FALL) Touch.BONK.also { bombAt = tick - BOMB + FALL; gone = tick + FALL } else Touch.NOTHING
     }
 
     /** How much of what [guest] needs they have had: 0 before the first poke, 1 with the last. */
@@ -110,13 +110,12 @@ class Scene(val group: Group, private val patient: Boolean = false, private val 
         val before = felt[g]
         felt[g] = tick
         if (g in cross) {
-            if (tick - poked[g] < SULK * SECOND) {
-                // One more poke, and it all starts again. Only a finger that hits twice means no harm.
-                if (tick - before < TWICE) return Touch.NUDGE
-                poked[g] = tick
-                return Touch.CROSS
-            }
+            // A finger that hits twice doesn't mean to say sorry. Later, one more poke makes up for it.
+            if (tick - before < TWICE) return Touch.NUDGE
+            val over = tick - poked[g] >= SULK * SECOND
             cross -= g
+            poked[g] = tick
+            if (!over) return Touch.POKE
             poked[g] = NONE
         }
         // How long the last poke takes to show.
@@ -160,7 +159,7 @@ class Scene(val group: Group, private val patient: Boolean = false, private val 
         trap = if (good > 0 && now.bombed) trap + 1 else 0
         // What a code can keep.
         if (due == Int.MAX_VALUE && tick > (1 shl Round.TICK_BITS) / 2) tick = 0
-        return if (good >= SURE && !now.bombed || trap >= if (group.call == Call.JUMP) SURE else TRAP) now else if (tick >= due) group.shoot(now) else null
+        return if (good >= SURE && now.bomb == 0 || trap >= if (group.call == Call.JUMP) SURE else TRAP) now else if (tick >= due) group.shoot(now) else null
     }
 
     private companion object {

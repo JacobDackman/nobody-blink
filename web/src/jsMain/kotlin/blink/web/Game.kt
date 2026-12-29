@@ -75,7 +75,8 @@ class Game(private val book: Book) {
     private var meddled = false
 
     /** Whether there is a friend at all. */
-    private var friend = false
+    var friend = false
+        private set
 
     /** How many pictures a friend has ruined. */
     var ruined = 0

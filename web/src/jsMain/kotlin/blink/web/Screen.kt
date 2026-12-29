@@ -193,7 +193,7 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
             } else {
                 found -= g
                 val part = scene.part(g)
-                if (game.group.baby && part > 0 && part < 1) pen.meter(x, y, min(r * 1.25, width * 0.45), part)
+                if (game.group.baby && part < 1) pen.meter(x, y, min(r * 1.25, width * 0.45), part, game.group.guests[g].need)
             }
         }
     }
@@ -480,7 +480,7 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
             Special.NURSERY -> when (game.group.guests[0].who.habit) { Habit.BLINK -> "Wake up!"; Habit.GUM -> "Pop it!"; else -> "Cheer up!" }
             Special.WALLFLOWERS -> "Closer!"
             Special.PARK -> "Shoo!"
-            else -> when (call) { Call.CHEESE -> "Say cheese!"; Call.JUMP -> "Jump!"; Call.SILLY -> "Silly faces!"; Call.NAP -> "Everybody blink!"; Call.SERIOUS -> "Don't laugh!"; Call.FREEZE -> "Don't move!" }
+            else -> when (call) { Call.CHEESE -> "Say cheese!"; Call.JUMP -> "Jump!"; Call.SILLY -> "Silly faces!"; Call.NAP -> "Everybody blink!"; Call.SERIOUS -> "Don't laugh!"; Call.FREEZE -> "Stop dancing!" }
         })
         // The seconds, and how much of the whole time is left.
         val waits = game.phase == Phase.TITLE
@@ -494,7 +494,7 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
         // A star counts once it is on the picture.
         val counted = game.score - if (game.phase == Phase.REVEAL && game.since < 45) game.print.stars else 0
         say("count", "★ $counted")
-        say("friend", if (game.ruined == 0) "Friend? Ruin it!" else "Ruined: ${game.ruined}")
+        say("friend", if (game.ruined > 0) "Ruined: ${game.ruined}" else if (game.friend) "Your key picks the spot" else "Friend? Ruin it!")
         say("pips", "●".repeat(game.scene.bombs) + "○".repeat(BOMBS - game.scene.bombs))
         say("bomb-key", if (game.fingers) "Any key" else "B")
         val t = game.since / SECOND.toDouble()
@@ -505,7 +505,7 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
             game.number == 0 -> "Once more!"
             game.sabotaged -> "Point for ${name(game.group.bomber)}!"
             game.print.good == game.print.faces -> "Photobombed!"
-            else -> "Too slow! ${game.print.good} of ${game.print.faces}"
+            else -> "Time's up! ${game.print.good} of ${game.print.faces}"
         })
         say("fast", if (open && game.print.perfect && game.print.bonus > 0 && t > 1.0) "Fast! +${game.print.bonus}" else "")
     }
