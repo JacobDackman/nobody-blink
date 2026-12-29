@@ -53,6 +53,14 @@ class Game(private val book: Book) {
     /** Two friends swap places: this is the round to beat. */
     var rival: Round? = null
         private set
+
+    /** What the player has earned as the friend, in the round before. */
+    var lead = 0
+        private set
+
+    /** All that the player has, and all that the other one has: their stars, and some for every picture they have ruined. */
+    val mine get() = score + lead
+    val theirs get() = (rival?.score ?: 0) + ruined * SPOILS
     private var turn = 0
 
     /** Nobody has touched anything for so long. */
@@ -88,9 +96,8 @@ class Game(private val book: Book) {
     /** Whether a friend had a hand in this picture. */
     private var meddled = false
 
-    /** Whether there is a friend at all. */
-    var friend = false
-        private set
+    /** Whether there is a friend at all. Somebody alone tries a key once, and then never again. */
+    val friend get() = tries > 1 || ruined > 0
 
     /** How often a friend has come up. */
     var tries = 0
@@ -110,7 +117,7 @@ class Game(private val book: Book) {
     var ruined = 0
         private set
 
-    /** The friend was in the picture, or had only just gone, so that somebody else was missed. Whoever does nothing can't blame a friend. */
+    /** The friend was there, and the picture went wrong. Whoever does nothing can't blame a friend. */
     var sabotaged = false
         private set
     var on: (News) -> Unit = {}
@@ -129,14 +136,17 @@ class Game(private val book: Book) {
     /** The other one takes the camera now, and has something to beat. */
     fun swap() {
         val last = round
+        val earned = ruined * SPOILS
         home()
         rival = last
+        lead = earned
         on(News.HOME)
     }
 
     /** The first group already waits behind the title: the first poke starts the camera. */
     fun home() {
         rival = null
+        lead = 0
         quiet = 0
         seed = Random.nextInt(1, 1 shl 20)
         visitors = book.visitors()
@@ -146,7 +156,6 @@ class Game(private val book: Book) {
         tries = 0
         warned = false
         fetched = false
-        friend = false
         lives = LIVES
         before = null
         demo = false
@@ -168,7 +177,6 @@ class Game(private val book: Book) {
         if (number == 0) pressed = since
         if (demo || number == 0 || phase != Phase.POSE || !scene.bomb(place)) return
         meddled = true
-        friend = true
         tries++
         on(News.BOMB)
     }
@@ -201,9 +209,9 @@ class Game(private val book: Book) {
 
     private fun shoot(shot: Shot) {
         prints += Print(number, group, shot)
-        sabotaged = meddled && !print.perfect && touchedAt > 0 && scene.spooked
+        sabotaged = meddled && !print.perfect && touchedAt > 0
         if (sabotaged) ruined++
-        // The first group is for trying things out, and what a friend has spoiled is the friend's point, but costs nobody a heart.
+        // The first group is for trying things out, and what a friend has spoiled is worth something to the friend, but costs nobody a heart.
         if (!print.perfect && number > 0 && !demo && !sabotaged) lives--
         to(Phase.REVEAL)
         on(News.CLICK)
@@ -300,14 +308,17 @@ class Game(private val book: Book) {
 
     companion object {
         const val LIVES = 3
+
+        /** So many stars a friend gets for a ruined picture. */
+        const val SPOILS = 5
         private const val HINT = 210
         private const val PUZZLED = 100
 
         /** A finger needs so long to stop poking. */
         const val SKIP = 45
 
-        /** By then everybody has seen the last page. */
-        const val READY = 90
+        /** By then everybody has seen the last page, and nobody pokes any more. Until then the buttons are pale. */
+        const val READY = 60
 
         /** By then everybody has seen whose fault it was. */
         const val SEEN = 80

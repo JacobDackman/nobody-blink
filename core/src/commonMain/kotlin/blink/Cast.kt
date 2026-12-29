@@ -121,13 +121,13 @@ const val MOST = 7
  */
 private fun slots(seed: Int, n: Int, special: Special?): List<Slot> {
     if (n == 0) return listOf(EASY, Rng(seed * 11 + 5).pick(FIRST))
-    if (n == 1) return listOf(ANY, EASY, ANY)
+    if (n == 2) return listOf(ANY, EASY, ANY)
     // How far beyond the first few.
     val late = (n - 5).coerceAtLeast(0)
-    fun some(slot: Slot) = List(minOf(4 + late / 4, 6)) { slot }
+    fun some(slot: Slot) = List(if (n == 1) 3 else minOf(4 + late / 4, 6)) { slot }
     return when (special) {
         Special.NURSERY -> listOf(deal(LARGE, seed * 3 + 2, before(n) / PACK.size))
-        Special.WALLFLOWERS -> List(minOf(3 + n / 7, 5)) { SHY }
+        Special.WALLFLOWERS -> List(minOf(3 + n / 7, 4)) { SHY }
         Special.PARK -> List(5) { EASY }
         Special.PIES -> List(minOf(3 + n / 8, 4)) { EASY }
         // Anywhere among them.
@@ -148,13 +148,22 @@ private fun slots(seed: Int, n: Int, special: Special?): List<Slot> {
     }
 }
 
-/** What the group is about, if it isn't special. */
-private fun kind(seed: Int, n: Int) = deal(Kind.entries, seed, ordinary(n))
+/** Groups where the words on top say at once what to do. */
+private val PLAIN = setOf(Kind.NAP, Kind.SILLY, Kind.SERIOUS)
+
+/** What the group is about, if it isn't special. The first of them is the second picture, where somebody finds out what the words on top are for. */
+private fun kind(seed: Int, n: Int): Kind {
+    val k = ordinary(n)
+    if (k >= Kind.entries.size) return deal(Kind.entries, seed, k)
+    val order = Kind.entries.indices.map { deal(Kind.entries, seed, it) }
+    val first = order.first { it in PLAIN }
+    return (listOf(first) + (order - first))[k]
+}
 
 private val SAME = setOf(Call.SILLY, Call.NAP, Call.SERIOUS, Call.FREEZE, Call.LIFT)
 
-/** How many groups of the usual kinds came before this one. They are 2, 3, 6, 9 and so on. */
-private fun ordinary(n: Int) = if (n < 4) n - 2 else n / 3
+/** How many groups of the usual kinds came before this one. They are 1, 3, 6, 9 and so on. */
+private fun ordinary(n: Int) = n / 3
 
 private val TWISTS = Twist.entries.filter { it != Twist.GHOST }
 
@@ -182,9 +191,15 @@ private fun time(n: Int, people: Int, pokes: Int) =
  */
 private val PACE = mapOf(null to 1.25, Call.JUMP to 1.35, Call.NAP to 1.2, Call.FREEZE to 1.1, Call.SERIOUS to 1.1, Call.SILLY to 1.05)
 private val SPECIAL_PACE = mapOf(
-    Special.REUNION to 1.05, Special.NURSERY to 0.6, Special.WALLFLOWERS to 1.0, Special.PARK to 0.65,
+    Special.REUNION to 1.05, Special.NURSERY to 0.6, Special.WALLFLOWERS to 1.15, Special.PARK to 0.65,
     Special.SPY to 0.8, Special.PIES to 1.2, Special.TROPHY to 0.6, Special.FINALE to 1.55,
 )
+
+/** Nobody can look, decide and poke in less, however good they are. */
+private const val LEAST = 2.0 * SECOND
+
+/** The nerves of the first three groups are better than this. */
+private const val CALM = 2.6
 
 /** How much of their patience everybody has left. */
 private fun nerves(n: Int) = maxOf(1.0, 2.9 - 0.13 * n)
@@ -204,8 +219,8 @@ fun cast(seed: Int, n: Int, visitors: List<Int> = emptyList(), team: Shirt? = nu
     val pokes = guests.sumOf { if (it.ready) 0 else it.need }
     // Whoever has to be fetched or wiped takes longer.
     val work = when (special) { Special.PARK -> guests.size; Special.PIES -> guests.size * 2; Special.SPY -> 3; else -> pokes }
-    val pace = if (special == null) (PACE[people.last().let { if (people.any { g -> g.behind != null }) null else it.who.call }] ?: 1.0).let { it * (1 + 0.03 * (n - 10).coerceIn(0, 10)) } else SPECIAL_PACE.getValue(special)
-    val time = (time(n, guests.size, work) * if (n < 4) maxOf(1.0, pace) else pace).toInt()
+    val pace = if (special == null) (PACE[people.last().let { if (people.any { g -> g.behind != null }) null else it.who.call }] ?: 1.0).let { it * (1 + 0.045 * (n - 10).coerceIn(0, 10)) } else SPECIAL_PACE.getValue(special)
+    val time = maxOf(LEAST, time(n, guests.size, work) * if (n < 4) maxOf(1.0, pace) else pace).toInt()
     // One and the same friend spoils the whole round.
     return Group(guests, time, Rng(seed).below(SEEDS), twist(seed, n, special), rng.below(1000), special)
 }
@@ -213,7 +228,8 @@ fun cast(seed: Int, n: Int, visitors: List<Int> = emptyList(), team: Shirt? = nu
 private fun fill(slots: List<Slot>, rng: Rng, visitors: List<Int>?, nerves: Double, some: Boolean, plain: Boolean, team: Shirt?): List<Guest> {
     val shirt = if (visitors == null) rng.pick(Shirt.entries).let { team ?: it } else null
     val guests = mutableListOf<Guest>()
-    val trouble = TROUBLE.filter { it !in slots }.toMutableList()
+    // Whoever needs more than one poke, or thinks about it first, comes once everybody knows what a poke does.
+    val trouble = TROUBLE.filter { it !in slots && (nerves < CALM || it.need == 1 && it.hears < 0.5) }.toMutableList()
     val trick = rng.below(TRICKS)
     val waiting = visitors.orEmpty().toMutableList()
     slots.forEachIndexed { i, planned ->

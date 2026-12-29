@@ -49,6 +49,9 @@ class Book {
         return (all.take(1) + all.drop(1).shuffled()).toMutableSet().also { while (it.size < CROWD) it += somebody() }.take(CROWD)
     }
 
+    /** Whether somebody has played and become this guest. */
+    fun knows(guest: Int) = entries.asReversed().take(40).any { it.round?.me == guest }
+
     /** Everybody who came today, in the order they came. */
     fun crowd() = today.mapNotNull { it.round?.me }.distinct()
 

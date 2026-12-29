@@ -41,5 +41,5 @@ val Group.landings: List<Landing> get() {
     }
 }
 
-/** When the stranger comes up, in ticks. */
-val Group.entrances get() = if (twist != Twist.STRANGER) emptyList() else listOf(45 + shift % 30, 170 + shift % 50)
+/** When the stranger comes up, in ticks. Not when everybody is in the air: there would be no time to send them away. */
+val Group.entrances get() = if (twist != Twist.STRANGER || call == Call.JUMP) emptyList() else listOf(45 + shift % 30, 170 + shift % 50)

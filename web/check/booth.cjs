@@ -137,16 +137,17 @@ const checks = {
   },
 
   async 'poking without looking gets nowhere'(open) {
-    // Once in a while somebody is lucky, so the middle one of five games counts. It was 6 in 65 games, and never more than 10.
-    const far = await Promise.all([1, 2, 3, 4, 5].map(async () => {
+    // Some games have more groups that forgive it, so the middle one of five counts. In 20 games it was 4 to 11 groups, where an ordinary hand gets 23.
+    const all = await Promise.all([1, 2, 3, 4, 5].map(async () => {
       const p = await open()
       await well(p, 1)
       for (let i = 0; i < 400 && await phase(p) !== 'album'; i++) await answer(p, (i) => { for (let k = 0; k < 8; k++) { tap(innerWidth * (0.2 + 0.1 * ((i * 8 + k) % 7)), innerHeight * 0.5); step(15) } }, i)
-      const n = await answer(p, () => game().number)
+      const end = await answer(p, () => [game().number, game().stars])
       await p.close()
-      return n
+      return end
     }))
-    if (far.sort((a, b) => a - b)[2] > 8 || far[4] > 14) throw new Error(`${far} groups without looking`)
+    const [far, stars] = [0, 1].map((k) => all.map((one) => one[k]).sort((a, b) => a - b))
+    if (far[2] > 11 || far[4] > 15 || stars[2] > 90) throw new Error(`${far} groups and ${stars} stars without looking`)
   },
 
   async 'a round with nothing but a keyboard'(open) {
@@ -207,8 +208,8 @@ const checks = {
       return phase()
     }), 'reveal', 'time is up')
     await answer(p, () => step(130))
-    same(await text(p, 'verdict'), 'Point for your friend!', 'the verdict')
-    same(await text(p, 'friend'), 'Ruined: 1', 'on the button')
+    same(await text(p, 'verdict'), '★ 5 for your friend!', 'the verdict')
+    same(await text(p, 'friend'), 'Ruined: 1 = ★ 5', 'on the button')
     same(await answer(p, () => lost()), 0, 'hearts lost')
     // Without the friend, the same costs one.
     await answer(p, () => { for (let i = 0; i < 300 && phase() !== 'pose'; i++) step(1); step(35); const q = game().wrong[0]; if (q) tap(q.x, q.y); for (let i = 0; i < 900 && phase() === 'pose'; i++) step(1); step(5) })
@@ -218,9 +219,12 @@ const checks = {
   async 'whatever a friend hits, the album stays, and then the two swap places'(open) {
     const p = await open()
     await well(p, 2)
-    await answer(p, () => { step(40); key('KeyK', 'k'); step(5) })
+    // Twice, because somebody alone tries a key once, too.
+    await answer(p, () => { step(30); key('KeyK', 'k'); step(5); const q = game().wrong[0]; tap(q.x, q.y); step(40); key('KeyG', 'g'); step(5) })
     await idle(p)
     const score = parseInt(await text(p, 'score'))
+    // What the friend has ruined is what the friend starts with.
+    const lead = await answer(p, () => +(document.getElementById('bombs').textContent.match(/★ (\d+)/)?.[1] ?? 0))
     await answer(p, () => { for (let i = 0; i < 40; i++) { key(['Space', 'Enter', 'KeyK', 'KeyB'][i % 4], [' ', 'Enter', 'k', 'b'][i % 4]); step(5) } })
     same(await phase(p), 'album', 'after a lot of keys')
     same(await text(p, 'again'), 'Swap places!', 'the button')
@@ -230,12 +234,13 @@ const checks = {
     same(await text(p, 'best-what') + await text(p, 'best-score'), 'To beat★ ' + score, 'on the card')
     await well(p, 1)
     await answer(p, () => step(5))
-    if (score > 20) same(await text(p, 'goal'), 'Beat ' + score, 'in the game')
+    if (score > 20 + lead) same(await text(p, 'goal'), 'Beat ' + score, 'in the game')
+    if (parseInt((await text(p, 'count')).slice(2)) < lead) throw new Error('the friend starts with less than ' + lead)
     await well(p, 8)
     await answer(p, () => step(5))
     same(await text(p, 'goal'), "You're ahead!", 'later')
     await idle(p)
-    if (!/^You win, \d+ to \d+!$/.test(await text(p, 'bombs'))) throw new Error('the verdict: ' + await text(p, 'bombs'))
+    if (!/^You win, \d+ to \d+(, photobombs and all)?!$/.test(await text(p, 'bombs'))) throw new Error('the verdict: ' + await text(p, 'bombs'))
     await answer(p, () => step(100))
     await p.locator('#again').click({ noWaitAfter: true })
     await answer(p, () => step(5))
@@ -422,7 +427,7 @@ const checks = {
       await idle(p)
       await p.waitForTimeout(900)
       const off = await answer(p, () => {
-        const parts = ['score', 'rank', 'bombs', 'hero', 'name', 'another', 'again', 'take', 'save', 'me'].map((id) => [id, document.getElementById(id)]).filter(([, e]) => e.checkVisibility() && e.getBoundingClientRect().width > 0).map(([id, e]) => [id, e.getBoundingClientRect()])
+        const parts = ['score', 'rank', 'bombs', 'hero', 'prints', 'name', 'another', 'again', 'take', 'save', 'me'].map((id) => [id, document.getElementById(id)]).filter(([, e]) => e.checkVisibility() && e.getBoundingClientRect().width > 0).map(([id, e]) => [id, e.getBoundingClientRect()])
         for (const [id, r] of parts) if (r.left < -8 || r.right > innerWidth + 8 || r.top < -8 || r.bottom > innerHeight + 8 || r.height < 8) return id + ' is not on the screen'
         for (const [i, a] of parts) for (const [j, b] of parts) if (i < j && a.left < b.right - 6 && b.left < a.right - 6 && a.top < b.bottom - 6 && b.top < a.bottom - 6) return i + ' lies on ' + j
       })

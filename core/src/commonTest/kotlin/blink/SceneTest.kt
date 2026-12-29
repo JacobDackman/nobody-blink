@@ -170,7 +170,7 @@ class SceneTest {
 
     @Test
     fun whoeverIsSentAwayInTimeIsNotInThePicture() {
-        for (late in 15..TRAP - 1) {
+        for (late in 15..<TRAP) {
             val scene = Scene(cast(3, 0))
             scene.touch(Someone(0)); scene.touch(Someone(1))
             scene.bomb()

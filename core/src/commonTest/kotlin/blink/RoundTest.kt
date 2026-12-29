@@ -54,6 +54,6 @@ class RoundTest {
         assertTrue(reunion.guests.count { it.seed in visitors } >= CROWD - 2)
         for (g in reunion.guests) if (g.seed in visitors) assertEquals(look(g.seed), g.look)
         // Whoever played last can be seen by everybody.
-        for (seed in 1..60) assertNotNull((4..5).map { cast(seed, it, List(CROWD) { Rng(seed * 9 + it).below(SEEDS) }) }.first { it.special == Special.REUNION }.guests.firstOrNull { it.seed == Rng(seed * 9).below(SEEDS) && it.behind == null }, "$seed")
+        for (seed in 1..60) assertNotNull((4..5).map { n -> cast(seed, n, List(CROWD) { Rng(seed * 9 + it).below(SEEDS) }) }.first { it.special == Special.REUNION }.guests.firstOrNull { it.seed == Rng(seed * 9).below(SEEDS) && it.behind == null }, "$seed")
     }
 }

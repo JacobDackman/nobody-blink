@@ -10,9 +10,9 @@ const val GOLD = "#ffd23f"
 /** Where the camera looks: at all of it, or part of the way to one face. */
 class Aim(val guest: Int, val part: Double, val size: Double = 0.3, val least: Double = 1.4)
 
-/** A photograph of any size: as [seen] through the camera, or closer, to hang on a wall. */
-class Photo(val print: Print, val width: Double, val height: Double, seen: Boolean = false) {
-    private val places = arrange(print.group, width, height, print.takeIf { !seen }).at(print.group, print.shot, width)
+/** A photograph of any size: as [seen] through the camera, or closer, to hang on a wall. If it is [framed], everybody stands where they stood for the camera. */
+class Photo(val print: Print, val width: Double, val height: Double, private val seen: Boolean = false, framed: Boolean = false) {
+    private val places = arrange(print.group, width, height, print.takeIf { !seen && !framed }).at(print.group, print.shot, width)
     private val faces = print.group.guests.indices.map(print::face)
     val image: HTMLCanvasElement = canvas(width.toInt(), height.toInt()).also {
         val pen = it.pen()
@@ -37,19 +37,25 @@ class Photo(val print: Print, val width: Double, val height: Double, seen: Boole
     private var high = 0.0
     private var low = height
 
+    /** And from one side to the other. */
+    private var left = 0.0
+    private var right = width
+
     /** Moves the pen so that [aim] fills the picture. */
-    fun aim(pen: Pen, aim: Aim) {
+    fun aim(pen: Pen, aim: Aim, w: Double = width, h: Double = height) {
         val (x, y, r) = spot(aim.guest)
         val k = aim.part
-        val big = 1 + k * (min(width, height) * aim.size / r - 1).coerceAtLeast(aim.least - 1)
-        pen.translate(width / 2, height * 0.46)
+        val big = 1 + k * (min(w, h) * aim.size / r - 1).coerceAtLeast(aim.least - 1)
+        pen.translate(w / 2, h * 0.46)
         pen.scale(big, big)
         // Never beyond the rim, where there is nothing to see.
-        val ax = within(x * k + width / 2 * (1 - k), width / 2 / big, width - width / 2 / big)
-        val ay = within(y * k + height * 0.46 * (1 - k), height * 0.46 / big, height - height * 0.54 / big)
+        val ax = within(x * k + width / 2 * (1 - k), w / 2 / big, width - w / 2 / big)
+        val ay = within(y * k + height * 0.46 * (1 - k), h * 0.46 / big, height - h * 0.54 / big)
         pen.translate(-ax, -ay)
-        high = ay - height * 0.46 / big
-        low = ay + height * 0.54 / big
+        high = ay - h * 0.46 / big
+        low = ay + h * 0.54 / big
+        left = ax - w / 2 / big
+        right = ax + w / 2 / big
     }
 
     /** A picture of people with nobody in it. */
@@ -75,8 +81,9 @@ class Photo(val print: Print, val width: Double, val height: Double, seen: Boole
         val half = flaw.word.length * size * 0.28
         // Above whoever stands behind somebody, whose own word goes below. Under the photobomber there is no room.
         val behind = flaw == Flaw.BOMB || print.group.guests.getOrNull(guest)?.behind != null
-        val line = if (behind) max(y - r * 1.12, high + (low - high) * 0.2) else min(y + r * 1.5, low - size * 0.4)
-        pen.words(flaw.word, if (half * 2 < width) x.coerceIn(half, width - half) else width / 2, line, size, RED, "#ffffff", -0.08)
+        // Through the camera there are words above and below.
+        val line = if (behind) max(y - r * 1.12, high + (low - high) * if (seen) 0.27 else 0.2) else min(y + r * 1.5, low - max(size * 0.4, if (seen) (low - high) * 0.23 else 0.0))
+        pen.words(flaw.word, if (half * 2 < right - left) x.coerceIn(left + half, right - half) else (left + right) / 2, line, size, RED, "#ffffff", -0.08)
     }
 }
 
@@ -140,11 +147,14 @@ fun hero(round: Round, width: Double, height: Double): HTMLCanvasElement {
     val c = canvas(width.toInt(), height.toInt())
     val pen = c.pen()
     val print = round.worst ?: round.prints.lastOrNull() ?: return c
-    val photo = Photo(print, width, height)
     val worst = print.worst.takeIf { round.worst != null }
-    pen.fill(print.wall) { rect(0.0, 0.0, width, height) }
     // Whoever isn't there yet is no sight from close up.
-    if (worst != null && print.flaws[worst] != Flaw.LATE) photo.aim(pen, Aim(worst, 1.0, 0.25, 1.0))
+    val near = worst != null && print.flaws[worst] != Flaw.LATE
+    // A part of what the camera saw, in the shape of the screen.
+    val shape = kotlinx.browser.window.let { it.innerWidth.toDouble() / it.innerHeight }
+    val photo = if (near) Photo(print, max(width, height * shape), max(height, width / shape), framed = true) else Photo(print, width, height)
+    pen.fill(print.wall) { rect(0.0, 0.0, width, height) }
+    if (near) photo.aim(pen, Aim(worst!!, 1.0, 0.25, 1.0), width, height)
     pen.drawImage(photo.image, 0.0, 0.0)
     if (worst != null) photo.mark(pen, worst, 1.0)
     return c

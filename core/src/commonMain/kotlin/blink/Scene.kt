@@ -74,12 +74,6 @@ class Scene(val group: Group, private val patient: Boolean = false, private val 
     /** The photobomber was sent away and is on the way down. */
     private var falling = false
 
-    /** When the photobomber could be seen last. */
-    private var seen = NONE
-
-    /** Whether a photobomber was just there, or still is: long enough for somebody to have missed something else. */
-    val spooked get() = tick - seen < SECOND
-
     /** A finger hit the photobomber before anybody could have seen them. */
     private var early = false
 
@@ -137,6 +131,9 @@ class Scene(val group: Group, private val patient: Boolean = false, private val 
 
     /** How much of what [guest] needs they have had: 0 before the first poke, 1 with the last. */
     fun part(guest: Int) = (hits[guest].toDouble() / group.guests[guest].need).coerceAtMost(1.0)
+
+    /** So many pokes are still missing. */
+    fun lacks(guest: Int) = (group.guests[guest].need - hits[guest]).coerceAtLeast(0)
 
     /** A poke that shows how it's done. The camera doesn't start for that. */
     fun show(guest: Int) {
@@ -205,7 +202,6 @@ class Scene(val group: Group, private val patient: Boolean = false, private val 
         }
         if (early && bomb >= SIGHT) bonk()
         val now = shot
-        if (now.bombed) seen = tick
         good = if (due != Int.MAX_VALUE && group.pretty(now)) good + 1 else 0
         if (bomb == 0) { falling = false; early = false }
         trap = if (good > 0 && now.bombed && !falling) trap + 1 else 0

@@ -115,7 +115,7 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
         when (game.phase) {
             Phase.TITLE, Phase.POSE -> live()
             Phase.REVEAL -> reveal(game.since / SECOND.toDouble())
-            Phase.ALBUM -> me()
+            Phase.ALBUM -> { me(); document.body!!.classList.toggle("ready", game.since > Game.READY) }
         }
         texts()
     }
@@ -158,7 +158,7 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
             val (x, y, r) = spot(game.group, bombPlace(game.group, shot, width, height, now), bombFace(shot))
             lurked = Lurk(x, y, r, time)
             // Nobody has touched a key, so it has to be said who this is.
-            if (!game.friend) pen.words("stranger!", x.coerceIn(r * 1.5, width - r * 1.5), y - r * 1.55, r * 0.55, RED, "#ffffff", -0.06)
+            if (game.tries == 0) label("stranger!", x.coerceIn(r * 1.5, width - r * 1.5), y - r * 1.55, r * 0.55, RED, -0.06)
         }
         if (keys && chosen in now.indices && picks) now.first { it.key == chosen + 1 }.let { p -> pen.arrow(p, spot(game.group, p, faces[p.guest])) }
         for (p in pows) pen.pow(p.x, p.y, min(width, height) / 720, time - p.at)
@@ -195,9 +195,19 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
             pen.finger(x + r * 0.6 * sin(time * 9), y + r * 0.2, r / 78)
         }
         // Whoever hides would like to be asked out.
-        if (game.phase == Phase.POSE && scene.tick > ARRIVAL) for (p in now) if (game.group.flaw(p.guest, shot) == Flaw.HIDDEN) spot(game.group, p, faces[p.guest]).let { (x, y, r) -> pen.words("can't see!", x, y - r * 1.35, r * 0.42, INK, "#ffffff", 0.05) }
+        if (game.phase == Phase.POSE && scene.tick > ARRIVAL) for (p in now) if (game.group.flaw(p.guest, shot) == Flaw.HIDDEN) spot(game.group, p, faces[p.guest]).let { (x, y, r) -> label("can't see!", x, y - r * 1.35, r * 0.42, INK, 0.05) }
         for (w in words) if (time - w.at < w.lasts) (time - w.at).let { t -> pen.words(w.text, w.x, w.y - 60 * t * min(width, height) / 720, 44 * ease(t, 0.0, 0.1) * min(width, height) / 720, RED, "#ffffff", -0.12) }
         words.removeAll { time - it.at > it.lasts }
+    }
+
+    /** A word above somebody, but never under the boxes and the words at the top of the page. */
+    private fun label(text: String, x: Double, y: Double, size: Double, color: String, turn: Double) {
+        val upright = height > width
+        val u = if (upright) min(width * 0.02, height * 0.0115) else min(width * 0.01, height * 0.0178)
+        val half = text.length * size * 0.3
+        val beside = x - half < min(width, height) * 0.03 + 15 * u || x + half > width - min(width, height) * 0.03 - 17 * u
+        val roof = if (upright) min(width, height) * 0.03 + 16 * u else if (beside) min(width, height) * 0.03 + 9.5 * u else 7.5 * u
+        pen.words(text, x, max(y, roof + size * 0.9), size, color, "#ffffff", turn)
     }
 
     /** When the camera found each face, and when it lost the last one. */
@@ -235,12 +245,15 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
                     // Whoever has seen it a few times knows.
                     val asked = game.phase == Phase.POSE && scene.felt[g] >= 0 && words.none { abs(it.x - x) < r * 1.6 }
                     if (asked && (taught.size < 4 || game.number * 10 + g in taught)) taught += game.number * 10 + g
-                    if (asked && game.number * 10 + g in taught) pen.words("again!", x, y - r * 1.2, r * 0.5, "#ff8a1f", "#ffffff", -0.06)
+                    if (asked && game.number * 10 + g in taught) label("again!", x, y - r * 1.2, r * 0.5, "#ff8a1f", -0.06)
                 }
                 pen.focus(x, y, r, 1 - ease(time - since, 0.0, 0.14), if (game.group.flock) 0.2 else game.group.rest(g, shot), tired, all, time)
             } else {
                 found -= g
                 val part = scene.part(g)
+                val lacks = scene.lacks(g)
+                // One eye is open, and that looks as if it was enough.
+                if (part > 0 && lacks > 0 && game.phase == Phase.POSE) label("$lacks more!", x, y - r * if (game.group.giant) 1.5 else 1.2, r * if (game.group.giant) 0.4 else 0.5, "#ff8a1f", -0.06)
                 if (game.group.giant && part < 1) pen.meter(x, y, min(r * 1.25, width * 0.45), part, game.group.guests[g].need)
             }
         }
@@ -371,8 +384,10 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
         val (x, y, r) = spot(game.group, p, faces[p.guest])
         // It comes closer and waits, then it pokes, and once it is gone everybody can see what it did.
         val off = if (ahead) 2.2 * (1 - ease(t, 0.0, 0.5)) + 0.1 + 0.1 * sin(t * 7) else 2.6 * ease(t, 0.08, 0.4)
-        if (!ahead && t < 0.3) pen.pow(x, y + r * 0.3, min(width, height) / 720, t)
-        if (ahead || t < 0.4) pen.finger(x + r * (0.05 + off * 0.6), y + r * (0.3 + off * 0.6), r / 62)
+        // Below the face, because that's what there is to see.
+        val low = min(y + r * 0.75, p.y - 20 * p.scale)
+        if (!ahead && t < 0.3) pen.pow(x, low, min(width, height) / 720, t)
+        if (ahead || t < 0.4) pen.finger(x + r * (0.05 + off * 0.6), low + r * off * 0.6, r / 62)
     }
 
     /** Where the photobomber was seen last. */
@@ -490,13 +505,14 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
 
     /** Whoever played last finds themselves here. */
     private fun tag() {
-        val who = game.visitors.firstOrNull() ?: return
+        // Until somebody has played, these are people nobody knows.
+        val who = game.visitors.firstOrNull { book.knows(it) } ?: return
         val place = now.firstOrNull { game.group.guests[it.guest].seed == who && !hidden(it) } ?: return
         val late = 1 - ease(time - arrival, 0.0, 0.45)
         val (_, y, r) = spot(game.group, place, faces[place.guest])
-        // On the chest in the first row, and above the head behind it, so that nobody else seems to be meant.
+        // At the feet in the first row, and above the head behind it, so that nobody else seems to be meant.
         val first = now.none { it.y > place.y + 1 }
-        pen.words(name(who), place.x + width * late * late, if (first) y + r * 1.5 else y - r * 1.75, 25 * place.scale, GOLD, INK, -0.03)
+        pen.words(name(who), place.x + width * late * late, if (first) place.y + 24 * place.scale else y - r * 1.75, 27 * place.scale, GOLD, INK, -0.02)
     }
 
     /** Sounds that belong to a moment of the reveal, each only once. */
@@ -601,7 +617,7 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
         // The seconds, and how much of the whole time is left.
         val waits = game.phase == Phase.TITLE
         val left = if (game.phase == Phase.POSE) game.scene.left else 0
-        find("clock").style.setProperty("--left", if (waits) "100%" else "${100.0 * min(left, game.group.time) / game.group.time}%")
+        find("clock").style.setProperty("--left", if (waits) "100%" else "${100.0 * left.coerceIn(0, game.group.time) / game.group.time}%")
         find("clock").classList.toggle("soon", game.phase == Phase.POSE && left < game.group.time * 0.3)
         find("bomb").classList.toggle("tired", !game.scene.nerve)
         // Somebody comes up right there.
@@ -612,28 +628,32 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
         say("roll", "${game.number + 1}/$FILM")
         find("hearts").classList.toggle("ouch", game.phase == Phase.REVEAL && !game.print.perfect && game.number > 0)
         // A star counts once it is on the picture.
-        val counted = game.score - if (game.phase == Phase.REVEAL && game.since < 45) game.print.stars else 0
+        val counted = game.mine - if (game.phase == Phase.REVEAL && game.since < 45) game.print.stars + gift(game.row) else 0
         say("count", "★ $counted")
-        val goal = game.rival?.score ?: toBeat
+        val goal = if (game.rival != null) game.theirs else toBeat
         val beaten = counted > goal
         if (beaten && !passed && goal > 0 && !game.demo) { passed = true; sound.star(7) }
         say("goal", if (goal == 0) "" else if (beaten) (if (game.rival != null) "You're ahead!" else "New best!") else (if (game.rival != null) "Beat $goal" else "Best $goal"))
         find("goal").classList.toggle("won", beaten)
-        say("friend", if (game.eager) "Wait for the next one!" else if (game.ruined > 0) "Ruined: ${game.ruined}" else if (game.tries > 1) "Late is better!" else if (game.friend) "Your key picks the spot" else "Friend? Ruin it!")
+        say("friend", if (game.eager) "Wait for the next one!" else if (game.ruined > 0) "Ruined: ${game.ruined} = ★ ${game.ruined * Game.SPOILS}" else if (game.tries > 1) "Late is better!" else if (game.tries > 0) "Your key picks the spot" else "Friend? Ruin it!")
+        // Nobody there to press it.
+        find("bomb").classList.toggle("nobody", game.tries == 0 && game.number > 5)
         say("pips", "●".repeat(game.scene.bombs) + "○".repeat(BOMBS - game.scene.bombs))
         say("bomb-key", if (pads > 1) "Pad 2" else if (game.fingers) "Any key" else "B")
         val t = game.since / SECOND.toDouble()
         val open = game.phase == Phase.REVEAL && !game.demo && t > if (game.print.perfect) 0.75 else 1.9
         say("verdict", when {
             !open -> ""
-            game.print.perfect -> "Perfect! ★ ${game.print.stars - game.print.bonus}"
+            game.print.perfect -> "Perfect! +${game.print.stars - game.print.bonus}"
             game.number == 0 -> "Once more!"
-            game.sabotaged -> "Point for your friend!"
+            game.sabotaged -> "★ ${Game.SPOILS} for your friend!"
             game.print.good == game.print.faces -> "Photobombed!"
             else -> "Time's up! ${game.print.good} of ${game.print.faces}"
         })
         val gift = if (open) gift(game.row) else 0
-        say("fast", if (!open || t < 1.0) "" else if (gift > 0) "${game.row} in a row! +$gift" else if (game.print.perfect && game.print.bonus > 0) "Fast! +${game.print.bonus}" else "")
+        // Everything that makes the stars go up.
+        val more = if (!open || t < 1.0 || !game.print.perfect) emptyList() else listOfNotNull("Fast! +${game.print.bonus}".takeIf { game.print.bonus > 0 }, "${game.row} in a row! +$gift".takeIf { gift > 0 }, "And a ghost!".takeIf { game.print.haunted })
+        say("fast", more.takeLast(2).joinToString("\n"))
         say("go", if (game.demo) "Touch to play!" else if (game.rival != null) "Your friend's turn!" else if (pads > 0) "Poke somebody, or press A!" else "Poke somebody to start!")
     }
 
@@ -653,7 +673,7 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
         find("best").classList.toggle("none", top == null)
         if (top == null) return
         say("best-what", if (game.rival == null) "Best today" else "To beat")
-        say("best-score", "★ ${top.score}")
+        say("best-score", "★ ${if (game.rival == null) top.score else game.theirs}")
         say("best-name", name(top.me))
         val c = find("best-me") as HTMLCanvasElement
         val p = c.pen()
@@ -677,20 +697,20 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
             val note = document.createElement("figcaption")
             note.textContent = "★ ${print.stars}"
             figure.appendChild(note)
-            figure.addEventListener("click", { if (game.since > Game.SEEN) enlarge(print) })
+            figure.addEventListener("click", { if (game.since > Game.READY) enlarge(print) })
             box.appendChild(figure)
         }
         val score = game.round.score
         say("score", if (score == 1) "1 star" else "$score stars")
         val rank = book.best().indexOfLast { it.me == game.round.me && it.score == score } + 1
         val whole = game.prints.size == FILM
-        say("rank", (if (whole) "The whole film! " else "") + if (book.today.size < 2) "" else if (rank == 1) "Best today!" else "Number $rank today")
+        say("rank", (if (whole) "The whole film! " else "") + if (book.today.size < 2) "" else if (rank == 1) "Best today!" else if (rank * 2 <= book.today.size) "Number $rank today" else "")
         val bombs = game.ruined
         val rival = game.rival
         // Two friends have both had the camera now.
         say("bombs", when {
-            rival != null -> if (score > rival.score) "You win, $score to ${rival.score}!" else if (score == rival.score) "A draw!" else "${name(rival.me)} wins, ${rival.score} to $score!"
-            bombs > 0 -> "Your friend ruined $bombs picture${if (bombs == 1) "" else "s"}"
+            rival != null -> (if (game.mine > game.theirs) "You win, ${game.mine} to ${game.theirs}" else if (game.mine == game.theirs) "A draw" else "${name(rival.me)} wins, ${game.theirs} to ${game.mine}") + if (game.lead + bombs > 0) ", photobombs and all!" else "!"
+            bombs > 0 -> "$bombs ruined: your friend starts with ★ ${bombs * Game.SPOILS}"
             else -> ""
         })
         say("again", if (swaps) "Swap places!" else if (book.home) "Again!" else "Next, please!")
@@ -701,7 +721,7 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
         top.innerHTML = ""
         val space = top.getBoundingClientRect()
         val picture = hero(game.round, space.width * dense, space.height * dense)
-        picture.addEventListener("click", { if (game.since > Game.SEEN) (game.round.worst ?: game.round.prints.lastOrNull())?.let(::enlarge) })
+        picture.addEventListener("click", { if (game.since > Game.READY) (game.round.worst ?: game.round.prints.lastOrNull())?.let(::enlarge) })
         top.appendChild(picture)
         val stars = document.createElement("figcaption")
         stars.textContent = (game.round.worst ?: game.round.prints.lastOrNull())?.stars?.takeIf { it > 0 }?.let { "★ $it" }.orEmpty()

@@ -51,11 +51,17 @@ fun main() {
     // A finger that is still busy with the last picture means none of these.
     fun next() = if (screen.swaps) game.swap() else game.home()
     click("again") { if (game.since > Game.READY) next() }
-    click("another") { if (game.since > Game.SKIP) { game.another(); screen.become() } }
+    click("another") { if (game.since > Game.READY) { game.another(); screen.become() } }
     click("large") { document.body!!.removeAttribute("data-page") }
     click("mute") { sound.muted = !sound.muted; document.body!!.classList.toggle("muted", sound.muted) }
     document.body!!.classList.toggle("muted", sound.muted)
-    click("save") { if (game.since > Game.SKIP) keep(screen.mine(), "nobody-blink.png", "I had one job: nobody blinks. $HOME"); screen.say("save", "Here you are!"); window.setTimeout({ screen.say("save", "Save pictures") }, 2500) }
+    click("save") {
+        if (game.since > Game.READY) {
+            keep(screen.mine(), "nobody-blink.png", "I had one job: nobody blinks. $HOME")
+            screen.say("save", "Here you are!")
+            window.setTimeout({ screen.say("save", "Save pictures") }, 2500)
+        }
+    }
     staff(game, book, screen)
     Round.decode(window.location.hash.drop(1))?.let { screen.theirs(it) }
     fun open() = document.body!!.hasAttribute("data-page")

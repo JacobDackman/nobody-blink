@@ -105,9 +105,11 @@ private fun Pen.hall(w: Double, h: Double, floor: Double) {
     fill("#8f86f2") { rect(0.0, h * (floor - 0.02), w, h * 0.012) }
     fill("rgba(255,255,255,.3)") { ellipse(w / 2, h * (floor + 0.012), min(w * 0.44, m * 0.95), h * 0.075, 0.0, 0.0, 2 * PI) }
     val rng = Rng(5)
-    for (i in 0 until 46) at(rng.unit() * w, rng.unit() * h * floor, m / 720) {
-        rotate(rng.unit() * 6)
-        fill(rng.pick(listOf("#ffd23f", "#ff8fb5", "#5cc9b2", "#8f86f2", "#fffdf6"))) { rect(-7.0, -4.0, 14.0, 8.0) }
+    repeat(46) {
+        at(rng.unit() * w, rng.unit() * h * floor, m / 720) {
+            rotate(rng.unit() * 6)
+            fill(rng.pick(listOf("#ffd23f", "#ff8fb5", "#5cc9b2", "#8f86f2", "#fffdf6"))) { rect(-7.0, -4.0, 14.0, 8.0) }
+        }
     }
 }
 
