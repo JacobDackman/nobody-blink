@@ -44,18 +44,16 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
 
     fun news(what: News) {
         when (what) {
-            News.HOLD -> {
-                find("call").classList.remove("new")
-                if (!game.demo) sound.cheese(game.group)
-            }
+            News.POKE -> if (!game.demo) game.group.guests[game.last].let { sound.noise(it.who.answer, it.look, 1.0) }
+            News.SHOO, News.LAND -> if (!game.demo) sound.wings()
+            News.BONK -> sound.bonk()
+            News.BEEP -> if (!game.demo) sound.beep(game.left / SECOND)
             News.CLICK -> {
                 photo = null
                 heard = 0
                 if (!game.demo) sound.shutter()
             }
-            News.DROP -> sound.drop()
             News.BOMB -> sound.giggle(look(game.group.bomber))
-            News.TAP -> sound.drop()
             News.NEXT -> {
                 arrival = time
                 val call = find("call")
@@ -87,34 +85,128 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
         document.body!!.classList.toggle("demo", game.demo)
         document.body!!.classList.toggle("first", game.number == 0)
         when (game.phase) {
-            Phase.TITLE, Phase.POSE -> live(null)
-            Phase.HOLD -> live(game.from)
+            Phase.TITLE, Phase.POSE -> live()
             Phase.REVEAL -> reveal(game.since / SECOND.toDouble())
             Phase.ALBUM -> me()
         }
         texts()
     }
 
-    private fun live(from: Int?) {
-        val faces = game.group.guests.indices.map { game.group.face(it, game.tick, from, game.bomb) }
-        val dark = game.phase != Phase.TITLE && game.group.dark(game.tick)
-        val places = places.at(game.group, game.tick, width)
+    private var now = emptyList<Place>()
+    private var faces = emptyList<Face>()
+
+    private fun live() {
+        val shot = game.shot
+        faces = game.group.guests.indices.map { game.group.face(it, shot) }
+        now = places.at(game.group, shot, width)
+        val dark = game.phase == Phase.POSE && game.group.dark(game.tick)
         if (dark) pen.fill(NIGHT) { rect(0.0, 0.0, width, height) } else pen.studio(game.number, width, height)
         // A new group hurries in from the side.
-        val late = 1 - ease(time - arrival, 0.0, 0.45)
+        val late = 1 - ease(time - arrival, 0.0, 0.4)
         pen.save()
         if (game.number > 0 && late > 0) pen.translate(width * late * late, 0.0)
-        pen.group(game.group, places, faces, dark)
+        pen.group(game.group, now, faces, dark)
+        if (keys && !dark) for (p in now) pen.key(p, hidden(p))
         pen.restore()
-        pen.pigeon(game.group, game.tick, places, faces)
         if (game.phase == Phase.POSE && game.number == REUNION) tag()
-        pen.bomber(game.group, Shot(from ?: 0, game.tick, game.bomb), width, height, places, dark)
+        for (f in game.flights) pen.pigeon(f, game.group, game.tick, now, faces)
+        pen.bomber(game.group, shot, width, height, now, dark)
+        if (keys && chosen in now.indices && picks) now.first { it.key == chosen + 1 }.let { p -> pen.arrow(p, spot(game.group, p, faces[p.guest])) }
+        for (p in pows) pen.pow(p.x, p.y, min(width, height) / 720, time - p.at)
+        pows.removeAll { time - it.at > 0.3 }
+        if (game.phase == Phase.TITLE || game.demo) finger()
+    }
+
+    private fun hidden(p: Place) = game.group.guests[p.guest].behind != null
+
+    /** On the title a finger shows how it's done. */
+    private fun finger() {
+        val p = now.firstOrNull { it.guest == game.shown } ?: return
+        val t = (game.tick - game.shownAt) / SECOND.toDouble()
+        if (t > 60) return
+        val (x, y, r) = spot(game.group, p, faces[p.guest])
+        if (t in 0.0..0.3) pen.pow(x, y + r * 0.3, min(width, height) / 720, t)
+        pen.finger(x + r * (0.1 + 0.55 * ease(t, 0.12, 0.5)), y + r * (0.35 + 0.5 * ease(t, 0.12, 0.5)), r / 62)
+    }
+
+    private class Pow(val x: Double, val y: Double, val at: Double)
+
+    private val pows = mutableListOf<Pow>()
+
+    /** Somebody plays with a keyboard, so everybody shows their key. */
+    var keys = false
+    private var picks = false
+    private var chosen = 0
+
+    /** What is under a finger, in pixels of the page. Close is close enough. */
+    fun hit(px: Double, py: Double): Target? {
+        val x = px * width / window.innerWidth
+        val y = py * height / window.innerHeight
+        pows += Pow(x, y, time)
+        picks = false
+        if (now.size != faces.size || game.phase != Phase.TITLE && game.phase != Phase.POSE) return null
+        val shot = game.shot
+        if (shot.bird != null) game.flights.firstOrNull { it.guest == shot.bird }?.spot(game.group, now, faces)?.let { (bx, by, r) -> if (near(x - bx, y - by, r * 1.35)) return Pigeon }
+        if (game.bomb > 0) {
+            val p = bombPlace(game.group, shot, width, height, now)
+            val look = look(game.group.bomber)
+            val top = p.y - (look.height * 1.2 + bombFace(shot)[Dial.HOP] * p.lift) * p.scale
+            if (kotlin.math.abs(x - p.x) < look.base * 1.25 * p.scale && y > top) return Bomber
+        }
+        // Those in front first.
+        for (p in now.reversed()) {
+            val look = game.group.guests[p.guest].look
+            val top = p.y - (look.height * 1.06 + faces[p.guest][Dial.HOP] * p.lift) * p.scale
+            val high = if (hidden(p)) 30 else 6
+            if (kotlin.math.abs(x - p.x) < look.base * 1.12 * p.scale && y in top - high * p.scale..p.y + 14 * p.scale) return Someone(p.guest)
+        }
+        return now.minByOrNull { val (gx, gy, _) = spot(game.group, it, faces[it.guest]); (gx - x) * (gx - x) + (gy - y) * (gy - y) }
+            ?.takeIf { val (gx, gy, r) = spot(game.group, it, faces[it.guest]); near(x - gx, y - gy, r * 1.9) }?.let { Someone(it.guest) }
+    }
+
+    /** For the browser checks: where a finger would have to go now, in pixels of the page. */
+    fun wrong(): Array<dynamic> {
+        val shot = game.shot
+        return now.filter { game.group.flaw(it.guest, shot) != null }.map { p ->
+            val (x, y, r) = spot(game.group, p, faces[p.guest])
+            // Of somebody who hides, only the eyes can be seen.
+            val up = if (hidden(p)) r * 0.5 else 0.0
+            val o = js("({})")
+            o.x = x.coerceIn(4.0, width - 4) * window.innerWidth / width
+            o.y = (y - up) * window.innerHeight / height
+            o.guest = p.guest
+            o.flaw = game.group.flaw(p.guest, shot)!!.word
+            o
+        }.toTypedArray()
+    }
+
+    private fun near(x: Double, y: Double, r: Double) = x * x + y * y < r * r
+
+    /** The guest with this key, and whatever is in front of them. */
+    fun key(n: Int): Target? {
+        val p = now.firstOrNull { it.key == n } ?: return null
+        val (x, y, r) = spot(game.group, p, faces[p.guest])
+        pows += Pow(x, y + r * 0.2, time)
+        return if (game.shot.bird == p.guest) Pigeon else Someone(p.guest)
+    }
+
+    /** An arrow over somebody, for a gamepad or the arrow keys. Behind the last guest comes the photobomber. */
+    fun choose(by: Int) {
+        keys = true
+        picks = true
+        chosen = (chosen + by).mod(now.size)
+    }
+
+    fun chosen(): Target? {
+        keys = true
+        if (!picks) choose(0)
+        return if (game.bomb > 0) Bomber else key(chosen + 1)
     }
 
     /** Whoever played last finds themselves here. */
     private fun tag() {
         val who = game.visitors.firstOrNull() ?: return
-        val place = places.firstOrNull { game.group.guests[it.guest].seed == who && game.group.guests[it.guest].behind == null } ?: return
+        val place = now.firstOrNull { game.group.guests[it.guest].seed == who && !hidden(it) } ?: return
         val late = 1 - ease(time - arrival, 0.0, 0.45)
         pen.words(name(who), place.x + width * late * late, place.y + 26 * place.scale, 25 * place.scale, GOLD, INK, -0.03)
     }
@@ -200,27 +292,15 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
     }
 
     private fun texts() {
-        val hold = game.phase == Phase.HOLD
         val call = game.group.call
         say("call", when (call) { Call.CHEESE -> "Say cheese!"; Call.JUMP -> "Jump!"; Call.SILLY -> "Silly faces!"; Call.NAP -> "Everybody blink!" })
-        val help = hold && !game.learned && game.now
-        say("shutter-text", when {
-            help -> "Let go!"
-            hold -> ""
-            game.tapped -> "Hold it!"
-            else -> "Hold"
-        })
-        find("shutter").classList.toggle("down", hold)
-        // Nobody has breath for ever: the ring runs out.
-        find("shutter").style.setProperty("--left", if (hold) "${100 - 100 * game.since / game.group.breath}%" else "100%")
+        // The seconds, and how much of the whole time is left.
+        val waits = game.phase == Phase.TITLE
+        val left = if (game.phase == Phase.POSE) game.left else 0
+        say("clock-text", if (waits) "" else "${(left + SECOND - 1) / SECOND}")
+        find("clock").style.setProperty("--left", if (waits) "100%" else "${100.0 * left / (game.group.time + if (game.number > 0) Game.ARRIVAL else 0)}%")
+        find("clock").classList.toggle("soon", game.phase == Phase.POSE && left <= 3 * SECOND)
         find("bomb").classList.toggle("tired", !game.nerve)
-        find("shutter").classList.toggle("ripe", help)
-        find("shutter").classList.toggle("tapped", game.tapped)
-        // The word grows beside the button, or below it on a phone, where it hides nobody.
-        val (start, sound) = when (call) { Call.CHEESE -> "Ch" to "e"; Call.JUMP -> "Ju" to "u"; Call.SILLY -> "Bl" to "e"; Call.NAP -> "Z" to "z" }
-        val beside = width > height
-        say("start", if (hold && !help && beside) start else "")
-        say("cheese", if (hold && !help) (if (beside) "" else start) + sound.repeat(min(1 + game.since / 9, if (beside) 5 else 9)) else "")
         say("film", "♥".repeat(game.lives))
         say("lost", "♥".repeat(Game.LIVES - game.lives))
         find("hearts").classList.toggle("ouch", game.phase == Phase.REVEAL && !game.print.perfect && game.number > 0)
@@ -233,8 +313,7 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
         val open = game.phase == Phase.REVEAL && !game.demo && t > if (game.print.perfect) 0.75 else 2.2
         say("verdict", when {
             !open -> ""
-            game.print.quick -> "Quick as a flash! ★★"
-            game.print.perfect -> "Perfect! ★"
+            game.print.perfect -> "Perfect! ★ ${game.print.stars}"
             game.print.shot.bombed -> "Point for ${name(game.group.bomber)}!"
             else -> "${game.print.good} of ${game.print.faces}"
         })
@@ -258,7 +337,7 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
             figure.appendChild(small.image)
             for (g in print.flaws.indices) small.mark(small.image.pen(), g, 1.0)
             val note = document.createElement("figcaption")
-            note.textContent = "★".repeat(print.stars)
+            note.textContent = "★ ${print.stars}"
             figure.appendChild(note)
             figure.addEventListener("click", { enlarge(print) })
             box.appendChild(figure)
@@ -268,7 +347,7 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
         val rank = book.best().indexOfFirst { it.me == game.round.me } + 1
         say("rank", if (book.today.size < 2) "" else if (rank == 1) "Best today!" else "Number $rank today")
         val bombs = game.prints.count { it.shot.bombed }
-        say("bombs", if (bombs == 0) "" else "${name(game.group.bomber)} ruined $bombs of them")
+        say("bombs", if (bombs == 0) "" else "${name(game.group.bomber)} ruined $bombs picture${if (bombs == 1) "" else "s"}")
         // The large one gets the room that the others leave, so the page has to be there to measure it.
         document.body!!.setAttribute("data-phase", "album")
         val dense = min(window.devicePixelRatio, 2.0)
@@ -317,9 +396,9 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
         p.clearRect(0.0, 0.0, c.width.toDouble(), c.height.toDouble())
         val look = look(game.round.me)
         val t = time - met
-        val who = Manner(null, 0.35, 0.3, 1.6, Rng(game.round.me).unit())
-        // Looks around, notices the player, smiles, gets tired of it, and starts again.
-        val face = act(who, 3 + t, (t % 5.0).takeIf { it < 3.2 })
+        val who = Manner(null, 0.0, 0.2, 2.2, Rng(game.round.me).unit())
+        // Smiles, gets tired of it, and starts again.
+        val face = act(who, 3 + t, (t - 0.6).takeIf { it >= 0 }?.mod(4.0))
         val drop = 1 - ease(t, 0.0, 0.25)
         face[Dial.HOP] = drop
         face[Dial.STRETCH] += -0.25 * max(0.0, 1 - kotlin.math.abs(t - 0.32) * 7)

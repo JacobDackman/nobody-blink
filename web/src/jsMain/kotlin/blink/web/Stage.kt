@@ -6,8 +6,8 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
 
-/** Where somebody stands. */
-class Place(val guest: Int, val x: Double, val y: Double, val scale: Double, val lift: Double)
+/** Where somebody stands. [key] counts from the left, for those who play with a keyboard. */
+class Place(val guest: Int, val x: Double, val y: Double, val scale: Double, val lift: Double, val key: Int = 0)
 
 /** How high above the head a hat goes, for the tallest hats. */
 private const val HAT = 58.0
@@ -22,10 +22,10 @@ private class Frame(val floor: Double, val ceiling: Double)
 /** With the camera's words above and the button below, or as a print. */
 private fun frame(width: Double, height: Double, print: Boolean, title: Boolean = false) = when {
     print -> Frame(0.93, 0.05)
-    title && width > height -> Frame(0.785, 0.21)
-    title -> Frame(0.77, 0.33)
-    width > height -> Frame(0.785, 0.115)
-    else -> Frame(0.77, 0.115)
+    title && width > height -> Frame(0.83, 0.23)
+    title -> Frame(0.82, 0.33)
+    width > height -> Frame(0.835, 0.115)
+    else -> Frame(0.82, 0.135)
 }
 
 /** Puts a group in front of a camera of any shape, as large as it goes, the tall ones at the back. */
@@ -81,7 +81,9 @@ fun arrange(group: Group, width: Double, height: Double, print: Print? = null): 
             x += wide(g) * scale
         }
     }
-    return places
+    // Whoever hides counts after the one in front.
+    val order = places.sortedBy { it.x }.map { it.guest }
+    return places.map { Place(it.guest, it.x, it.y, it.scale, it.lift, order.indexOf(it.guest) + 1) }
 }
 
 /** The color of the wall behind the paper. */
@@ -136,7 +138,10 @@ fun Pen.bomber(group: Group, shot: Shot, width: Double, height: Double, places: 
 fun Pen.group(group: Group, places: List<Place>, faces: List<Face>, dark: Boolean = false) {
     for (p in places) {
         val g = group.guests[p.guest]
-        at(p.x, p.y, p.scale) { figure(g.look, faces[p.guest], if (p.guest == group.runner) Habit.HOP else g.who.habit, p.lift, dark) }
+        at(p.x, p.y, p.scale) {
+            // What's on the shirt is the key for it.
+            figure(g.look.copy(number = p.key), faces[p.guest], if (g.who.call == Call.JUMP || g.who.call == Call.SILLY || g.who.habit == Habit.RUN) Habit.HOP else g.who.habit, p.lift, dark)
+        }
     }
 }
 

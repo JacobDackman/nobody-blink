@@ -5,12 +5,9 @@ import kotlin.test.*
 class RoundTest {
     private fun played(seed: Int): Round {
         val visitors = List(CROWD) { Rng(seed + it).below(SEEDS) }
-        // Whoever aims at a perfect moment, except in every fifth picture.
         val prints = List(11) { n ->
             val group = cast(seed, n, visitors)
-            val from = 100 + 300 * n
-            val at = (from..from + 280).firstOrNull { n % 5 != 3 && group.flaws(Shot(from, it)).all { f -> f == null } } ?: (from + 20)
-            Print(n, group, Shot(from, at, if (n % 5 == 3) n * 4 else 0))
+            Print(n, group, Shot(100 + 300 * n, group.guests.map { if (n % 5 == 3) NEVER else 30 }, if (n % 5 == 3) n * 4 else 0, if (n == 8) 1 else null))
         }
         return Round.of(seed, visitors, prints, 4711)
     }
@@ -28,7 +25,7 @@ class RoundTest {
             assertTrue(back.prints.all { it.perfect })
             assertEquals(round.worst?.flaws, back.worst?.flaws)
             assertEquals(4711, back.me)
-            assertTrue(round.encode().length < 140)
+            assertTrue(round.encode().length < 230)
         }
     }
 

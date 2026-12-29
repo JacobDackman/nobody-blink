@@ -3,33 +3,49 @@ package blink
 import kotlin.test.*
 
 class CastTest {
-    private val rounds = (1..12).map { seed -> List(16) { cast(seed, it) } }
+    private val rounds = (1..12).map { seed -> List(18) { cast(seed, it) } }
+    private val groups = rounds.flatten()
+
+    /** Everybody was poked [ago] ticks ago. */
+    private fun Group.poked(ago: Int, at: Int = time) = Shot(at, guests.map { ago })
 
     @Test
-    fun everyGroupHasAChance() {
-        for (round in rounds) for (group in round) {
-            assertTrue(group.odds().chance >= 0.3, group.call.name)
-            assertTrue(group.odds().length >= 9, group.call.name)
+    fun nobodyLooksFineWithoutAPoke() {
+        for (group in groups) for (at in 0..400 step 9) assertTrue(group.flaws(group.poked(NEVER, at)).all { it != null }, "${group.call} $at")
+    }
+
+    @Test
+    fun aPokeHelpsEverybodyAndNotForEver() {
+        for (group in groups) for ((i, guest) in group.guests.withIndex()) {
+            val good = (0 until 420).filter { group.flaw(i, group.poked(it)) == null }
+            assertEquals(good.size, good.last() - good.first() + 1, "one stretch without a gap: ${guest.who}")
+            assertTrue(good.first() <= 45, "${guest.who} takes ${good.first()}")
+            assertTrue(good.size >= 48, "${guest.who} lasts ${good.size}")
+            assertTrue(good.last() < NEVER - 60)
         }
     }
 
     @Test
-    fun nobodyLooksFineWithoutACheese() {
-        // Waiting for a lucky moment must not be the best plan.
-        for (round in rounds) for (group in round) for (tick in 60..1200 step 7)
-            assertTrue(!group.fine(tick, null), group.call.name)
+    fun whoeverGivesUpShowsItBefore() {
+        for (group in groups) if (group.call != Call.JUMP) for ((i, guest) in group.guests.withIndex()) {
+            val end = (guest.who.hears + guest.who.warms + guest.who.holds) * SECOND
+            val shown = group.face(i, group.poked((end - 6).toInt()))
+            assertTrue(shown[Dial.WORRY] > 0.7, "${guest.who}")
+        }
     }
 
     @Test
-    fun thoseWhoHopAreHiddenBehindSomebodyTaller() {
-        for (round in rounds) for (group in round) for (g in group.guests) g.behind?.let {
-            assertTrue(group.guests[it].look.height > g.look.height + 60)
-        }
+    fun thoseWhoHideStandBehindSomebodyTaller() {
+        for (group in groups) for (g in group.guests) g.behind?.let { assertTrue(group.guests[it].look.height > g.look.height + 60) }
     }
 
     @Test
     fun everythingNewComesEarly() {
-        for (round in rounds) assertTrue(round.take(8).map { it.call }.toSet().size == Call.entries.size)
+        for (round in rounds) {
+            assertEquals(Call.entries.size, round.take(8).map { it.call }.toSet().size)
+            assertTrue(round.take(3).all { it.twist == null }, "first things first")
+            assertEquals(3, round.take(8).mapNotNull { it.twist }.filter { it != Twist.GHOST }.toSet().size)
+        }
         assertTrue(rounds.map { r -> r.take(6).map { it.call } }.toSet().size > 4, "the order changes from game to game")
     }
 
@@ -37,49 +53,27 @@ class CastTest {
     fun sameNumberSamePeople() = assertEquals(cast(9, 7), cast(9, 7))
 
     @Test
-    fun theCameraIsKindButNeverUnfair() {
-        for (round in rounds) for (group in round) for (at in 300..500 step 23) {
-            fun good(shot: Shot) = group.flaws(shot).count { it == null }
-            val shot = group.shoot(240, at)
-            assertTrue(shot.at in at - group.kind..at)
-            assertTrue(good(shot) >= good(Shot(240, at)))
+    fun aPokeInTheLastMomentStillCounts() {
+        for (group in groups) for (i in group.guests.indices) if (group.guests[i].who.hears < 0.1 && group.guests[i].who.habit != Habit.RUN) {
+            val shot = group.shoot(Shot(group.time, List(group.guests.size) { if (it == i) 6 else NEVER }))
+            assertNull(group.flaw(i, shot), "${group.guests[i].who}")
         }
     }
 
     @Test
-    fun smilesCrack() {
-        for (round in rounds) for (group in round) {
-            val late = group.flaws(Shot(200, 200 + 7 * SECOND))
-            assertTrue(late.all { it != null }, group.call.name)
-        }
+    fun aPigeonNeverSitsOnSomebodyWhoIsNotThere() {
+        for (group in groups) for (n in 0..9) group.guests[group.perch(n)].let { assertTrue(it.behind == null && it.who.habit != Habit.RUN) }
     }
 
     @Test
-    fun everyRoundHasEveryTwist() {
-        for (round in rounds) {
-            assertTrue(round.take(3).all { it.twist == null }, "first things first")
-            assertEquals(3, round.take(8).mapNotNull { it.twist }.filter { it != Twist.GHOST }.toSet().size)
-        }
-    }
-
-    @Test
-    fun aTwistCanSpoilAPictureAndLeavesTimeForOne() {
-        for (round in rounds) for (group in round) {
-            val spoiled = (60..1200).count { tick -> group.guests.indices.any { group.outside(it, tick) != null } } / 1141.0
-            when (group.twist) {
-                Twist.BIRD, Twist.RUNNER -> assertTrue(spoiled in 0.2..0.6, "${group.twist} $spoiled")
-                else -> assertEquals(0.0, spoiled)
-            }
-        }
-    }
-
-    @Test
-    fun whoeverIsQuickGetsTwoStars() {
-        val group = rounds[0][0]
-        val first = (200..500).first { group.fine(it, 200) }
-        assertEquals(2, Print(0, group, Shot(200, first + 10)).stars)
-        val late = (first + QUICK + 1..500).first { group.fine(it, 200) }
-        assertEquals(1, Print(0, group, Shot(200, late)).stars)
-        assertEquals(0, Print(0, group, Shot(200, 201)).stars)
+    fun aPhotobomberSpoilsAnything() {
+        val group = groups[0]
+        val good = Shot(group.time, listOf(30, 30))
+        assertEquals(4, Print(0, group, good).stars)
+        val bad = Print(0, group, good.copy(bomb = 40))
+        assertFalse(bad.perfect)
+        assertEquals(2, bad.stars)
+        assertEquals(Flaw.BOMB, bad.flaws[bad.worst!!])
+        assertEquals(1, Print(0, group, good.copy(bird = 1)).stars)
     }
 }

@@ -14,6 +14,7 @@ private const val MOST_TICKS = 5.0
 /** After so many frames in a row that went wrong, the page goes back to its title. */
 private const val MOST_TROUBLE = 30
 private val KEYS = setOf("Space", "Enter")
+private val ARROWS = mapOf("ArrowLeft" to -1, "ArrowRight" to 1)
 
 /** The other button, for a friend. */
 private const val BOMB_KEY = "KeyB"
@@ -25,9 +26,13 @@ fun main() {
     val screen = Screen(game, book, sound)
     game.on = screen::news
     screen.news(News.HOME)
-    sheets()
-    // For the browser checks: would it be a perfect picture now?
-    window.asDynamic().ripe = { game.ripe }
+    if (window.location.search == "?check") window.asDynamic().game = {
+        val o = js("({})")
+        o.left = game.left
+        o.number = game.number
+        o.wrong = screen.wrong()
+        o
+    }
     fun click(id: String, then: () -> Unit) = find(id).addEventListener("click", { then() })
     click("again") { game.home() }
     click("another") { game.another(); screen.become() }
@@ -39,29 +44,36 @@ fun main() {
     Round.decode(window.location.hash.drop(1))?.let { screen.theirs(it, "") }
     fun open() = document.body!!.hasAttribute("data-page")
 
-    // One button is the whole game: any key, a finger anywhere, or a gamepad.
+    // Fingers and mice poke directly. Everybody has a key, too, and arrows and gamepads go from one to the next.
     fun onButton(target: Any?) = (target as? Element)?.closest("button") != null
     window.addEventListener("keydown", {
         it as KeyboardEvent
-        if (it.code == BOMB_KEY && !it.repeat && !open()) game.bomb()
-        if (it.code !in KEYS || open() || onButton(it.target)) return@addEventListener
-        it.preventDefault()
-        if (!it.repeat) if (game.phase == Phase.ALBUM) { if (game.since > Game.SKIP) game.home() } else game.press()
+        if (it.repeat || open()) return@addEventListener
+        if (it.code == BOMB_KEY) return@addEventListener game.bomb()
+        val number = it.key.toIntOrNull()
+        val arrow = ARROWS[it.code]
+        when {
+            number != null -> { screen.keys = true; game.poke(screen.key(number)) }
+            arrow != null -> screen.choose(arrow)
+            it.code in KEYS && !onButton(it.target) -> {
+                it.preventDefault()
+                if (game.phase == Phase.ALBUM) { if (game.since > Game.SKIP) game.home() } else game.poke(screen.chosen())
+            }
+        }
     })
-    window.addEventListener("keyup", { if ((it as KeyboardEvent).code in KEYS) game.release() })
-    window.addEventListener("pointerdown", { if ((it as PointerEvent).isPrimary && !open() && !onButton(it.target)) game.press() })
-    // With another finger, while the first one holds.
+    window.addEventListener("pointerdown", {
+        it as PointerEvent
+        if (!open() && !onButton(it.target)) game.poke(screen.hit(it.clientX.toDouble(), it.clientY.toDouble()))
+    })
     find("bomb").addEventListener("pointerdown", { game.bomb() })
     // A button that was clicked would swallow the space bar from then on.
     find("bomb").addEventListener("mousedown", { it.preventDefault() })
-    window.addEventListener("pointerup", { if ((it as PointerEvent).isPrimary) game.release() })
-    window.addEventListener("pointercancel", { game.drop() })
-    window.addEventListener("blur", { game.drop() })
     window.addEventListener("contextmenu", { it.preventDefault() })
     (document.activeElement as? HTMLButtonElement)?.blur()
 
     var pad = false
     var other = false
+    var lean = 0
     var last = window.performance.now()
     var owed = 0.0
     var trouble = 0
@@ -72,9 +84,11 @@ fun main() {
         last = now
         try {
             val down = pressed(0) && !open()
-            if (down && !pad) if (game.phase == Phase.ALBUM) { if (game.since > Game.SKIP) game.home() } else game.press()
-            if (!down && pad) game.release()
+            if (down && !pad) if (game.phase == Phase.ALBUM) { if (game.since > Game.SKIP) game.home() } else game.poke(screen.chosen())
             pad = down
+            val way = leaning()
+            if (way != 0 && way != lean && !open()) screen.choose(way)
+            lean = way
             // The second gamepad belongs to the friend.
             val bomb = pressed(1)
             if (bomb && !other && !open()) game.bomb()
@@ -82,12 +96,12 @@ fun main() {
             while (owed >= 1) {
                 owed--
                 game.tick()
-                if (!game.demo && (game.phase == Phase.POSE || game.phase == Phase.HOLD)) {
-                    if (game.group.rustles(game.tick)) sound.rustle(game.group.twist!!)
+                if (!game.demo && game.phase == Phase.POSE) {
+                    if (game.group.dark(game.tick) != game.group.dark(game.tick - 1)) sound.bulb()
                     val t = game.tick / SECOND.toDouble()
-                    for (g in game.group.guests) for (n in noises(g.who, t - 1.0 / SECOND, t, if (game.phase == Phase.HOLD) game.from / SECOND.toDouble() else null))
-                        // With "cheese" on their lips only those who can't help it are heard.
-                        if (game.phase == Phase.POSE || n != Noise.BABBLE) sound.noise(n, g.look, if (game.phase == Phase.POSE) 0.5 else 0.8)
+                    val shot = game.shot
+                    // Only those who do as they please are heard.
+                    for ((i, g) in game.group.guests.withIndex()) if (game.group.flaw(i, shot) != null) for (n in noises(g.who, t - 1.0 / SECOND, t)) sound.noise(n, g.look, 0.4)
                 }
             }
             screen.show(now / 1000)
@@ -105,4 +119,10 @@ private fun pressed(n: Int): Boolean {
     val pads = window.navigator.asDynamic().getGamepads
     if (pads == undefined) return false
     return js("(function (n) { var p = Array.from(navigator.getGamepads()).filter(Boolean)[n]; return !!p && p.buttons.slice(0, 4).some(function (b) { return b.pressed }) })")(n) as Boolean
+}
+
+/** Where the stick or the cross of the first gamepad points: -1, 0 or 1. */
+private fun leaning(): Int {
+    if (window.navigator.asDynamic().getGamepads == undefined) return 0
+    return js("(function () { var p = Array.from(navigator.getGamepads()).filter(Boolean)[0]; if (!p) return 0; var b = p.buttons, x = p.axes[0] || 0; return x < -.5 || b[14] && b[14].pressed ? -1 : x > .5 || b[15] && b[15].pressed ? 1 : 0 })")() as Int
 }

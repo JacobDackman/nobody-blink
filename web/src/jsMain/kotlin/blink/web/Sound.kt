@@ -17,7 +17,6 @@ class Sound {
     private val context: dynamic = js("new (window.AudioContext || window.webkitAudioContext)()")
     private val out: dynamic = context.createGain()
     private val hiss: dynamic
-    private val singing = mutableListOf<dynamic>()
 
     var muted = Store[MUTED] != null
         set(value) {
@@ -124,53 +123,12 @@ class Sound {
         o.frequency.exponentialRampToValueAtTime(hertz(key(look) + to), at + long)
     }
 
-    /** "Cheese": every guest joins when the word gets through, holds the note, and wobbles when the smile begins to crack. */
-    fun cheese(group: Group) = safely {
-        val t = now
-        val share = 1.5 / (group.guests.size + 3.0)
-        for (g in group.guests) {
-            val at = t + g.who.hears
-            val crack = at + g.who.warms + g.who.holds
-            val level = gain()
-            level.gain.setValueAtTime(0, at)
-            level.gain.linearRampToValueAtTime(share, at + 0.09)
-            level.gain.setValueAtTime(share, crack)
-            level.gain.linearRampToValueAtTime(share * 0.5, crack + 1.5)
-            val pitch = hertz(key(g.look))
-            val o = wave("sawtooth", pitch * 0.86, at, 9.0, mouth(ee, size(g.look), level))
-            o.frequency.exponentialRampToValueAtTime(pitch, at + 0.16)
-            o.frequency.setValueAtTime(pitch, crack)
-            o.frequency.linearRampToValueAtTime(pitch * 1.09, crack + 1.2)
-            val shake = wave("sine", 5.5 + g.who.beat, at, 9.0, made(context.createGain()) {
-                it.gain.setValueAtTime(pitch * 0.006, at)
-                it.gain.setValueAtTime(pitch * 0.006, crack)
-                it.gain.linearRampToValueAtTime(pitch * 0.09, crack + 0.7)
-                it.connect(o.frequency)
-            })
-            shake.frequency.setValueAtTime(5.5 + g.who.beat, crack)
-            shake.frequency.linearRampToValueAtTime(11, crack + 0.8)
-            air(at - 0.05, 0.1, share * 0.9, 3200.0, 5200.0, 0.8)
-            singing.add(level)
-        }
-    }
-
-    private fun hush() {
-        for (level in singing) {
-            level.gain.cancelScheduledValues(now)
-            level.gain.setTargetAtTime(0, now, 0.012)
-        }
-        singing.clear()
-    }
-
     fun shutter() = safely {
-        hush()
         val t = now
         air(t, 0.03, 0.9, 2600.0, 1800.0, 1.2, 0.001)
         air(t + 0.07, 0.05, 0.7, 1500.0, 900.0, 1.2, 0.001)
         air(t + 0.02, 0.35, 0.12, 5000.0, 8000.0, 0.7, 0.02)
     }
-
-    fun drop() = safely { hush() }
 
     /** What somebody is up to while the photographer waits. */
     fun noise(kind: Noise, look: Look, loud: Double) = safely {
@@ -193,26 +151,38 @@ class Sound {
                 air(t, 0.5, 0.35 * loud, 320.0, 520.0, 3.0, 0.15)
                 air(t + 0.7, 0.4, 0.12 * loud, 1900.0, 1300.0, 5.0, 0.1)
             }
+            // Everybody has a note of their own, so a whole group is a chord.
+            Noise.CHEESE -> {
+                air(t, 0.07, 0.4 * loud, 3200.0, 5200.0, 0.8)
+                say(look, ee, t + 0.04, 0.42, 0.9 * loud, -2.0, 0.0)
+            }
             Noise.BLEH -> say(look, uh, t, 0.45, 0.3 * loud, 1.0, -4.0)
         }
     }
 
-    /** Wings, feet, or a bulb. */
-    fun rustle(twist: Twist) = safely {
+    /** The pigeon comes or goes, and has something to say about it. */
+    fun wings() = safely {
         val t = now
-        when (twist) {
-            Twist.BIRD -> {
-                for (i in 0..4) air(t + i * 0.075, 0.05, 0.3, 900.0, 500.0, 0.8)
-                for (i in 0..1) wave("sine", 420.0, t + 0.1 + i * 0.26, 0.22, swell(t + 0.1 + i * 0.26, 0.22, 0.2, 0.05)).frequency.linearRampToValueAtTime(350, t + 0.32 + i * 0.26)
-            }
-            Twist.RUNNER -> air(t, 0.05, 0.3, 260.0, 160.0, 1.4, 0.002)
-            Twist.DARK -> {
-                air(t, 0.02, 0.6, 3200.0, 2200.0, 1.5, 0.001)
-                wave("square", 118.0, t, 0.12, swell(t, 0.12, 0.06))
-            }
-            Twist.GHOST -> Unit
-        }
+        for (i in 0..4) air(t + i * 0.075, 0.05, 0.35, 900.0, 500.0, 0.8)
+        for (i in 0..1) wave("sine", 420.0, t + 0.1 + i * 0.26, 0.22, swell(t + 0.1 + i * 0.26, 0.22, 0.2, 0.05)).frequency.linearRampToValueAtTime(350, t + 0.32 + i * 0.26)
     }
+
+    /** A bulb gives up. */
+    fun bulb() = safely {
+        val t = now
+        air(t, 0.02, 0.6, 3200.0, 2200.0, 1.5, 0.001)
+        wave("square", 118.0, t, 0.12, swell(t, 0.12, 0.06))
+    }
+
+    /** Right on the head. */
+    fun bonk() = safely {
+        val t = now
+        wave("sine", 520.0, t, 0.16, swell(t, 0.16, 0.7, 0.002)).frequency.exponentialRampToValueAtTime(150, t + 0.14)
+        air(t, 0.03, 0.7, 1200.0, 600.0, 1.0, 0.001)
+    }
+
+    /** So many seconds left. */
+    fun beep(left: Int) = safely { if (left < 4) pluck(if (left == 1) 84 else 77, now, 0.3) else pluck(65, now, 0.12) }
 
     /** Nobody can have seen that coming. */
     fun boo() = safely {

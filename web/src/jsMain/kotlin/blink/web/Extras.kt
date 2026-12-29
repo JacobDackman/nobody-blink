@@ -4,32 +4,31 @@ import blink.*
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.sin
+import org.w3c.dom.CENTER
 
 /** The places at a moment: whoever keeps running off is on the way to the edge of the picture or back. */
-fun List<Place>.at(group: Group, tick: Int, width: Double): List<Place> {
-    val runner = group.runner ?: return this
-    val away = group.away(tick)
-    if (away <= 0) return this
-    return map { p ->
-        if (p.guest != runner) p else {
-            val right = p.x >= width / 2
-            // At the edge one eye can still be seen, so everybody knows who is missing.
-            val edge = if (right) width + 14 * p.scale else -14 * p.scale
-            Place(p.guest, p.x + (edge - p.x) * away, p.y, p.scale, p.lift)
-        }
+fun List<Place>.at(group: Group, shot: Shot, width: Double): List<Place> = map { p ->
+    val away = group.away(p.guest, shot)
+    if (away <= 0) p else {
+        // At the edge one eye can still be seen, so everybody knows who is missing.
+        val edge = if (p.x >= width / 2) width - 6 * p.scale else 6 * p.scale
+        Place(p.guest, p.x + (edge - p.x) * away, p.y, p.scale, p.lift, p.key)
     }
 }
 
+/** Where the pigeon is: x, y and size. */
+fun Flight.spot(group: Group, places: List<Place>, faces: List<Face>): Triple<Double, Double, Double> {
+    val (x, y, r) = spot(group, places.first { it.guest == guest }, faces[guest])
+    val far = 1 - near
+    return Triple(x + side * far * 560 * r / 70, y - far * far * 620 * r / 70, r)
+}
+
 /** A pigeon, right in front of a face, and very pleased with itself. */
-fun Pen.pigeon(group: Group, tick: Int, places: List<Place>, faces: List<Face>) {
-    val visit = group.bird(tick) ?: return
-    val place = places.first { it.guest == visit.guest }
-    val (x, y, r) = spot(group, place, faces[visit.guest])
-    val far = 1 - visit.near
-    val size = r / 70
-    val bob = sin(tick * 0.5) * 9 * ease(far, 0.0, 0.2)
-    at(x + visit.side * far * 620 * size, y - (far * far * 520 + bob) * size, size * 1.12) {
-        if (visit.side > 0) scale(-1.0, 1.0)
+fun Pen.pigeon(flight: Flight, group: Group, tick: Int, places: List<Place>, faces: List<Face>) {
+    val (x, y, r) = flight.spot(group, places, faces)
+    val far = 1 - flight.near
+    at(x, y - sin(tick * 0.5) * 9 * ease(far, 0.0, 0.2), r / 70 * 1.12) {
+        if (flight.side > 0) scale(-1.0, 1.0)
         val fly = ease(far, 0.02, 0.15)
         val flap = sin(tick * 0.9)
         // The far wing
@@ -84,3 +83,47 @@ fun Pen.ghost(group: Group, places: List<Place>, faces: List<Face>, part: Double
 
 /** What is left of a room when the light is out. */
 const val NIGHT = "#15102a"
+
+/** Something was hit. */
+fun Pen.pow(x: Double, y: Double, size: Double, t: Double) {
+    if (t !in 0.0..0.3) return
+    val k = ease(t, 0.0, 0.2)
+    for (i in 0 until 8) {
+        val a = i * PI / 4 + 0.3
+        val from = (26 + 46 * k) * size
+        val to = from + 30 * (1 - ease(t, 0.12, 0.3)) * size
+        for ((color, wide) in listOf(INK to 13.0, "#fffdf6" to 6.0)) line(color, wide * size) { moveTo(x + kotlin.math.cos(a) * from, y + sin(a) * from); lineTo(x + kotlin.math.cos(a) * to, y + sin(a) * to) }
+    }
+}
+
+/** A hand that points up and to the left, with the tip at 0, 0. */
+fun Pen.finger(x: Double, y: Double, size: Double) = at(x, y, size) {
+    rotate(-0.35)
+    inked("#fffdf6", 6.0) {
+        moveTo(-13.0, 12.0)
+        bezierCurveTo(-13.0, -6.0, 13.0, -6.0, 13.0, 12.0)
+        lineTo(13.0, 58.0)
+        bezierCurveTo(34.0, 48.0, 62.0, 56.0, 66.0, 74.0)
+        lineTo(62.0, 124.0)
+        bezierCurveTo(58.0, 146.0, 4.0, 148.0, -8.0, 128.0)
+        lineTo(-40.0, 88.0)
+        bezierCurveTo(-46.0, 70.0, -26.0, 64.0, -13.0, 80.0)
+        closePath()
+    }
+    for (k in 0..1) line(INK, 5.0) { moveTo(30.0 + k * 17, 62.0 + k * 3); lineTo(30.0 + k * 17, 82.0) }
+    inked("#ff3b4e", 6.0) { corners(-10.0, 134.0, 64.0, 134.0, 66.0, 168.0, -12.0, 168.0) }
+}
+
+/** The key for somebody, at their feet. */
+fun Pen.key(p: Place, hidden: Boolean) = at(p.x + if (hidden) 52 * p.scale else 0.0, p.y + 4 * p.scale, p.scale) {
+    inked("#fffdf6", 5.0) { box(-19.0, -19.0, 38.0, 38.0, 9.0) }
+    fillStyle = INK
+    font = "30px 'Lilita One'"
+    textAlign = org.w3c.dom.CanvasTextAlign.CENTER
+    fillText("${p.key}", 0.0, 10.0)
+}
+
+/** Points at the one whom the next press will hit. */
+fun Pen.arrow(p: Place, spot: Triple<Double, Double, Double>) = at(spot.first, spot.second - spot.third * 1.5, p.scale) {
+    inked("#ffd23f", 6.0) { corners(-26.0, -40.0, 26.0, -40.0, 0.0, 0.0) }
+}
