@@ -422,6 +422,7 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
 
     /** One stroke along a row makes everybody jump, and one through a flock chases it away. */
     private fun sweep(rub: Rub, x: Double, y: Double): List<Target> {
+        if (drawn !== game.group) return emptyList()
         val steps = 1 + (hypot(x - rub.x, y - rub.y) / (min(width, height) * 0.03)).toInt().coerceAtMost(40)
         return (1..steps).flatMap { i ->
             val sx = rub.x + (x - rub.x) * i / steps
@@ -624,7 +625,7 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
 
     /** The guest with this key, and whatever is in front of them. */
     fun key(n: Int): Target? {
-        val p = now.firstOrNull { it.key == n } ?: return null
+        val p = now.firstOrNull { it.key == n && drawn === game.group } ?: return null
         val (x, y, r) = spot(game.group, p, faces[p.guest])
         pows += Pow(x, y + r * 0.2, time)
         return if (p.guest in game.scene.shot.birds) Pigeon(p.guest) else Someone(p.guest)

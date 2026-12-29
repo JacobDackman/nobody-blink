@@ -75,6 +75,8 @@ It found no bug that stops or spoils a round.
 | On an upright screen a finger on the face of a friend who has just dodged counts for nobody, in 23 of 45 tries | It counts. A check catches them on three upright screens, and fails on the version before |
 | Whoever presses a key only once can score and is then forgotten | It stays like that. Most of those who press once are alone and curious |
 | A number in the table about the fourth report | It says now that this was then |
-| Two events in the same frame can throw an error | A finger only counts for a group that has been drawn |
+| Two events in the same frame can throw an error | A finger or a key only counts for a group that has been drawn |
+
+The sixth auditor then tried the new version, too: a finger on the friend's face right after a dodge missed in none of 135 tries, and there was nothing left on the list. Real people haven't played it yet, and that's what it asked for.
 
 **Not done:** nobody but AI has played it. There is no build on GitHub's servers. Some lines are still long.
