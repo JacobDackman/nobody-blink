@@ -37,6 +37,7 @@ are AI, too.
 | 12:45 | The fifth auditor. A friend who dodges |
 | 13:25 | The fourteenth round. A poke that counted for nobody |
 | 14:00 | The sixth auditor. A finger that caught nobody |
+| 14:50 | The film, after an auditor of its own |
 
 Most of that time isn't typing. It is other agents playing, reading and complaining, while the clock runs.
 
@@ -187,6 +188,9 @@ and never caught anybody. Now it is 0.65 seconds and 1.9 pictures, and *Catch me
 
 The sixth gave **4.0** once more ([report](docs/audit/report-6.md)) and found one thing, in what we had just repaired. On an upright screen the next place is so close to the old one that it lies inside the half second in which
 nobody counts. A finger on the photobomber's face, under *Catch me!*, did nothing in every second try. No player had stood at an upright screen in that round, and our new check only poked those behind. After that its list was empty.
+
+The film got an auditor of its own ([reports](docs/audit/film.md)): **3.9**, then **4.2**. In the first cut a label said *The friend presses T*, and the photobomber had come up half a second earlier. It wasn't the friend at all, it was one of the strangers
+who turn up when somebody plays alone. We had looked at that scene more than once and seen what we had meant to film.
 
 What became of each point is in [docs/audit](docs/audit).
 

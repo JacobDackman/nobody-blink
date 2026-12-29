@@ -79,4 +79,17 @@ It found no bug that stops or spoils a round.
 
 The sixth auditor then tried the new version, too: a finger on the friend's face right after a dodge missed in none of 135 tries, and there was nothing left on the list. Real people haven't played it yet, and that's what it asked for.
 
+## What became of the reports on the film
+
+Another fresh auditor looked at the video like somebody who sees it once, twice ([both reports](film.md)). It gave 3.9 and then 4.2 for the film alone.
+
+| Point | Now |
+|---|---|
+| A key press was shown as the cause of a photobomber who had come by themselves | Filmed again: first the key, then the friend |
+| *Every picture they ruin is worth five stars*, and in the whole film none is ruined | One is |
+| *Lost a heart anyway*, over a picture with three full hearts | A label says that this was before the repair |
+| 99 of 100 lines, said as if it were all of the code | *In this class*, with the row marked |
+| It wasn't said that a script plays, and the text at the end stood too short | It is said, and stands longer |
+| The voice was hardly louder than the game | The game steps back while somebody speaks |
+
 **Not done:** nobody but AI has played it. There is no build on GitHub's servers. Some lines are still long.
