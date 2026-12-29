@@ -54,7 +54,10 @@ class Photo(val print: Print, val width: Double, val height: Double, seen: Boole
         if (part <= 0.7) return
         val size = r * minOf(0.62, 4.6 / flaw.word.length)
         val half = flaw.word.length * size * 0.28
-        pen.words(flaw.word, if (half * 2 < width) x.coerceIn(half, width - half) else width / 2, min(y + r * 1.5, height - size * 0.25), size, RED, "#ffffff", -0.08)
+        // Above whoever stands behind somebody, whose own word goes below.
+        val behind = print.group.guests.getOrNull(guest)?.behind != null
+        val line = if (behind) max(y - r * 1.12, size) else min(y + r * 1.5, height - size * 0.25)
+        pen.words(flaw.word, if (half * 2 < width) x.coerceIn(half, width - half) else width / 2, line, size, RED, "#ffffff", -0.08)
     }
 }
 
