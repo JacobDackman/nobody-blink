@@ -1,0 +1,155 @@
+package blink.web
+
+import blink.*
+import org.w3c.dom.CENTER
+import org.w3c.dom.CanvasLineJoin
+import org.w3c.dom.ROUND
+import org.w3c.dom.CanvasTextAlign
+import org.w3c.dom.HTMLCanvasElement
+import org.w3c.dom.LEFT
+import org.w3c.dom.RIGHT
+import kotlin.math.PI
+import kotlin.math.ceil
+import kotlin.math.cos
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sin
+import kotlin.math.sqrt
+
+const val RED = "#ff3b4e"
+const val GOLD = "#ffd23f"
+
+/** Where the camera looks: at all of it, or part of the way to one face. */
+class Aim(val guest: Int, val part: Double, val size: Double = 0.3)
+
+/** A photograph of any size. */
+class Photo(val print: Print, val width: Double, val height: Double) {
+    private val places = arrange(print.group, width, height)
+    val image: HTMLCanvasElement = canvas(width.toInt(), height.toInt()).also {
+        val pen = it.pen()
+        pen.room(print.number, width, height)
+        pen.group(print.group, places, print.group.guests.indices.map(print::face))
+    }
+
+    fun spot(guest: Int) = spot(print.group, places.first { it.guest == guest }, print.face(guest))
+
+    /** Moves the pen so that [aim] fills the picture. */
+    fun aim(pen: Pen, aim: Aim) {
+        val (x, y, r) = spot(aim.guest)
+        val k = aim.part
+        val big = 1 + k * (min(width, height) * aim.size / r - 1).coerceAtLeast(0.4)
+        pen.translate(width / 2, height * 0.46)
+        pen.scale(big, big)
+        pen.translate(-(x * k + width / 2 * (1 - k)), -(y * k + height * 0.46 * (1 - k)))
+    }
+
+    /** Red ink around a face, done up to [part]. */
+    fun mark(pen: Pen, guest: Int, part: Double) {
+        val flaw = print.flaws[guest] ?: return
+        if (part <= 0) return
+        val (x, y, r) = spot(guest)
+        pen.ring(x, y, r, part, guest * 1.7, RED)
+        if (part > 0.7) pen.words(flaw.word, x, y + r * 1.5, r * 0.62, RED, "#ffffff", -0.08)
+    }
+}
+
+/** Fat letters with a rim. */
+fun Pen.words(text: String, x: Double, y: Double, size: Double, color: String, rim: String, turn: Double = 0.0, align: CanvasTextAlign = CanvasTextAlign.CENTER) {
+    save()
+    translate(x, y)
+    rotate(turn)
+    font = "${size}px 'Lilita One'"
+    textAlign = align
+    lineJoin = CanvasLineJoin.ROUND
+    lineWidth = size * 0.28
+    strokeStyle = rim
+    strokeText(text, 0.0, 0.0)
+    fillStyle = color
+    fillText(text, 0.0, 0.0)
+    restore()
+}
+
+fun Pen.star(x: Double, y: Double, r: Double, turn: Double = 0.0) = at(x, y) {
+    rotate(turn)
+    beginPath()
+    for (i in 0 until 10) {
+        val q = if (i % 2 == 0) r else r * 0.48
+        val a = -PI / 2 + i * PI / 5
+        if (i == 0) moveTo(cos(a) * q, sin(a) * q) else lineTo(cos(a) * q, sin(a) * q)
+    }
+    closePath()
+    fillStyle = GOLD
+    fill()
+    strokeStyle = INK
+    lineWidth = max(2.0, r * 0.13)
+    stroke()
+}
+
+/** A print with a white rim, lying a little askew. */
+private fun Pen.card(photo: Photo, x: Double, y: Double, turn: Double, aim: Aim? = null) = at(x, y) {
+    rotate(turn)
+    val rim = photo.width * 0.03
+    fill("rgba(33,26,56,.22)") { rect(-photo.width / 2 - rim + 5, -photo.height / 2 - rim + 9, photo.width + rim * 2, photo.height + rim * 2) }
+    fill("#ffffff") { rect(-photo.width / 2 - rim, -photo.height / 2 - rim, photo.width + rim * 2, photo.height + rim * 2) }
+    translate(-photo.width / 2, -photo.height / 2)
+    beginPath()
+    rect(0.0, 0.0, photo.width, photo.height)
+    clip()
+    aim?.let { photo.aim(this, it) }
+    drawImage(photo.image, 0.0, 0.0)
+    if (aim != null) photo.mark(this, aim.guest, 1.0)
+}
+
+/** What a player takes home: the worst face of all, large, and the six best pictures. */
+fun poster(round: Round, event: String): HTMLCanvasElement {
+    val w = 1080.0
+    val h = 1350.0
+    val c = canvas(w.toInt(), h.toInt())
+    val pen = c.pen()
+    pen.fill("#ffe9c9") { rect(0.0, 0.0, w, h) }
+    val worst = round.worst
+    // Drawn larger than shown, so that it stays sharp up close.
+    val main = worst ?: round.prints.last()
+    pen.at(w / 2, 492.0) {
+        val photo = Photo(main, 940.0, 640.0)
+        card(photo, 0.0, 0.0, -0.02, main.worst?.takeIf { worst != null }?.let { Aim(it, 1.0, 0.27) })
+    }
+    pen.words("Nobody Blink!", w / 2, 122.0, 104.0, "#ffffff", INK, -0.025)
+    for ((n, print) in round.prints.withIndex()) {
+        val x = w / 2 + (n % 3 - 1) * 326.0
+        val y = 958.0 + n / 3 * 196
+        pen.card(Photo(print, 296.0, 166.0), x, y, if (n % 2 == 0) -0.02 else 0.022)
+        if (print.perfect) pen.star(x + 140, y - 76, 24.0, 0.2)
+    }
+    pen.words("${round.good} of ${round.faces}", 70.0, 1312.0, 54.0, GOLD, INK, align = CanvasTextAlign.LEFT)
+    val by = "Taken by ${name(round.me)}" + if (event.isEmpty()) "" else ", $event"
+    pen.fillStyle = INK
+    pen.font = "700 30px Figtree"
+    pen.textAlign = CanvasTextAlign.RIGHT
+    pen.fillText(by, w - 70, 1308.0)
+    return c
+}
+
+/** Everybody who came today, in one picture. */
+fun crowd(people: List<Int>, event: String, width: Double, height: Double): HTMLCanvasElement {
+    val c = canvas(width.toInt(), height.toInt())
+    val pen = c.pen()
+    pen.room(5, width, height)
+    if (people.isEmpty()) return c
+    val aspect = width / (height * 0.72)
+    val rows = max(1, ceil(sqrt(people.size / aspect * 0.72)).toInt())
+    // The tall ones at the back, and the newest in front.
+    val lines = List(rows) { r -> people.sortedBy { look(it).height }.let { it.subList(it.size * r / rows, it.size * (r + 1) / rows) } }
+    val longest = lines.maxOf { it.size }
+    val scale = min(width * 0.94 / (longest * 142.0 + 70), height * 0.76 / (rows * 104.0 + 230))
+    for (r in rows - 1 downTo 0) {
+        val line = lines[r]
+        for ((i, seed) in line.withIndex()) {
+            val face = act(Manner(null, 0.2, 0.3, 1.4, Rng(seed).unit()), 5.0, if (Rng(seed + 5).unit() < 0.16) 2.7 else 1.2)
+            val x = width / 2 + (i - (line.size - 1) / 2.0 + if (r % 2 == 1) 0.25 else -0.25) * 142 * scale
+            pen.at(x, height * 0.9 - r * 104 * scale, scale) { figure(look(seed), face, null) }
+        }
+    }
+    pen.words(event.ifEmpty { "Everybody today" }, width / 2, height * 0.115, height * 0.085, "#ffffff", INK, -0.015)
+    return c
+}

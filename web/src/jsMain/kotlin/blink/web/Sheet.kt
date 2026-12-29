@@ -14,7 +14,7 @@ fun sheets() {
         pen.fill("#ffe9c9") { rect(0.0, 0.0, 1600.0, 1000.0) }
         val rng = Rng(seed)
         for (i in 0 until 24) {
-            val look = LOOKS[i % LOOKS.size]
+            val look = look(seed * 100 + i)
             val habit = Habit.entries[(i * 3 + i / 8) % Habit.entries.size]
             val who = Manner(habit, 0.3, 0.4, 1.2, rng.unit())
             var t = 0.0
@@ -32,7 +32,7 @@ fun sheets() {
         for (i in 0 until 16) {
             val who = Manner(null, 0.2, 0.4, 1.2, (i * 0.37) % 1)
             val said = if (i < 8) 1.3 else 2.0 + i * 0.12
-            pen.at(100.0 + (i % 8) * 200.0, 330.0 + (i / 8) * 330.0) { figure(LOOKS[i % 8], act(who, 5.0 + i, if (cheese == null) null else said), null) }
+            pen.at(100.0 + (i % 8) * 200.0, 330.0 + (i / 8) * 330.0) { figure(look(900 + i), act(who, 5.0 + i, if (cheese == null) null else said), null) }
         }
     }
 }

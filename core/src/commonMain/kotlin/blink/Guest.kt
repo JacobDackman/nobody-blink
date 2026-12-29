@@ -220,3 +220,21 @@ private fun sneeze(face: Face, x: Double) {
     face[STRETCH] -= 0.2 * choo
     face[LEAN] += 0.1 * choo
 }
+
+/** What a guest can be heard doing, apart from "cheese". */
+enum class Noise { AH, AAH, CHOO, POP, BOING, YAWN, BABBLE, BLEH }
+
+private val NOISES = mapOf(
+    Habit.SNEEZE to Triple(4.6, 5.0, listOf(0.1 to Noise.AH, 0.65 to Noise.AAH, 1.38 to Noise.CHOO)),
+    Habit.GUM to Triple(3.6, 5.0, listOf(2.3 to Noise.POP)),
+    Habit.HOP to Triple(0.85, 1.0, listOf(0.0 to Noise.BOING)),
+    Habit.YAWN to Triple(5.2, 5.0, listOf(0.15 to Noise.YAWN)),
+    Habit.TONGUE to Triple(2.8, 5.0, listOf(0.0 to Noise.BLEH)),
+    Habit.TALK to Triple(0.21, 5.0, listOf(0.0 to Noise.BABBLE)),
+)
+
+/** The noises that begin after [from] and until [to], in seconds since the group came in. */
+fun noises(who: Manner, from: Double, to: Double): List<Noise> {
+    val (every, shift, all) = NOISES[who.habit] ?: return emptyList()
+    return all.filter { (at, _) -> floor((to + who.beat * shift - at) / every) > floor((from + who.beat * shift - at) / every) }.map { it.second }
+}

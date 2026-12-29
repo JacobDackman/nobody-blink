@@ -15,19 +15,19 @@ fun arrange(group: Group, width: Double, height: Double): List<Place> {
     val seen = group.guests.indices.filter { group.guests[it].behind == null }
     val perRow = if (wide) 6 else 3
     val rows = (seen.size + perRow - 1) / perRow
-    val byHeight = seen.sortedBy { LOOKS[group.guests[it].look].height }
+    val byHeight = seen.sortedBy { group.guests[it].look.height }
     val lines = List(rows) { r -> byHeight.subList(seen.size * r / rows, seen.size * (r + 1) / rows) }.map { line ->
         // The tallest in the middle.
         val left = ArrayDeque<Int>()
         for ((k, g) in line.reversed().withIndex()) if (k % 2 == 0) left.addLast(g) else left.addFirst(g)
         left.toList()
     }
-    fun wide(g: Int) = LOOKS[group.guests[g].look].base * 2 + 26
+    fun wide(g: Int) = group.guests[g].look.base * 2 + 26
     val span = lines.maxOf { it.sumOf(::wide) } + if (rows > 1) 60 else 0
     val step = 128.0
     val tall = (rows - 1) * step + 330
-    val scale = min(min(width * 0.94 / span, height * 0.74 / tall), if (wide) 1.75 else 1.9)
-    val floor = height * (if (wide) 0.83 else 0.76)
+    val scale = min(min(width * 0.94 / span, height * (if (wide) 0.7 else 0.74) / tall), if (wide) 1.7 else 1.9)
+    val floor = height * (if (wide) 0.785 else 0.76)
     val places = mutableListOf<Place>()
     for (r in lines.indices.reversed()) {
         val line = lines[r]
@@ -37,11 +37,11 @@ fun arrange(group: Group, width: Double, height: Double): List<Place> {
         for (g in line) {
             val at = x + wide(g) * scale / 2
             for (h in group.guests.indices) if (group.guests[h].behind == g) {
-                val front = LOOKS[group.guests[g].look]
-                val back = LOOKS[group.guests[h].look]
+                val front = group.guests[g].look
+                val back = group.guests[h].look
                 places += Place(h, at + 8 * scale, y - 14 * scale, scale, (front.height - back.height + back.head * 1.7) * 1.05)
             }
-            places += Place(g, at, y, scale, LOOKS[group.guests[g].look].height * 0.42)
+            places += Place(g, at, y, scale, group.guests[g].look.height * 0.42)
             x += wide(g) * scale
         }
     }
@@ -66,7 +66,7 @@ fun Pen.room(n: Int, w: Double, h: Double) {
         bezierCurveTo(left - m * 0.1, h * 0.9, left, h * 0.8, left, h * 0.62)
         closePath()
     }
-    fill("rgba(255,255,255,.4)") { ellipse(w / 2, h * 0.86, min(w * 0.44, m * 0.95), h * 0.11, 0.0, 0.0, 2 * PI) }
+    fill("rgba(255,255,255,.4)") { ellipse(w / 2, h * (if (w > h) 0.8 else 0.77), min(w * 0.44, m * 0.95), h * 0.11, 0.0, 0.0, 2 * PI) }
     for (side in listOf(-1, 1)) at(w / 2 + side * min(w * 0.5, m * 1.02), h * 0.05, m / 720) {
         line(INK, 7.0) { moveTo(0.0, 0.0); lineTo(side * 30.0, 700.0) }
         save()
@@ -80,13 +80,13 @@ fun Pen.room(n: Int, w: Double, h: Double) {
 fun Pen.group(group: Group, places: List<Place>, faces: List<Face>) {
     for (p in places) {
         val g = group.guests[p.guest]
-        at(p.x, p.y, p.scale) { figure(LOOKS[g.look], faces[p.guest], g.who.habit, p.lift) }
+        at(p.x, p.y, p.scale) { figure(g.look, faces[p.guest], g.who.habit, p.lift) }
     }
 }
 
 /** Where a face is on the screen: x, y and radius. */
 fun spot(group: Group, p: Place, face: Face): Triple<Double, Double, Double> {
-    val look = LOOKS[group.guests[p.guest].look]
+    val look = group.guests[p.guest].look
     val up = (look.height - look.head * 1.05) * (1 + face[Dial.STRETCH]) + face[Dial.HOP] * p.lift
     return Triple(p.x + face[Dial.LEAN] * up * p.scale, p.y - up * p.scale, look.head * 1.22 * p.scale)
 }

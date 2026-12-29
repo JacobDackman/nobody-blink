@@ -3,32 +3,31 @@ package blink.web
 import blink.*
 import kotlinx.browser.document
 import kotlinx.browser.window
-import kotlin.math.PI
-import kotlin.math.cos
+import org.w3c.dom.HTMLCanvasElement
+import org.w3c.dom.HTMLElement
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
-import org.w3c.dom.CENTER
-import org.w3c.dom.CanvasTextAlign
-import org.w3c.dom.HTMLCanvasElement
-import org.w3c.dom.HTMLElement
 
-private const val RED = "#ff3b4e"
-private const val GREEN = "#19b36b"
+fun find(id: String) = document.getElementById(id) as HTMLElement
 
-private fun find(id: String) = document.getElementById(id) as HTMLElement
+/** Where the page lives, for links from phones. */
+const val HOME = "https://jacobdackman.github.io/nobody-blink/"
 
-class Screen(private val game: Game) {
+class Screen(private val game: Game, private val book: Book, private val sound: Sound) {
     private val view = find("view") as HTMLCanvasElement
     private val pen = view.pen()
     private var width = 0.0
     private var height = 0.0
-    private var still: HTMLCanvasElement? = null
+    private var photo: Photo? = null
     private var places = emptyList<Place>()
     private var placed: Any? = null
     private val shown = mutableMapOf<String, String>()
+    private var heard = 0
+    private var arrival = 0.0
+    private var time = 0.0
 
-    private fun say(id: String, text: String) {
+    fun say(id: String, text: String) {
         if (shown.put(id, text) != text) find(id).textContent = text
     }
 
@@ -40,136 +39,152 @@ class Screen(private val game: Game) {
         view.width = w.toInt()
         view.height = h.toInt()
         placed = null
+        photo = null
+    }
+
+    fun news(what: News) {
+        when (what) {
+            News.HOLD -> if (!game.demo) sound.cheese(game.group)
+            News.CLICK -> {
+                photo = null
+                heard = 0
+                if (!game.demo) sound.shutter()
+            }
+            News.DROP -> sound.drop()
+            News.NEXT -> {
+                arrival = time
+                sound.slide()
+            }
+            News.ALBUM -> album()
+            News.HOME -> best()
+            News.AGAIN -> Unit
+        }
     }
 
     fun show(now: Double) {
+        time = now
         resize()
         width = view.width.toDouble()
         height = view.height.toDouble()
-        val key = listOf(game.group, width, height)
+        val key = Triple(game.group, width, height)
         if (placed != key) {
             places = arrange(game.group, width, height)
             placed = key
         }
-        document.body!!.setAttribute("data-phase", game.phase.name.lowercase())
+        document.body!!.setAttribute("data-phase", if (game.demo) "title" else game.phase.name.lowercase())
+        document.body!!.classList.toggle("demo", game.demo)
         when (game.phase) {
-            Phase.TITLE -> live(null)
-            Phase.POSE, Phase.HOLD -> live(if (game.phase == Phase.HOLD) game.from else null)
+            Phase.TITLE, Phase.POSE -> live(null)
+            Phase.HOLD -> live(game.from)
             Phase.REVEAL -> reveal(game.since / SECOND.toDouble())
-            Phase.ALBUM -> Unit
+            Phase.ALBUM -> me()
         }
         texts()
     }
 
     private fun live(from: Int?) {
-        still = null
         val faces = game.group.guests.map { it.face(game.tick, from) }
         pen.room(game.number, width, height)
+        // A new group hurries in from the side.
+        val late = 1 - ease(time - arrival, 0.0, 0.45)
+        pen.save()
+        if (game.number > 0 && late > 0) pen.translate(width * late * late, 0.0)
         pen.group(game.group, places, faces)
+        pen.restore()
     }
 
-    private fun picture(print: Print): HTMLCanvasElement {
-        val c = canvas(view.width, view.height)
-        val p = c.pen()
-        p.room(print.number, width, height)
-        p.group(print.group, places, print.group.guests.map { it.face(print.shot.at, print.shot.from) })
-        return c
+    /** Sounds that belong to a moment of the reveal, each only once. */
+    private inline fun once(n: Int, due: Boolean, play: () -> Unit) {
+        if (!due || heard and (1 shl n) != 0) return
+        heard = heard or (1 shl n)
+        if (!game.demo) play()
     }
-
-    private fun faceSpot(print: Print, guest: Int) = spot(print.group, places.first { it.guest == guest }, print.group.guests[guest].face(print.shot.at, print.shot.from))
 
     private fun reveal(t: Double) {
         val print = game.print
-        val shot = still ?: picture(print).also { still = it }
+        val shot = photo ?: Photo(print, width, height).also { photo = it }
         val m = min(width, height)
         val worst = print.worst
         // First all of it, then the face nobody will ever forget, then the print.
-        val zoom = if (worst == null) 0.0 else ease(t, 0.42, 0.62) * (1 - ease(t, 1.75, 2.05))
-        val card = if (worst == null) ease(t, 0.9, 1.2) else ease(t, 1.95, 2.3)
+        val zoom = if (worst == null) 0.0 else ease(t, 0.42, 0.6) * (1 - ease(t, 1.8, 2.05))
+        val card = if (worst == null) ease(t, 0.95, 1.25) else ease(t, 1.95, 2.25)
+        once(0, worst != null && t > 0.42) { sound.oops() }
+        once(1, worst != null && t > 0.66) { sound.squeak() }
+        once(2, worst == null && t > 0.75) { sound.hooray(print.group) }
+        once(3, card > 0.05) { sound.slide() }
         pen.fill(INK) { rect(0.0, 0.0, width, height) }
         if (card > 0) pen.room(print.number, width, height)
         pen.save()
-        val cardScale = 1 - 0.3 * card
         pen.translate(width / 2, height * (0.5 - 0.03 * card))
         pen.rotate(-0.035 * card)
-        pen.scale(cardScale, cardScale)
+        pen.scale(1 - 0.3 * card, 1 - 0.3 * card)
         pen.translate(-width / 2, -height / 2)
         if (worst != null && zoom > 0) {
-            val (x, y, r) = faceSpot(print, worst)
-            val big = 1 + zoom * (m * 0.3 / r - 1).coerceAtLeast(0.4)
-            pen.translate(width / 2, height * 0.46)
-            pen.scale(big, big)
-            pen.translate(-(x * zoom + width / 2 * (1 - zoom)), -(y * zoom + height * 0.46 * (1 - zoom)))
+            // The picture shakes when the camera lands on it.
+            val jolt = (1 - ease(t, 0.58, 0.85)) * ease(t, 0.5, 0.6) * m * 0.012
+            pen.translate(sin(t * 90) * jolt, sin(t * 71) * jolt)
+            shot.aim(pen, Aim(worst, zoom))
         }
         val rim = m * 0.035 * card
         if (card > 0) {
             pen.fill("rgba(33,26,56,.25)") { rect(-rim + 14, -rim + 18, width + rim * 2, height + rim * 4) }
             pen.fill("#ffffff") { rect(-rim, -rim, width + rim * 2, height + rim * 4) }
         }
-        pen.drawImage(shot, 0.0, 0.0)
+        pen.drawImage(shot.image, 0.0, 0.0)
+        var stars = 0
         for ((n, flaw) in print.flaws.withIndex()) {
-            val (x, y, r) = faceSpot(print, n)
             if (flaw == null) {
-                val k = ease(t, 0.25 + n * 0.07, 0.4 + n * 0.07) * if (worst == null) 1.0 else ease(t, 2.1, 2.3)
-                if (k > 0) pen.star(x + r * 0.75, y - r * 0.85, r * 0.42 * k, now = t)
+                val at = if (worst == null) 0.18 + stars * 0.07 else 2.05 + stars * 0.07
+                val k = ease(t, at, at + 0.14)
+                val star = stars++
+                once(8 + star, t > at) { sound.star(star) }
+                val (x, y, r) = shot.spot(n)
+                if (k > 0) pen.star(x + r * 0.75, y - r * 0.85, r * 0.42 * k * (1 + 0.4 * (1 - ease(t, at + 0.1, at + 0.25))), sin(t * 3 + n) * 0.12)
             } else {
                 val at = if (n == worst) 0.62 else 2.05 + n * 0.06
-                val part = ease(t, at, at + 0.28)
-                if (part > 0) {
-                    pen.ring(x, y, r, part, n * 1.7, RED)
-                    if (part > 0.7) pen.word(flaw.word, x, y + r * 1.5, r * 0.62)
-                }
+                shot.mark(pen, n, ease(t, at, at + 0.26))
             }
         }
         pen.restore()
+        if (worst == null) confetti(t - 0.75)
         val flash = 1 - ease(t, 0.03, 0.3)
         if (flash > 0) pen.fill("rgba(255,255,255,$flash)") { rect(0.0, 0.0, width, height) }
     }
 
-    private fun Pen.word(text: String, x: Double, y: Double, size: Double) {
-        save()
-        translate(x, y)
-        rotate(-0.08)
-        font = "${size}px 'Lilita One'"
-        textAlign = CanvasTextAlign.CENTER
-        lineWidth = size * 0.28
-        strokeStyle = "#ffffff"
-        strokeText(text, 0.0, 0.0)
-        fillStyle = RED
-        fillText(text, 0.0, 0.0)
-        restore()
-    }
-
-    private fun Pen.star(x: Double, y: Double, r: Double, now: Double) = at(x, y) {
-        rotate(sin(now * 3) * 0.12)
-        beginPath()
-        for (i in 0 until 10) {
-            val q = if (i % 2 == 0) r else r * 0.48
-            val a = -PI / 2 + i * PI / 5
-            if (i == 0) moveTo(cos(a) * q, sin(a) * q) else lineTo(cos(a) * q, sin(a) * q)
+    private fun confetti(t: Double) {
+        if (t < 0) return
+        val rng = Rng(game.print.shot.at)
+        val m = min(width, height)
+        for (i in 0 until 60) {
+            val side = if (i % 2 == 0) -1 else 1
+            val vx = -side * rng.between(0.15, 1.1) * m
+            val vy = -rng.between(0.7, 1.7) * m
+            val color = rng.pick(listOf(RED, GOLD, "#2f6df0", "#17a673", "#ff8fc0"))
+            val turn = rng.between(-9.0, 9.0)
+            val x = width / 2 + side * width * 0.56 + vx * t * (1.6 - t * 0.35)
+            val y = height * 1.04 + vy * t + m * 1.25 * t * t
+            if (y < height + 30) pen.at(x, y) {
+                rotate(turn * t)
+                fill(color) { rect(-m * 0.011, -m * 0.006, m * 0.022, m * 0.012) }
+            }
         }
-        closePath()
-        fillStyle = "#ffd23f"
-        fill()
-        strokeStyle = INK
-        lineWidth = max(3.0, r * 0.13)
-        stroke()
     }
 
     private fun texts() {
         val hold = game.phase == Phase.HOLD
+        val help = hold && game.ripe && !game.learned
         say("shutter-text", when {
-            hold && game.ripe && !game.learned -> "Let go!"
+            help -> "Let go!"
             hold -> ""
             else -> "Hold"
         })
         find("shutter").classList.toggle("down", hold)
-        find("shutter").classList.toggle("ripe", hold && game.ripe && !game.learned)
-        say("cheese", if (hold) "Ch" + "e".repeat(2 + game.since / 7) else "")
+        find("shutter").classList.toggle("ripe", help)
+        say("cheese", if (hold) "Ch" + "e".repeat(min(2 + game.since / 7, 26)) else "")
         say("film", "●".repeat((game.group.tries - game.tries).coerceAtLeast(0)))
-        say("count", if (game.phase == Phase.ALBUM) "" else "${game.number + 1}/${game.groups.size}")
+        say("count", "${game.number + 1}/${game.groups.size}")
         val t = game.since / SECOND.toDouble()
-        val open = game.phase == Phase.REVEAL && t > if (game.print.perfect) 0.9 else 2.2
+        val open = game.phase == Phase.REVEAL && !game.demo && t > if (game.print.perfect) 0.75 else 2.2
         say("verdict", when {
             !open -> ""
             game.print.perfect -> "Perfect!"
@@ -177,25 +192,106 @@ class Screen(private val game: Game) {
         })
     }
 
-    /** The end: every group's best picture, and the face of the day. */
-    fun album() {
+    private fun best() {
+        val top = book.best().firstOrNull()
+        say("best", if (top == null) "" else "Best today: ${name(top.me)}, ${top.good} of ${top.faces}")
+    }
+
+    /** The end: every group's best picture, and somebody new for the next one. */
+    private fun album() {
+        sound.tune()
         val box = find("prints")
         box.innerHTML = ""
-        val all = game.album()
-        for (print in all) {
-            places = arrange(print.group, width, height)
-            val shot = picture(print)
-            val small = canvas(420, (420 * height / width).toInt().coerceAtMost(420))
-            val h = 420 * height / width
-            small.pen().drawImage(shot, 0.0, -(h - small.height) * 0.72, 420.0, h)
-            val figure = document.createElement("figure")
-            figure.appendChild(small)
+        val wide = width > height
+        for ((n, print) in game.round.prints.withIndex()) {
+            val small = if (wide) Photo(print, 480.0, 300.0) else Photo(print, 400.0, 400.0)
+            val figure = document.createElement("figure") as HTMLElement
+            figure.style.animationDelay = "${n * 0.12}s"
+            figure.appendChild(small.image)
+            for (g in print.flaws.indices) small.mark(small.image.pen(), g, 1.0)
             val note = document.createElement("figcaption")
-            note.textContent = if (print.perfect) "Perfect!" else "${print.good} of ${print.flaws.size}"
+            note.textContent = if (print.perfect) "★ Perfect" else "${print.good} of ${print.flaws.size}"
             figure.appendChild(note)
             box.appendChild(figure)
         }
-        placed = null
-        find("score").textContent = "${all.sumOf { it.good }} of ${all.sumOf { it.flaws.size }}"
+        say("score", "${game.round.good} of ${game.round.faces} faces")
+        val rank = book.best().indexOfFirst { it.me == game.round.me } + 1
+        say("rank", if (book.today.size < 2) "" else if (rank == 1) "Best today!" else "Number $rank today")
+        become()
     }
+
+    /** Shows who the player is now. */
+    fun become() {
+        val round = game.round
+        say("name", name(round.me))
+        sound.hello(look(round.me))
+        met = time
+        val code = QrCode.of(HOME + "#" + round.encode())!!
+        val box = find("code") as HTMLCanvasElement
+        val dot = 4
+        box.width = (code.size + 8) * dot
+        box.height = box.width
+        val p = box.pen()
+        p.fill("#ffffff") { rect(0.0, 0.0, box.width.toDouble(), box.height.toDouble()) }
+        p.fill(INK) { for (y in 0 until code.size) for (x in 0 until code.size) if (code[x, y]) rect((x + 4.0) * dot, (y + 4.0) * dot, dot.toDouble(), dot.toDouble()) }
+    }
+
+    private var met = 0.0
+
+    private fun me() {
+        val c = find("me") as HTMLCanvasElement
+        val p = c.pen()
+        p.clearRect(0.0, 0.0, c.width.toDouble(), c.height.toDouble())
+        val look = look(game.round.me)
+        val t = time - met
+        val who = Manner(null, 0.35, 0.3, 1.6, Rng(game.round.me).unit())
+        // Looks around, notices the player, smiles, gets tired of it, and starts again.
+        val face = act(who, 3 + t, (t % 5.0).takeIf { it < 3.2 })
+        val drop = 1 - ease(t, 0.0, 0.25)
+        face[Dial.HOP] = drop
+        face[Dial.STRETCH] += -0.25 * max(0.0, 1 - kotlin.math.abs(t - 0.32) * 7)
+        p.at(c.width / 2.0, c.height - 14.0, 1.0) { figure(look, face, null, 330.0) }
+    }
+
+    /** The page behind the code: somebody's pictures, on their own phone. */
+    fun theirs(round: Round, event: String) {
+        document.body!!.setAttribute("data-page", "theirs")
+        say("theirs-name", "You're ${name(round.me)}!")
+        // Letters in a picture need their font first.
+        val fonts = document.asDynamic().fonts
+        js("Promise").all(arrayOf(fonts.load("40px 'Lilita One'"), fonts.load("700 30px Figtree"))).then({ _: dynamic -> page(round, event) }, { _: dynamic -> page(round, event) })
+    }
+
+    private fun page(round: Round, event: String) {
+        val picture = poster(round, event)
+        find("poster").appendChild(picture)
+        find("keep").addEventListener("click", { keep(picture, "nobody-blink-${name(round.me).lowercase().replace(' ', '-')}.png", "I had one job: nobody blinks. $HOME") })
+        find("try").addEventListener("click", {
+            window.history.replaceState(null, "", window.location.pathname + window.location.search)
+            document.body!!.removeAttribute("data-page")
+        })
+    }
+
+    fun mine() = poster(game.round, book.event)
 }
+
+/** Shares a picture where the device can, and saves it where it can't. */
+fun keep(picture: HTMLCanvasElement, name: String, text: String) = picture.asDynamic().toBlob({ blob: dynamic ->
+    val save = {
+        val a = document.createElement("a").asDynamic()
+        a.href = js("URL").createObjectURL(blob)
+        a.download = name
+        a.click()
+        window.setTimeout({ js("URL").revokeObjectURL(a.href) }, 10_000)
+    }
+    val file = js("(function (b, n) { try { return new File([b], n, { type: 'image/png' }) } catch (e) { return null } })")(blob, name)
+    val navigator = window.navigator.asDynamic()
+    val touch = window.matchMedia("(pointer: coarse)").matches
+    if (touch && file != null && navigator.canShare && navigator.canShare(js("({})").unsafeCast<Any>().also { it.asDynamic().files = arrayOf(file) }) == true) {
+        val what = js("({})")
+        what.files = arrayOf(file)
+        what.text = text
+        // Not shared because the visitor changed their mind: nothing to do.
+        navigator.share(what).catch { e: dynamic -> if (e.name != "AbortError") save() }
+    } else save()
+}, "image/png")

@@ -13,4 +13,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "nobody-blink"
 
-include("core", "web")
+include("core", "web", "lab")

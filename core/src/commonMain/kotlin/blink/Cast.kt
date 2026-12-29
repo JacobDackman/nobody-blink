@@ -1,9 +1,5 @@
 package blink
 
-/** Bodies that a guest can have, by number, and how tall they are. The drawings are elsewhere. */
-val TALL = listOf(1, 6)
-val SMALL = listOf(2, 5)
-
 private class Slot(val habit: Habit?, val hears: Double, val warms: Double, val holds: Double)
 
 private val EASY = Slot(null, 0.25, 0.3, 2.6)
@@ -40,27 +36,42 @@ fun Group.odds(): Odds {
     return Odds(good.size / found.size.toDouble(), if (good.isEmpty()) 0.0 else good.average())
 }
 
-/** The groups of one round. The same number always brings the same people. */
-fun cast(seed: Int): List<Group> {
+/** The groups of one round. The same numbers always bring the same people. The last group is made of [visitors]. */
+fun cast(seed: Int, visitors: List<Int> = emptyList()): List<Group> {
     val rng = Rng(seed)
     return PLANS.map { plan ->
         var group: Group
         // Nobody should get a group that can't be photographed.
-        do group = plan.fill(rng) while (group.odds().chance < 0.34)
+        do group = plan.fill(rng, if (plan === PLANS.last()) visitors else null) while (group.odds().chance < 0.34)
         group
     }
 }
 
-private fun Plan.fill(rng: Rng): Group {
-    val free = (0 until BODIES).toMutableList()
-    fun take(from: List<Int>) = rng.pick(from.filter { it in free }.ifEmpty { free }).also { free.remove(it) }
-    val looks = IntArray(slots.size) { -1 }
-    slots.forEachIndexed { i, slot -> if (slot === HOPPER) { looks[i] = take(SMALL); looks[i + if (slots[i + 1] === EASY) 1 else 2] = take(TALL) } }
-    for (i in slots.indices) if (looks[i] < 0) looks[i] = take(free)
-    return Group(name, slots.mapIndexed { i, s ->
-        val front = if (s === HOPPER) i + (if (slots[i + 1] === EASY) 1 else 2) else null
-        Guest(looks[i], Manner(s.habit, s.hears * rng.between(0.85, 1.15), s.warms, s.holds * rng.between(0.9, 1.1), rng.unit()), front)
-    }, tries)
+private fun Plan.fill(rng: Rng, visitors: List<Int>?): Group {
+    val shirt = if (visitors == null) rng.pick(Shirt.entries) else null
+    val guests = mutableListOf<Guest>()
+    val waiting = visitors.orEmpty().toMutableList()
+    slots.forEachIndexed { i, slot ->
+        val size = if (slot === HOPPER) Size.SMALL else if (i > 0 && slots[i - 1] === HOPPER) Size.TALL else null
+        val visitor = waiting.firstOrNull { size == null || size(look(it).shape) == size }?.also { waiting -= it }
+        val look: Look
+        var seed: Int
+        if (visitor != null) {
+            seed = visitor
+            look = look(visitor)
+        } else {
+            // Two alike would be hard to tell apart.
+            do seed = rng.below(SEEDS) while (look(seed, size, shirt).let { l -> guests.any { it.look.skin == l.skin || it.look.top == l.top } })
+            look = look(seed, size, shirt)
+        }
+        guests += Guest(
+            seed, look,
+            Manner(slot.habit, slot.hears * rng.between(0.85, 1.15), slot.warms, slot.holds * rng.between(0.9, 1.1), rng.unit()),
+            if (slot === HOPPER) i + 1 else null,
+        )
+    }
+    return Group(name, guests, tries)
 }
 
-const val BODIES = 8
+/** There are so many different guests. */
+const val SEEDS = 1 shl 24

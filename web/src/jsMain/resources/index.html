@@ -2,17 +2,45 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Nobody Blink</title>
+<title>Nobody Blink!</title>
+<meta name="description" content="Get everybody to smile at the same time. A one-button game for a booth.">
+<meta name="theme-color" content="#211a38">
 <link rel="stylesheet" href="style.css">
 <body data-phase="title">
 <canvas id="view"></canvas>
 <div id="frame"><i></i><i></i><i></i><i></i></div>
 <div id="top"><span id="count"></span><span id="film"></span></div>
+<h1>Nobody Blink!</h1>
+<p id="best"></p>
 <div id="cheese"></div>
 <div id="verdict"></div>
 <div id="shutter"><b></b><span id="shutter-text">Hold</span></div>
-<section id="title"><h1>Nobody<br>Blink!</h1><button id="play">Play</button></section>
-<section id="album"><h2 id="score"></h2><div id="prints"></div><button id="again">Play again</button></section>
+<section id="album">
+  <header><h2 id="score"></h2><span id="rank"></span></header>
+  <div id="prints"></div>
+  <aside>
+    <h3>This is you now</h3>
+    <canvas id="me" width="260" height="330"></canvas>
+    <b id="name"></b>
+    <button id="another" class="small">Not me!</button>
+    <p>You're in the next group photo.</p>
+  </aside>
+  <figure id="take"><canvas id="code"></canvas><figcaption>Your pictures</figcaption></figure>
+  <button id="save" class="small">Save pictures</button>
+  <button id="again">Next, please!</button>
+</section>
+<section id="theirs"><h2 id="theirs-name"></h2><div id="poster"></div><div class="row"><button id="keep">Keep it</button><button id="try">Play</button></div></section>
+<section id="crowd"><canvas id="crowd-view"></canvas><div class="row"><button id="crowd-save" class="small">Save</button><button id="crowd-close" class="small">Close</button></div></section>
+<section id="staff"><div>
+  <h2>For the staff</h2>
+  <label>Name of the event <input id="staff-event" maxlength="28" placeholder="Shown on every picture"></label>
+  <label>Password for this panel <input id="staff-lock" maxlength="20" placeholder="None"></label>
+  <p id="staff-count"></p>
+  <div class="row"><button id="staff-crowd" class="small">Everybody today</button><button id="staff-table" class="small">Save as a table</button><button id="staff-clear" class="small">Delete all</button></div>
+  <button id="staff-close">Done</button>
+</div></section>
+<button id="gear" aria-label="For the staff"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" class="wave"/><path class="wave" d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.2 2.2M16.2 16.2l2.2 2.2M5.6 18.4l2.2-2.2M16.2 7.8l2.2-2.2"/></svg></button>
+<button id="mute" aria-label="Sound"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9z"/><path class="wave" d="M15 8.5a5 5 0 0 1 0 7M17.5 6a8.5 8.5 0 0 1 0 12"/><path class="cross" d="M15.5 9.5l5 5m0-5l-5 5"/></svg></button>
 <script type="module" src="nobody-blink-web.mjs"></script>
 </body>
 </html>

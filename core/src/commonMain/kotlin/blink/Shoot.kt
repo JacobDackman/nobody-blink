@@ -3,15 +3,17 @@ package blink
 import blink.Dial.*
 import kotlin.math.abs
 
-/** Somebody in the picture. [look] says which body, [behind] who stands in the way. */
-data class Guest(val look: Int, val who: Manner, val behind: Int? = null)
+/** Somebody in the picture. [seed] is the number they were made from, [behind] who stands in the way. */
+data class Guest(val seed: Int, val look: Look, val who: Manner, val behind: Int? = null) {
+    val name get() = name(seed)
+}
 
 /** People who want their picture taken. */
 data class Group(val name: String, val guests: List<Guest>, val tries: Int)
 
-/** What is wrong with a face in a picture. */
+/** What is wrong with a face in a picture, the funniest first. */
 enum class Flaw(val word: String) {
-    GUM("gum!"), HIDDEN("who?"), SNEEZE("achoo"), TONGUE("bleh"), NOSE("nose!"), YAWN("yawn"), BLINK("blink"), AWAY("hello?"), GLUM("smile!")
+    GUM("gum!"), SNEEZE("achoo"), TONGUE("bleh"), NOSE("nose!"), YAWN("yawn"), BLINK("blink"), HIDDEN("who?"), AWAY("hello?"), GLUM("smile!")
 }
 
 /** Looks at a face the way everybody looks at a picture: at what can be seen, not at what it was meant to be. */

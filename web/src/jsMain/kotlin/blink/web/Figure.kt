@@ -3,6 +3,11 @@ package blink.web
 import blink.Dial.*
 import blink.Face
 import blink.Habit
+import blink.Look
+import blink.Nose
+import blink.Shape
+import blink.Teeth
+import blink.Top
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -14,29 +19,6 @@ import org.w3c.dom.CENTER
 import org.w3c.dom.CanvasLineCap
 import org.w3c.dom.CanvasLineJoin
 import org.w3c.dom.ROUND
-
-enum class Shape { DROP, BEAN, BLOCK, PEAK, BALL }
-enum class Nose { BULB, SNOUT, DROOP, DOT, BEAK }
-enum class Top { NONE, CAP, BEANIE, HEADSET, TUFT, HORNS, ANTENNA, BOW, EARS, MOP }
-
-/** How somebody looks. Sizes are in pixels of a picture 1280 wide. */
-data class Look(
-    val shape: Shape,
-    val skin: String,
-    val shade: String,
-    val height: Double,
-    val head: Double,
-    val base: Double,
-    val eye: Double,
-    val gap: Double,
-    val nose: Nose,
-    val top: Top,
-    val trim: String,
-    val shirt: String?,
-    val number: Int = 0,
-    val teeth: Int = 0,
-    val glasses: Boolean = false,
-)
 
 private const val LINE = 5.0
 private const val WHITE = "#fffdf6"
@@ -72,7 +54,7 @@ fun Pen.figure(look: Look, face: Face, habit: Habit?, lift: Double = look.height
 
 private fun Pen.feet(look: Look, face: Face) {
     val up = face[HOP]
-    for (side in listOf(-1, 1)) inked(look.shade, LINE) { oval(side * look.base * 0.45, -4.0 + up * 8, look.base * 0.36, 10.0) }
+    for (side in listOf(-1, 1)) inked(look.skin.shade, LINE) { oval(side * look.base * 0.45, -4.0 + up * 8, look.base * 0.36, 10.0) }
 }
 
 /** The outline: a wide foot that runs up into a head. */
@@ -94,7 +76,7 @@ private fun Pen.outline(look: Look, puff: Double) {
     closePath()
 }
 
-private fun Pen.body(look: Look, face: Face) = inked(look.skin, LINE) { outline(look, face[PUFF]) }
+private fun Pen.body(look: Look, face: Face) = inked(look.skin.color, LINE) { outline(look, face[PUFF]) }
 
 private fun Pen.shirt(look: Look, face: Face) {
     val h = look.height
@@ -111,7 +93,7 @@ private fun Pen.shirt(look: Look, face: Face) {
         lineTo(look.base * 2, -h)
         closePath()
     }
-    look.shirt?.let { color ->
+    look.shirt?.color?.let { color ->
         val neck = -(h - r * 2.02)
         val turn = face[YAW] * r * 0.1
         fill(color) {
@@ -183,7 +165,7 @@ private fun Pen.eye(look: Look, face: Face, side: Int) {
     if (lid > 0.02) {
         val y = -e * 1.1 + e * 2.05 * lid
         val sag = e * (0.38 - 0.1 * lid)
-        fill(look.shade) {
+        fill(look.skin.shade) {
             moveTo(-e * 1.2, -e * 1.3)
             lineTo(e * 1.2, -e * 1.3)
             lineTo(e * 1.2, y - sag * 0.4)
@@ -195,14 +177,14 @@ private fun Pen.eye(look: Look, face: Face, side: Int) {
     val low = max(face[SQUINT], 0.42 * max(0.0, face[SMILE] - 0.3) * (1 - lid))
     if (low > 0.05) {
         val y = e * 1.15 - e * 0.95 * low
-        fill(look.shade) {
+        fill(look.skin.shade) {
             moveTo(-e * 1.2, e * 1.3)
             lineTo(e * 1.2, e * 1.3)
             lineTo(e * 1.2, y + e * 0.2)
             quadraticCurveTo(0.0, y - e * 0.35, -e * 1.2, y + e * 0.2)
             closePath()
         }
-        line(INK, LINE - 1) { moveTo(e * 1.2, y + e * 0.2); quadraticCurveTo(0.0, y - e * 0.35, -e * 1.2, y + e * 0.2) }
+        line(INK, if (face[SQUINT] > 0.3) LINE - 1 else 2.5) { moveTo(e * 1.2, y + e * 0.2); quadraticCurveTo(0.0, y - e * 0.35, -e * 1.2, y + e * 0.2) }
     }
     restore()
     line(INK, LINE) { oval(0.0, 0.0, e, e * 1.06) }
@@ -234,14 +216,14 @@ private fun Pen.nose(look: Look, face: Face) {
     val flat = max(0.72, at.wide)
     when (look.nose) {
         Nose.BULB -> {
-            inked(look.shade, LINE) { oval(0.0, 0.0, r * 0.23 * flat, r * 0.19) }
+            inked(look.skin.shade, LINE) { oval(0.0, 0.0, r * 0.23 * flat, r * 0.19) }
             fill("rgba(255,255,255,.45)") { oval(-r * 0.08, -r * 0.07, r * 0.05) }
         }
         Nose.SNOUT -> {
-            inked(look.shade, LINE) { oval(0.0, 0.0, r * 0.3 * flat, r * 0.2) }
+            inked(look.skin.shade, LINE) { oval(0.0, 0.0, r * 0.3 * flat, r * 0.2) }
             for (side in listOf(-1, 1)) fill(INK) { oval(side * r * 0.1 * flat, 0.0, r * 0.045, r * 0.07) }
         }
-        Nose.DROOP -> inked(look.shade, LINE) {
+        Nose.DROOP -> inked(look.skin.shade, LINE) {
             moveTo(-r * 0.09, -r * 0.2)
             bezierCurveTo(-r * 0.3, r * 0.2, -r * 0.2, r * 0.36, 0.0, r * 0.36)
             bezierCurveTo(r * 0.2, r * 0.36, r * 0.3, r * 0.2, r * 0.09, -r * 0.2)
@@ -258,9 +240,12 @@ private fun Pen.nose(look: Look, face: Face) {
     restore()
 }
 
+/** Large eyes push the mouth down. */
+private fun chin(look: Look) = -(0.36 + 0.55 * look.eye / look.head)
+
 private fun Pen.mouth(look: Look, face: Face) {
     val r = look.head
-    val at = Spot(look, face, 0.0, -0.5)
+    val at = Spot(look, face, 0.0, chin(look))
     val w = r * (0.12 + 0.56 * face[WIDTH].coerceIn(0.0, 1.1)) * at.wide
     val open = r * 0.72 * face[OPEN].coerceIn(0.0, 1.1)
     val smile = face[SMILE]
@@ -297,14 +282,15 @@ private fun Pen.mouth(look: Look, face: Face) {
                 closePath()
             }
             line(INK, 2.5) { moveTo(w, -up - tilt + t * 0.8); quadraticCurveTo(0.0, up * 0.55 + t * 1.2, -w, -up + tilt + t * 0.8) }
-            if (look.teeth == 1) for (x in listOf(-0.42, -0.14, 0.14, 0.42)) line(INK, 2.5) { moveTo(x * w * 2 * 0.8, -up - 12); lineTo(x * w * 2 * 0.8, up * 0.55 + t) }
+            if (look.teeth == Teeth.MANY) for (x in listOf(-0.42, -0.14, 0.14, 0.42)) line(INK, 2.5) { moveTo(x * w * 2 * 0.8, -up - 12); lineTo(x * w * 2 * 0.8, up * 0.55 + t) }
+            if (look.teeth == Teeth.FANGS) for (side in listOf(-1, 1)) inked(WHITE, 3.0) { corners(side * w * 0.62 - r * 0.07, -up * 0.2 + t * 0.4, side * w * 0.62 + r * 0.07, -up * 0.2 + t * 0.4, side * w * 0.62, t + r * 0.16) }
             // One is missing.
-            if (look.teeth == 2) fill(MOUTH) { rect(w * 0.08, -up - 12, w * 0.24, up * 2 + t * 2 + 14) }
+            if (look.teeth == Teeth.GAP) fill(MOUTH) { rect(w * 0.08, -up - 12, w * 0.24, up * 2 + t * 2 + 14) }
         }
         restore()
         line(INK, LINE) { lips() }
     }
-    if (look.teeth == 3) for (side in listOf(0, 1)) inked(WHITE, 3.5) { box(-r * 0.115 + side * r * 0.115, up * 0.2 - 1, r * 0.115, r * 0.17, 3.0) }
+    if (look.teeth == Teeth.BUCK) for (side in listOf(0, 1)) inked(WHITE, 3.5) { box(-r * 0.115 + side * r * 0.115, up * 0.2 - 1, r * 0.115, r * 0.17, 3.0) }
     val out = face[TONGUE]
     if (out > 0.4) {
         val l = r * 0.6 * out
@@ -323,7 +309,7 @@ private fun Pen.bubble(look: Look, face: Face) {
     val k = face[BUBBLE]
     if (k < 0.04) return
     val r = look.head
-    val at = Spot(look, face, 0.0, -0.5)
+    val at = Spot(look, face, 0.0, chin(look))
     val b = r * 0.95 * k
     val y = at.y - b * 0.45
     inked("rgba(255,120,176,.93)", LINE) { oval(at.x * 1.1, y, b) }
@@ -351,7 +337,7 @@ private fun Pen.ears(look: Look, face: Face) {
     rotate(face[ROLL])
     for (side in listOf(-1, 1)) {
         val x = side * r * 0.72 + face[YAW] * r * 0.14
-        inked(look.skin, LINE) { oval(x, -r * 0.78, r * 0.36) }
+        inked(look.skin.color, LINE) { oval(x, -r * 0.78, r * 0.36) }
         fill(PINK) { oval(x, -r * 0.78, r * 0.2) }
     }
     restore()
@@ -367,9 +353,9 @@ private fun Pen.hat(look: Look, face: Face, back: Boolean) {
     if (back) {
         if (look.top == Top.HORNS) for (side in listOf(-1, 1)) inked("#fff0cf", LINE) {
             val x = side * r * 0.5 + turn
-            moveTo(x - r * 0.16, r * 0.2)
-            quadraticCurveTo(x + side * r * 0.02, -r * 0.3, x + side * r * 0.3, -r * 0.42)
-            quadraticCurveTo(x + side * r * 0.3, -r * 0.05, x + r * 0.16, r * 0.2)
+            moveTo(x - side * r * 0.24, r * 0.3)
+            quadraticCurveTo(x - side * r * 0.1, -r * 0.25, x + side * r * 0.3, -r * 0.46)
+            quadraticCurveTo(x + side * r * 0.42, -r * 0.05, x + side * r * 0.24, r * 0.3)
             closePath()
         }
     } else when (look.top) {
@@ -431,6 +417,37 @@ private fun Pen.hat(look: Look, face: Face, back: Boolean) {
             }
             inked(look.trim, LINE) { oval(turn + r * 0.35, r * 0.06, r * 0.11) }
         }
+        Top.SPIKES -> inked(look.trim, LINE) {
+            moveTo(-r * 0.7, r * 0.3)
+            for (k in 0..4) {
+                val x = -r * 0.7 + k * r * 0.35
+                lineTo(x + r * 0.06 + turn * 0.6, -r * (0.34 - 0.07 * abs(k - 2)))
+                lineTo(x + r * 0.35, r * (if (k == 4) 0.3 else 0.1))
+            }
+            quadraticCurveTo(0.0, -r * 0.02, -r * 0.7, r * 0.3)
+            closePath()
+        }
+        Top.BUN -> {
+            inked(look.trim, LINE) { oval(turn, -r * 0.2, r * 0.3) }
+            inked(look.trim, LINE) {
+                moveTo(-r * 0.84, r * 0.42)
+                bezierCurveTo(-r * 0.8, -r * 0.3, r * 0.8, -r * 0.3, r * 0.84, r * 0.42)
+                quadraticCurveTo(r * 0.4 + turn, r * 0.02, turn, r * 0.16)
+                quadraticCurveTo(-r * 0.4 + turn, r * 0.02, -r * 0.84, r * 0.42)
+                closePath()
+            }
+        }
+        Top.PARTY -> {
+            inked(look.trim, LINE) { moveTo(turn - r * 0.4, r * 0.16); lineTo(turn + r * 0.1, -r * 0.8); lineTo(turn + r * 0.46, r * 0.12); quadraticCurveTo(turn, r * 0.3, turn - r * 0.4, r * 0.16) }
+            for ((x, y) in listOf(-0.08 to -0.02, 0.2 to -0.2, 0.06 to -0.45)) fill(WHITE) { oval(turn + x * r, y * r, r * 0.06) }
+            inked(WHITE, LINE - 1) { oval(turn + r * 0.1, -r * 0.82, r * 0.12) }
+        }
+        Top.FLOWER -> {
+            line(INK, LINE + 5) { moveTo(turn, r * 0.08); quadraticCurveTo(turn - r * 0.08, -r * 0.2, turn - face[LEAN] * r * 2, -r * 0.42) }
+            line("#5fb233", LINE) { moveTo(turn, r * 0.08); quadraticCurveTo(turn - r * 0.08, -r * 0.2, turn - face[LEAN] * r * 2, -r * 0.42) }
+            for (k in 0 until 5) inked(look.trim, LINE - 1) { val a = k * 2 * PI / 5 - PI / 2; oval(turn - face[LEAN] * r * 2 + cos(a) * r * 0.17, -r * 0.5 + sin(a) * r * 0.17, r * 0.12) }
+            inked("#ffd23f", LINE - 1) { oval(turn - face[LEAN] * r * 2, -r * 0.5, r * 0.1) }
+        }
         else -> Unit
     }
     restore()
@@ -458,11 +475,11 @@ private fun Pen.arm(look: Look, face: Face, habit: Habit?, side: Int) {
     val bend = side * r * (0.5 + 0.35 * k)
     fun Pen.noodle() { moveTo(sx, sy); quadraticCurveTo((sx + x) / 2 + bend, (sy + y) / 2 + r * 0.15, x, y) }
     line(INK, r * 0.24 + LINE * 2) { noodle() }
-    line(look.shirt ?: look.skin, r * 0.24) { noodle() }
-    inked(look.skin, LINE) { oval(x, y, r * 0.2) }
+    line(look.shirt?.color ?: look.skin.color, r * 0.24) { noodle() }
+    inked(look.skin.color, LINE) { oval(x, y, r * 0.2) }
     if (habit == Habit.NOSE && k > 0.3) {
         // One finger is not where it should be.
         line(INK, r * 0.13 + LINE * 2) { moveTo(x, y); lineTo(x - r * 0.1, y - r * 0.24) }
-        line(look.skin, r * 0.13) { moveTo(x, y); lineTo(x - r * 0.1, y - r * 0.24) }
+        line(look.skin.color, r * 0.13) { moveTo(x, y); lineTo(x - r * 0.1, y - r * 0.24) }
     }
 }

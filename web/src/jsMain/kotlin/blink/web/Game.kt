@@ -1,23 +1,27 @@
 package blink.web
 
 import blink.*
+import kotlin.random.Random
 
 enum class Phase { TITLE, POSE, HOLD, REVEAL, ALBUM }
 
-/** One picture and what is wrong with it. */
-class Print(val number: Int, val group: Group, val shot: Shot, val flaws: List<Flaw?>) {
-    val good = flaws.count { it == null }
-    val perfect = good == flaws.size
+enum class News { HOLD, CLICK, DROP, NEXT, AGAIN, ALBUM, HOME }
 
-    /** The guest whose face is the funniest thing in the picture. */
-    val worst = flaws.indices.filter { flaws[it] != null }.minByOrNull { flaws[it]!!.ordinal }
-}
+/** Nobody can say "cheese" for longer than this. */
+private const val BREATH = 8 * SECOND - 1
+
+/** On the title, so long without a visitor until the camera plays by itself. */
+private const val ALONE = 7 * SECOND
 
 /** A round: six groups, up to three pictures of each. */
-class Game {
+class Game(private val book: Book) {
     var phase = Phase.TITLE
         private set
-    var groups = cast(1)
+    var seed = 0
+        private set
+    var visitors = emptyList<Int>()
+        private set
+    var groups = emptyList<Group>()
         private set
     var number = 0
         private set
@@ -29,88 +33,140 @@ class Game {
         private set
     var from = 0
         private set
+
+    /** The camera plays by itself, to show how it's done. */
+    var demo = false
+        private set
+    private var lateness = 0
     val prints = mutableListOf<Print>()
     val group get() = groups[number]
     val tries get() = prints.count { it.number == number }
     val print get() = prints.last()
-
-    /** Has the player ever let go at the right moment? */
-    val learned get() = prints.any { it.perfect } || number > 1
+    lateinit var round: Round
+        private set
 
     /** Would it be a perfect picture now? */
     var ripe = false
         private set
-    var on: (String) -> Unit = {}
 
-    fun start(seed: Int) {
-        groups = cast(seed)
+    /** Whoever has let go at the right moment once needs no more help. */
+    val learned get() = !demo && (number > 1 || prints.any { it.perfect })
+    var on: (News) -> Unit = {}
+
+    init {
+        home()
+    }
+
+    /** The first group already waits behind the title: the first press is the first picture. */
+    fun home() {
+        seed = Random.nextInt(1, 1 shl 20)
+        visitors = book.visitors()
+        groups = cast(seed, visitors)
         prints.clear()
         number = 0
         tick = SECOND
-        to(Phase.POSE)
-        on("start")
+        demo = false
+        to(Phase.TITLE)
+        on(News.HOME)
     }
-
-    fun home() = to(Phase.TITLE)
 
     private fun to(next: Phase) {
         phase = next
         since = 0
     }
 
+    private fun hold() {
+        // What a code can keep.
+        if (tick > (1 shl Round.TICK_BITS) - BREATH) tick = SECOND
+        from = tick
+        to(Phase.HOLD)
+        on(News.HOLD)
+    }
+
     fun press() {
+        if (demo) {
+            demo = false
+            prints.clear()
+            number = 0
+            return hold()
+        }
         when (phase) {
-            Phase.POSE -> if (since > 12) {
-                from = tick
-                to(Phase.HOLD)
-                on("hold")
-            }
-            Phase.REVEAL -> if (since > 70) proceed()
+            Phase.TITLE -> hold()
+            Phase.POSE -> if (since > 10) hold()
+            Phase.REVEAL -> if (since > SKIP) proceed()
             else -> Unit
         }
     }
 
     fun release() {
-        if (phase != Phase.HOLD) return
-        val shot = Shot(from, tick)
-        prints += Print(number, group, shot, group.flaws(shot))
+        if (phase == Phase.HOLD && !demo) shoot()
+    }
+
+    private fun shoot() {
+        prints += Print(number, group, Shot(from, tick))
         ripe = false
         to(Phase.REVEAL)
-        on("click")
+        on(News.CLICK)
     }
 
     /** The shutter doesn't close: a finger slid off the screen, or the window went away. */
     fun drop() {
-        if (phase == Phase.HOLD) to(Phase.POSE)
+        if (phase != Phase.HOLD || demo) return
+        to(Phase.POSE)
         ripe = false
+        on(News.DROP)
     }
 
     private fun proceed() {
-        if (!print.perfect && tries < group.tries) return to(Phase.POSE)
-        if (number == groups.lastIndex) return to(Phase.ALBUM).also { on("album") }
+        if (demo) return home()
+        if (!print.perfect && tries < group.tries) {
+            to(Phase.POSE)
+            return on(News.AGAIN)
+        }
+        if (number == groups.lastIndex) {
+            round = Round.of(seed, visitors, prints, Book.somebody())
+            book.add(round)
+            to(Phase.ALBUM)
+            return on(News.ALBUM)
+        }
         number++
         tick = SECOND
         to(Phase.POSE)
-        on("next")
+        on(News.NEXT)
+    }
+
+    /** The player would rather be somebody else in the next picture. */
+    fun another() {
+        round = Round.of(seed, visitors, prints, Book.somebody())
+        book.change(round)
     }
 
     fun tick() {
         since++
+        tick++
         when (phase) {
-            Phase.POSE, Phase.HOLD -> {
-                tick++
-                ripe = phase == Phase.HOLD && group.flaws(Shot(from, tick)).all { it == null }
-                // Nobody waits for ever.
-                if (phase == Phase.HOLD && since > 8 * SECOND) release()
+            Phase.TITLE -> if (since > ALONE) {
+                demo = true
+                // First a picture that went wrong, then a good one.
+                lateness = if (Random.nextInt(3) == 0) 6 else 60 + Random.nextInt(90)
+                hold()
             }
-            Phase.REVEAL -> {
-                tick++
-                if (since > if (print.perfect) 170 else 235) proceed()
+            Phase.HOLD -> {
+                ripe = group.flaws(Shot(from, tick)).all { it == null }
+                if (demo && (ripe && lateness-- < 0 || !ripe && since > 200) || since >= BREATH) shoot()
             }
-            else -> Unit
+            Phase.REVEAL -> if (since > if (print.perfect) PERFECT else FLAWED) proceed()
+            Phase.POSE -> if (since > AWAY) home()
+            Phase.ALBUM -> if (since > AWAY) home()
         }
     }
 
-    /** The best picture of every group so far. */
-    fun album() = prints.groupBy { it.number }.map { (_, all) -> all.maxBy { it.good } }
+    companion object {
+        const val SKIP = 80
+        const val PERFECT = 165
+        const val FLAWED = 235
+
+        /** Whoever does nothing for so long has left the booth. */
+        const val AWAY = 60 * SECOND
+    }
 }
