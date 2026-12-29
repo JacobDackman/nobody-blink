@@ -11,17 +11,23 @@ const val SECOND = 60
 /** What somebody can't help doing. */
 enum class Habit { BLINK, SLOW, SNEEZE, HOP, GUM, YAWN, NOSE, DREAM, TALK, TONGUE }
 
+/** What the photographer wants to see. */
+enum class Call { CHEESE, JUMP, SILLY }
+
 /** Who somebody is. Times are in seconds. */
 data class Manner(
     val habit: Habit?,
-    /** How long until "cheese" gets through. */
+    /** How long until the call gets through. */
     val hears: Double,
-    /** How long the smile takes to arrive. */
+    /** How long the smile takes to arrive, or how long one jump or one silly face takes. */
     val warms: Double,
-    /** How long the smile lasts before it cracks. */
+    /** How long it lasts before they've had enough. */
     val holds: Double,
     /** Shifts everything this guest does, so that no two move together. */
     val beat: Double,
+    val call: Call = Call.CHEESE,
+    /** Which silly face is their favorite. */
+    val trick: Int = 0,
 )
 
 /**
@@ -32,6 +38,8 @@ fun act(who: Manner, t: Double, cheese: Double?): Face {
     val face = Face()
     idle(face, who, t)
     val since = if (cheese == null) -1.0 else cheese - who.hears
+    if (who.call == Call.JUMP) return face.also { jump(it, who, since - who.beat * who.warms) }
+    if (who.call == Call.SILLY) return face.also { silly(it, who, since - who.beat * who.warms * SHY) }
     val smile = ease(since, 0.0, who.warms)
     if (smile > 0) pose(face, smile, since)
     val tired = since - who.warms - who.holds
@@ -105,6 +113,62 @@ private fun crack(face: Face, who: Manner, t: Double) {
     blink(face, t % 0.9, 0.35, 0.05)
     face.pull(LOOK_X, if (who.beat < 0.5) 0.9 else -0.9, ease(t, 0.8, 1.1))
 }
+
+/** The part of a jump that is spent in the air. */
+private const val AIR = 0.7
+
+/** Up and down, as high as they can, until their legs give in. */
+private fun jump(face: Face, who: Manner, since: Double) {
+    if (since < 0) return
+    val x = since % who.warms / who.warms
+    val power = 1 - 0.9 * ease(since, who.holds, who.holds + 1.2)
+    pose(face, ease(since, 0.0, 0.25) * power, 1.0)
+    val up = if (x < AIR) sin(x / AIR * PI) * power else 0.0
+    face[HOP] = up
+    face[STRETCH] += if (x < AIR) 0.16 * power * (1 - 2 * abs(x / AIR - 0.5)) - 0.1 * power * ease(x, 0.0, AIR) else -0.26 * power * bump(x, AIR, AIR + 0.08, 0.86, 1.0)
+    face[ARM_L] = 0.35 + 0.65 * up
+    face[ARM_R] = 0.35 + 0.65 * up
+    face.pull(OPEN, 0.75, up)
+    face.pull(BROW, 1.0, up)
+    face[POP] = 0.5 * up
+    face[ROLL] += 0.12 * sin(floor(since / who.warms) * 2.4 + who.beat * 9) * up
+    // Out of breath.
+    val tired = ease(since, who.holds, who.holds + 1.2)
+    face.pull(LID_L, 0.55, tired)
+    face.pull(LID_R, 0.55, tired)
+    face[TONGUE] = 0.7 * tired
+    face.pull(WORRY, 1.0, tired)
+}
+
+/** The part of the time that a silly face lasts, before somebody checks who's looking. */
+private const val SHAMELESS = 0.72
+
+/** The part of it that the shyest need before they dare. */
+private const val SHY = 0.85
+
+private fun silly(face: Face, who: Manner, since: Double) {
+    if (since < 0) return
+    val x = since % who.warms / who.warms
+    val k = bump(x, 0.0, 0.1, SHAMELESS, SHAMELESS + 0.1) * (1 - ease(since, who.holds, who.holds + 0.5))
+    // In between they look as if nothing had happened.
+    pose(face, 0.0, 1.0)
+    face.pull(LOOK_X, sin(since * 3 + who.beat * 9) * 0.9, 1 - k)
+    face.pull(SMILE, 0.0, 1 - k)
+    for (dial in listOf(YAW, PITCH, LOOK_Y, LID_L, LID_R, SKEW)) face.pull(dial, 0.0, k)
+    face[SILLY] = k
+    val wag = sin(since * 11 + who.beat * 9)
+    fun set(vararg to: Pair<Dial, Double>) = to.forEach { (dial, value) -> face.pull(dial, value, k) }
+    when (who.trick % TRICKS) {
+        0 -> set(TONGUE to 1.0, OPEN to 0.6, WIDTH to 0.8, SMILE to 0.6, CROSS to 1.0, ROLL to 0.22 + wag * 0.06, POP to 0.4)
+        1 -> set(PUFF to 1.0, WIDTH to 0.06, SMILE to 0.0, OPEN to 0.1, POP to 0.9, CROSS to 0.7, BROW to 1.0, STRETCH to -0.08 + wag * 0.02)
+        2 -> set(SMILE to -1.0, WIDTH to 1.0, OPEN to 0.4, TEETH to 1.0, WAVE to 1.0, LID_L to 0.7, SQUINT to 0.7, SKEW to 0.9, ROLL to -0.2 + wag * 0.04)
+        3 -> set(OPEN to 1.0, WIDTH to 1.0, SMILE to 0.7, TONGUE to 0.7, POP to 1.0, BROW to 1.0, STRETCH to 0.12 + wag * 0.03, ARM_L to 1.0, ARM_R to 1.0)
+        else -> set(SKEW to -1.0, OPEN to 0.3, WIDTH to 0.7, TONGUE to 0.8, LID_R to 1.0, LOOK_X to 0.6, LOOK_Y to -0.6, LEAN to 0.16 + wag * 0.05, BROW to 0.6)
+    }
+}
+
+/** So many different silly faces. */
+const val TRICKS = 5
 
 private fun habit(face: Face, who: Manner, t: Double, since: Double, smile: Double) {
     val b = who.beat
@@ -233,8 +297,15 @@ private val NOISES = mapOf(
     Habit.TALK to Triple(0.21, 5.0, listOf(0.0 to Noise.BABBLE)),
 )
 
-/** The noises that begin after [from] and until [to], in seconds since the group came in. */
-fun noises(who: Manner, from: Double, to: Double): List<Noise> {
+/** The noises that begin after [from] and until [to], in seconds since the group came in. The call came at [called]. */
+fun noises(who: Manner, from: Double, to: Double, called: Double? = null): List<Noise> {
+    if (who.call != Call.CHEESE) {
+        val late = who.hears + who.beat * who.warms * if (who.call == Call.SILLY) SHY else 1.0
+        val a = from - (called ?: return emptyList()) - late
+        val b = a + to - from
+        if (b < 0 || b > who.holds + 0.6 || a >= 0 && floor(a / who.warms) == floor(b / who.warms)) return emptyList()
+        return listOf(if (who.call == Call.JUMP) Noise.BOING else if (who.trick % 2 == 0) Noise.BLEH else Noise.AAH)
+    }
     val (every, shift, all) = NOISES[who.habit] ?: return emptyList()
     return all.filter { (at, _) -> floor((to + who.beat * shift - at) / every) > floor((from + who.beat * shift - at) / every) }.map { it.second }
 }

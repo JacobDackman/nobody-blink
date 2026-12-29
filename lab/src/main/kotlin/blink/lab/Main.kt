@@ -12,10 +12,20 @@ val HANDS = listOf(Hand("quick", 13, 4, 200), Hand("normal", 19, 6, 170), Hand("
 fun Group.shoot(hand: Hand, from: Int, rng: Rng): Shot {
     var at = from
     while (at < from + hand.patience && guests.any { flaw(it, it.face(at, from)) != null }) at++
-    return Shot(from, at + hand.late + rng.below(hand.shake * 2 + 1) - hand.shake)
+    return shoot(from, at + hand.late + rng.below(hand.shake * 2 + 1) - hand.shake)
 }
 
-fun main() {
+fun main(args: Array<String>) {
+    if (args.firstOrNull() == "blind") return (0 until 6).forEach { n ->
+        // Always the same time, without a look at anybody. Must not work.
+        val all = (1..40).map { cast(it)[n] }
+        val rates = (30..200 step 10).associateWith { long -> all.sumOf { g -> (100..900 step 100).count { from -> g.flaws(g.shoot(from, from + long)).all { it == null } } } * 100 / (all.size * 9) }
+        println("group ${n + 1}: " + rates.entries.joinToString(" ") { "${it.key}:${it.value}%" })
+    }
+    if (args.isNotEmpty()) return (0 until 6).forEach { n ->
+        val all = sample(n, 150).map { it.odds() }
+        println("group ${n + 1}: fair ${all.count { it.chance >= 0.34 && it.length >= 16 } * 100 / 150}%, start ${(all.map { it.chance }.average() * 100).roundToInt()}%, open ${all.map { it.length }.average().roundToInt()} ticks")
+    }
     val rounds = 60
     for (hand in HANDS) {
         val sum = Array(6) { DoubleArray(4) }

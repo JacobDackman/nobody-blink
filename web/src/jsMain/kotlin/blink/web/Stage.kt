@@ -9,39 +9,73 @@ import kotlin.math.sin
 /** Where somebody stands. */
 class Place(val guest: Int, val x: Double, val y: Double, val scale: Double, val lift: Double)
 
-/** Puts a group in front of a camera of any shape, the tall ones at the back. */
-fun arrange(group: Group, width: Double, height: Double): List<Place> {
-    val wide = width > height
-    val seen = group.guests.indices.filter { group.guests[it].behind == null }
-    val perRow = if (wide) 6 else 3
-    val rows = (seen.size + perRow - 1) / perRow
-    val byHeight = seen.sortedBy { group.guests[it].look.height }
-    val lines = List(rows) { r -> byHeight.subList(seen.size * r / rows, seen.size * (r + 1) / rows) }.map { line ->
-        // The tallest in the middle.
-        val left = ArrayDeque<Int>()
-        for ((k, g) in line.reversed().withIndex()) if (k % 2 == 0) left.addLast(g) else left.addFirst(g)
-        left.toList()
+/** How high above the head a hat goes, for the tallest hats. */
+private const val HAT = 58.0
+
+/** How far apart two rows may stand: any closer and hats hide faces, any wider and it isn't a group. */
+private const val CLOSE = 122.0
+private const val WIDE = 185.0
+
+/** Where the feet of the front row are, and what stays free above the highest head. */
+private class Frame(val floor: Double, val ceiling: Double)
+
+/** With the camera's words above and the button below, or as a print. */
+private fun frame(width: Double, height: Double, print: Boolean, title: Boolean = false) = when {
+    print -> Frame(0.93, 0.05)
+    title && width > height -> Frame(0.785, 0.21)
+    title -> Frame(0.77, 0.33)
+    width > height -> Frame(0.785, 0.115)
+    else -> Frame(0.77, 0.115)
+}
+
+/** Puts a group in front of a camera of any shape, as large as it goes, the tall ones at the back. */
+fun arrange(group: Group, width: Double, height: Double, print: Boolean = false): List<Place> {
+    val guests = group.guests
+    val byHeight = guests.indices.filter { guests[it].behind == null }.sortedBy { guests[it].look.height }
+    val hidden = guests.indices.filter { guests[it].behind != null }.associateBy { guests[it].behind }
+    // The first two stand below the name of the game.
+    val frame = frame(width, height, print, guests.size == 2)
+    val room = height * (frame.floor - frame.ceiling)
+    fun wide(g: Int) = guests[g].look.base * 2 + 26
+    fun lift(g: Int): Double {
+        val look = guests[g].look
+        val front = guests[g].behind?.let { guests[it].look }
+        return when {
+            front != null -> (front.height - look.height + look.head * 1.7) * 1.05
+            group.call == Call.JUMP -> 105.0
+            else -> look.height * 0.42
+        }
     }
-    fun wide(g: Int) = group.guests[g].look.base * 2 + 26
-    val span = lines.maxOf { it.sumOf(::wide) } + if (rows > 1) 60 else 0
-    val step = 128.0
-    val tall = (rows - 1) * step + 330
-    val scale = min(min(width * 0.94 / span, height * (if (wide) 0.7 else 0.74) / tall), if (wide) 1.7 else 1.9)
-    val floor = height * (if (wide) 0.785 else 0.76)
+    fun top(g: Int): Double = maxOf(
+        guests[g].look.height * (if (group.call == Call.JUMP) 1.08 else 1.0) + HAT + if (group.call == Call.JUMP || guests[g].behind != null) lift(g) else 0.0,
+        hidden[g]?.let(::top) ?: 0.0,
+    )
+
+    class Plan(val lines: List<List<Int>>) {
+        val span = lines.maxOf { it.sumOf(::wide) } + if (lines.size > 1) 60 else 0
+        fun tall(step: Double) = lines.withIndex().maxOf { (r, line) -> r * step + line.maxOf(::top) }
+        val scale = minOf(width * 0.95 / span, room / tall(CLOSE), if (width > height) 1.9 * height / 720 else 1.9 * width / 390)
+        val step = generateSequence(WIDE) { it - 4 }.first { it <= CLOSE || tall(it) * scale <= room }
+    }
+
+    val plan = (1..if (guests.size == 2) 1 else minOf(4, byHeight.size)).map { rows ->
+        Plan(List(rows) { r -> byHeight.subList(byHeight.size * r / rows, byHeight.size * (r + 1) / rows) }.map { line ->
+            // The tallest in the middle.
+            val row = ArrayDeque<Int>()
+            for ((k, g) in line.reversed().withIndex()) if (k % 2 == 0) row.addLast(g) else row.addFirst(g)
+            row.toList()
+        })
+    }.maxBy { it.scale }
+    val scale = plan.scale
     val places = mutableListOf<Place>()
-    for (r in lines.indices.reversed()) {
-        val line = lines[r]
-        val total = line.sumOf(::wide)
-        var x = width / 2 - total * scale / 2 + if (rows > 1) (if (r % 2 == 0) -26 else 26) * scale else 0.0
-        val y = floor - r * step * scale
+    for (r in plan.lines.indices.reversed()) {
+        val line = plan.lines[r]
+        var x = width / 2 - line.sumOf(::wide) * scale / 2 + if (plan.lines.size > 1) (if (r % 2 == 0) -26 else 26) * scale else 0.0
+        val y = height * frame.floor - r * plan.step * scale
         for (g in line) {
             val at = x + wide(g) * scale / 2
-            for (h in group.guests.indices) if (group.guests[h].behind == g) {
-                val front = group.guests[g].look
-                val back = group.guests[h].look
-                places += Place(h, at + 8 * scale, y - 14 * scale, scale, (front.height - back.height + back.head * 1.7) * 1.05)
-            }
-            places += Place(g, at, y, scale, group.guests[g].look.height * 0.42)
+            hidden[g]?.let { places += Place(it, at + 8 * scale, y - 14 * scale, scale, lift(it)) }
+            places += Place(g, at, y, scale, lift(g))
             x += wide(g) * scale
         }
     }
@@ -51,7 +85,7 @@ fun arrange(group: Group, width: Double, height: Double): List<Place> {
 private val ROOMS = listOf("#ffd9a0" to "#ff9f6b", "#bfe8df" to "#5cc9b2", "#ffe39a" to "#f7bd3a", "#d9d3ff" to "#9d93f5", "#ffd0df" to "#ff8fb5", "#c4e4fb" to "#62b9f5")
 
 /** A paper wall that rolls onto the floor, and lamps. */
-fun Pen.room(n: Int, w: Double, h: Double) {
+fun Pen.room(n: Int, w: Double, h: Double, floor: Double = 0.93) {
     val (light, deep) = ROOMS[n % ROOMS.size]
     fill(deep) { rect(0.0, 0.0, w, h) }
     val m = min(w, h)
@@ -66,7 +100,7 @@ fun Pen.room(n: Int, w: Double, h: Double) {
         bezierCurveTo(left - m * 0.1, h * 0.9, left, h * 0.8, left, h * 0.62)
         closePath()
     }
-    fill("rgba(255,255,255,.4)") { ellipse(w / 2, h * (if (w > h) 0.8 else 0.77), min(w * 0.44, m * 0.95), h * 0.11, 0.0, 0.0, 2 * PI) }
+    fill("rgba(255,255,255,.4)") { ellipse(w / 2, h * floor, min(w * 0.44, m * 0.95), h * 0.11, 0.0, 0.0, 2 * PI) }
     for (side in listOf(-1, 1)) at(w / 2 + side * min(w * 0.5, m * 1.02), h * 0.05, m / 720) {
         line(INK, 7.0) { moveTo(0.0, 0.0); lineTo(side * 30.0, 700.0) }
         save()
@@ -76,6 +110,9 @@ fun Pen.room(n: Int, w: Double, h: Double) {
         restore()
     }
 }
+
+/** The room of the camera, where the button needs its place. */
+fun Pen.studio(n: Int, w: Double, h: Double) = room(n, w, h, frame(w, h, false).floor + 0.015)
 
 fun Pen.group(group: Group, places: List<Place>, faces: List<Face>) {
     for (p in places) {

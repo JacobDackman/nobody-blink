@@ -31,6 +31,16 @@ class CastTest {
     fun sameNumberSamePeople() = assertEquals(cast(9), cast(9))
 
     @Test
+    fun theCameraIsKindButNeverUnfair() {
+        for (round in rounds) for (group in round) for (at in 300..500 step 23) {
+            fun good(shot: Shot) = group.flaws(shot).count { it == null }
+            val shot = group.shoot(240, at)
+            assertTrue(shot.at in at - KIND..at)
+            assertTrue(good(shot) >= good(Shot(240, at)))
+        }
+    }
+
+    @Test
     fun smilesCrack() {
         for (round in rounds) for (group in round) {
             val late = group.flaws(Shot(200, 200 + 7 * SECOND))

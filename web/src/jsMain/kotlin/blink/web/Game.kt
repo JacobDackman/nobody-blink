@@ -5,7 +5,7 @@ import kotlin.random.Random
 
 enum class Phase { TITLE, POSE, HOLD, REVEAL, ALBUM }
 
-enum class News { HOLD, CLICK, DROP, NEXT, AGAIN, ALBUM, HOME }
+enum class News { HOLD, TAP, CLICK, DROP, NEXT, AGAIN, ALBUM, HOME }
 
 /** Nobody can say "cheese" for longer than this. */
 private const val BREATH = 8 * SECOND - 1
@@ -49,8 +49,12 @@ class Game(private val book: Book) {
     var ripe = false
         private set
 
-    /** Whoever has let go at the right moment once needs no more help. */
-    val learned get() = !demo && (number > 1 || prints.any { it.perfect })
+    /** The last press was too short for a picture. */
+    var tapped = false
+        private set
+
+    /** Whoever has let go at the right moment once needs no more help, until something else is called for. */
+    val learned get() = !demo && prints.any { it.group.call == group.call && (it.perfect || it.number < number) }
     var on: (News) -> Unit = {}
 
     init {
@@ -79,6 +83,7 @@ class Game(private val book: Book) {
         // What a code can keep.
         if (tick > (1 shl Round.TICK_BITS) - BREATH) tick = SECOND
         from = tick
+        tapped = false
         to(Phase.HOLD)
         on(News.HOLD)
     }
@@ -92,18 +97,26 @@ class Game(private val book: Book) {
         }
         when (phase) {
             Phase.TITLE -> hold()
-            Phase.POSE -> if (since > 10) hold()
+            Phase.POSE -> if (since > (if (tries == 0 && !tapped) ARRIVAL else 10)) hold()
             Phase.REVEAL -> if (since > SKIP) proceed()
             else -> Unit
         }
     }
 
     fun release() {
-        if (phase == Phase.HOLD && !demo) shoot()
+        if (phase != Phase.HOLD || demo) return
+        // Nobody can get ready that fast: a tap costs no picture.
+        if (since < TAP) {
+            tapped = true
+            to(Phase.POSE)
+            ripe = false
+            return on(News.TAP)
+        }
+        shoot()
     }
 
     private fun shoot() {
-        prints += Print(number, group, Shot(from, tick))
+        prints += Print(number, group, group.shoot(from, tick))
         ripe = false
         to(Phase.REVEAL)
         on(News.CLICK)
@@ -162,6 +175,11 @@ class Game(private val book: Book) {
     }
 
     companion object {
+        /** A group needs so long to come in, and a finger so long to stop skipping. */
+        const val ARRIVAL = 26
+
+        /** Anything shorter isn't a hold. */
+        const val TAP = 20
         const val SKIP = 80
         const val PERFECT = 165
         const val FLAWED = 235

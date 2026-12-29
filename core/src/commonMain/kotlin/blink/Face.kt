@@ -27,6 +27,9 @@ enum class Dial(val rest: Double) {
 
     /** The size of a chewing gum bubble. */
     BUBBLE(0.0),
+
+    /** How much of a silly face this is. */
+    SILLY(0.0),
 }
 
 /** All dials of one guest at one moment. */

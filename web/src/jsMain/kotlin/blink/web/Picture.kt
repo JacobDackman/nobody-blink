@@ -22,12 +22,12 @@ const val GOLD = "#ffd23f"
 /** Where the camera looks: at all of it, or part of the way to one face. */
 class Aim(val guest: Int, val part: Double, val size: Double = 0.3)
 
-/** A photograph of any size. */
-class Photo(val print: Print, val width: Double, val height: Double) {
-    private val places = arrange(print.group, width, height)
+/** A photograph of any size: as [seen] through the camera, or closer, to hang on a wall. */
+class Photo(val print: Print, val width: Double, val height: Double, seen: Boolean = false) {
+    private val places = arrange(print.group, width, height, !seen)
     val image: HTMLCanvasElement = canvas(width.toInt(), height.toInt()).also {
         val pen = it.pen()
-        pen.room(print.number, width, height)
+        if (seen) pen.studio(print.number, width, height) else pen.room(print.number, width, height)
         pen.group(print.group, places, print.group.guests.indices.map(print::face))
     }
 

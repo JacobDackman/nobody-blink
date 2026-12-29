@@ -44,15 +44,26 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
 
     fun news(what: News) {
         when (what) {
-            News.HOLD -> if (!game.demo) sound.cheese(game.group)
+            News.HOLD -> {
+                find("call").classList.remove("new")
+                if (!game.demo) sound.cheese(game.group)
+            }
             News.CLICK -> {
                 photo = null
                 heard = 0
                 if (!game.demo) sound.shutter()
             }
             News.DROP -> sound.drop()
+            News.TAP -> sound.drop()
             News.NEXT -> {
                 arrival = time
+                val call = find("call")
+                call.classList.remove("new")
+                if (game.groups[game.number - 1].call != game.group.call) {
+                    // Reading the width makes the browser start the animation again.
+                    call.offsetWidth
+                    call.classList.add("new")
+                }
                 sound.slide()
             }
             News.ALBUM -> album()
@@ -84,7 +95,7 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
 
     private fun live(from: Int?) {
         val faces = game.group.guests.map { it.face(game.tick, from) }
-        pen.room(game.number, width, height)
+        pen.studio(game.number, width, height)
         // A new group hurries in from the side.
         val late = 1 - ease(time - arrival, 0.0, 0.45)
         pen.save()
@@ -102,7 +113,7 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
 
     private fun reveal(t: Double) {
         val print = game.print
-        val shot = photo ?: Photo(print, width, height).also { photo = it }
+        val shot = photo ?: Photo(print, width, height, seen = true).also { photo = it }
         val m = min(width, height)
         val worst = print.worst
         // First all of it, then the face nobody will ever forget, then the print.
@@ -117,7 +128,7 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
         pen.save()
         pen.translate(width / 2, height * (0.5 - 0.03 * card))
         pen.rotate(-0.035 * card)
-        pen.scale(1 - 0.3 * card, 1 - 0.3 * card)
+        pen.scale(1 - 0.16 * card, 1 - 0.16 * card)
         pen.translate(-width / 2, -height / 2)
         if (worst != null && zoom > 0) {
             // The picture shakes when the camera lands on it.
@@ -172,15 +183,22 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
 
     private fun texts() {
         val hold = game.phase == Phase.HOLD
+        val call = game.group.call
+        say("call", when (call) { Call.CHEESE -> "Say cheese!"; Call.JUMP -> "Jump!"; Call.SILLY -> "Silly faces!" })
         val help = hold && game.ripe && !game.learned
         say("shutter-text", when {
             help -> "Let go!"
             hold -> ""
+            game.tapped -> "Hold it!"
             else -> "Hold"
         })
         find("shutter").classList.toggle("down", hold)
         find("shutter").classList.toggle("ripe", help)
-        say("cheese", if (hold) "Ch" + "e".repeat(min(2 + game.since / 7, 26)) else "")
+        find("shutter").classList.toggle("tapped", game.tapped)
+        // The word grows on both sides of the button, where it hides nobody.
+        val (start, sound) = when (call) { Call.CHEESE -> "Ch" to "e"; Call.JUMP -> "Ju" to "u"; Call.SILLY -> "Bl" to "e" }
+        say("start", if (hold && !help) start else "")
+        say("cheese", if (hold && !help) sound.repeat(min(1 + game.since / 9, if (width > height) 7 else 5)) else "")
         say("film", "●".repeat((game.group.tries - game.tries).coerceAtLeast(0)))
         say("count", "${game.number + 1}/${game.groups.size}")
         val t = game.since / SECOND.toDouble()
@@ -204,7 +222,7 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
         box.innerHTML = ""
         val wide = width > height
         for ((n, print) in game.round.prints.withIndex()) {
-            val small = if (wide) Photo(print, 480.0, 300.0) else Photo(print, 400.0, 400.0)
+            val small = if (wide) Photo(print, 480.0, 300.0) else Photo(print, 400.0, 360.0)
             val figure = document.createElement("figure") as HTMLElement
             figure.style.animationDelay = "${n * 0.12}s"
             figure.appendChild(small.image)
@@ -212,12 +230,25 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
             val note = document.createElement("figcaption")
             note.textContent = if (print.perfect) "★ Perfect" else "${print.good} of ${print.flaws.size}"
             figure.appendChild(note)
+            figure.addEventListener("click", { enlarge(print) })
             box.appendChild(figure)
         }
         say("score", "${game.round.good} of ${game.round.faces} faces")
         val rank = book.best().indexOfFirst { it.me == game.round.me } + 1
         say("rank", if (book.today.size < 2) "" else if (rank == 1) "Best today!" else "Number $rank today")
         become()
+    }
+
+    /** A tap on a picture brings it closer, another one puts it back. */
+    private fun enlarge(print: Print) {
+        val dense = min(window.devicePixelRatio, 2.0)
+        val large = Photo(print, window.innerWidth * 0.92 * dense, window.innerHeight * 0.88 * dense)
+        for (g in print.flaws.indices) large.mark(large.image.pen(), g, 1.0)
+        val box = find("large")
+        box.innerHTML = ""
+        box.appendChild(large.image)
+        document.body!!.setAttribute("data-page", "large")
+        sound.slide()
     }
 
     /** Shows who the player is now. */
@@ -250,7 +281,7 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
         val drop = 1 - ease(t, 0.0, 0.25)
         face[Dial.HOP] = drop
         face[Dial.STRETCH] += -0.25 * max(0.0, 1 - kotlin.math.abs(t - 0.32) * 7)
-        p.at(c.width / 2.0, c.height - 14.0, 1.0) { figure(look, face, null, 330.0) }
+        p.at(c.width / 2.0, c.height - 14.0, 300 / (look.height + 60)) { figure(look, face, null, 330.0) }
     }
 
     /** The page behind the code: somebody's pictures, on their own phone. */

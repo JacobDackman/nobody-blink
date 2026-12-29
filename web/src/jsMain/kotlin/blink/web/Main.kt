@@ -28,6 +28,7 @@ fun main() {
     fun click(id: String, then: () -> Unit) = find(id).addEventListener("click", { then() })
     click("again") { game.home() }
     click("another") { game.another(); screen.become() }
+    click("large") { document.body!!.removeAttribute("data-page") }
     click("mute") { sound.muted = !sound.muted; document.body!!.classList.toggle("muted", sound.muted) }
     document.body!!.classList.toggle("muted", sound.muted)
     click("save") { keep(screen.mine(), "nobody-blink.png", "I had one job: nobody blinks. $HOME") }
@@ -70,7 +71,7 @@ fun main() {
                 game.tick()
                 if (!game.demo && (game.phase == Phase.POSE || game.phase == Phase.HOLD)) {
                     val t = game.tick / SECOND.toDouble()
-                    for (g in game.group.guests) for (n in noises(g.who, t - 1.0 / SECOND, t))
+                    for (g in game.group.guests) for (n in noises(g.who, t - 1.0 / SECOND, t, if (game.phase == Phase.HOLD) game.from / SECOND.toDouble() else null))
                         // With "cheese" on their lips only those who can't help it are heard.
                         if (game.phase == Phase.POSE || n != Noise.BABBLE) sound.noise(n, g.look, if (game.phase == Phase.POSE) 0.5 else 0.8)
                 }
