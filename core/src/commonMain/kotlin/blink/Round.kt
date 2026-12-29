@@ -18,7 +18,10 @@ class Print(val number: Int, val group: Group, val shot: Shot) {
     val haunted get() = perfect && group.twist == Twist.GHOST
 
     /** The guest whose face is the funniest thing in the picture. */
-    val worst = flaws.indices.filter { flaws[it] != null }.minByOrNull { flaws[it]!!.ordinal }
+    val worst = flaws.indices.filter { flaws[it] != null }.minByOrNull { flaws[it]!!.rank }
+
+    /** The last one of a film, and nobody blinked. */
+    val crown get() = perfect && number == FILM - 1
 
     fun face(guest: Int) = if (guest == faces) bombFace(shot) else group.face(guest, shot)
 }
@@ -57,6 +60,12 @@ class Round(
     private fun print(what: Pair<Int, Shot>) = what.let { (n, shot) -> Print(n, cast(seed, n, visitors, team), shot) }
     val prints by lazy { kept.map(::print) }
     val worst by lazy { blooper?.let(::print) }
+
+    /** The large one: the last picture of a whole film if it went well, and otherwise the funniest that went wrong. */
+    val cover get() = prints.lastOrNull { it.crown } ?: worst ?: prints.lastOrNull()
+
+    /** The small ones. */
+    val others get() = (prints + listOfNotNull(worst)).filter { it !== cover }.sortedBy { it.number }
 
     fun encode(): String {
         val out = BitWriter()
@@ -105,7 +114,7 @@ class Round(
         private const val POKE_BITS = 9
         private const val BOMB_BITS = 7
 
-        /** So many perfect pictures go on the last page. */
+        /** So many small pictures go on the last page. */
         const val KEPT = 6
 
         /** The ones worth looking at: a ghost, something special, and then those with the most stars. */
@@ -113,8 +122,11 @@ class Round(
 
         fun of(seed: Int, visitors: List<Int>, prints: List<Print>, me: Int, event: String = "", team: Shirt? = null): Round {
             val good = prints.filter { it.perfect }
-            val worst = prints.filter { it.worst != null }.minByOrNull { it.flaws[it.worst!!]!!.ordinal }
-            return Round(seed, visitors, total(prints), good.sortedWith(BEST).take(KEPT).sortedBy { it.number }.map { it.number to it.shot }, worst?.let { it.number to it.shot }, me, short(event), team)
+            val worst = prints.filter { it.worst != null }.minByOrNull { it.flaws[it.worst!!]!!.rank }
+            // With a last picture that is worth the wall, the worst one is among the small ones.
+            val last = good.filter { it.crown }
+            val best = (good - last.toSet()).sortedWith(BEST).take(if (last.isEmpty() || worst == null) KEPT else KEPT - 1) + last
+            return Round(seed, visitors, total(prints), best.sortedBy { it.number }.map { it.number to it.shot }, worst?.let { it.number to it.shot }, me, short(event), team)
         }
 
         /** Reads a round back. Null if the text isn't one, or was damaged on the way. */

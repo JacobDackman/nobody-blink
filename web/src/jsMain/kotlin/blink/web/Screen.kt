@@ -104,6 +104,7 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
             Touch.SHOO -> if (game.group.messy) sound.focus(4) else sound.wings()
             Touch.WIPE -> sound.squeak()
             Touch.BONK -> sound.bonk()
+            Touch.CLING -> sound.squeak()
             Touch.NOTHING -> Unit
         }
     }
@@ -177,6 +178,8 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
         if (shot.bombed) {
             val (x, y, r) = spot(game.group, bombPlace(game.group, shot, width, height, now), bombFace(shot))
             lurked = Lurk(x, y, r, time)
+            // A friend who has been sent away before doesn't let go at once.
+            if (scene.grip > 0 && scene.invited && scene.bombs < BOMBS - 1) label("${scene.grip} more!".takeIf { scene.grip < GRIP } ?: "$GRIP pokes!", x, y - r * 1.5, r * 0.5, "#ff8a1f", -0.06)
             // Nobody has touched a key, so it has to be said who this is.
             // On their own shirt, because the faces around are what everybody looks at.
             if (!scene.invited) label("stranger!", x.coerceIn(r * 1.4, width - r * 1.4), min(y + r * 1.6, height - r * 0.3), r * 0.5, RED, -0.06)
@@ -275,6 +278,11 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
         for (p in now) {
             val g = p.guest
             val (x, y, r) = spot(game.group, p, faces[g])
+            // A frame would say that there is nothing to do here, but somebody can't be seen behind them.
+            if (scene.behind(g) != null) {
+                found -= g
+                continue
+            }
             if (game.group.flaw(g, shot) == null) {
                 val tired = !scene.sure && !game.group.content(g, shot)
                 // Whoever was fine from the start has to be recognized. Only the first few groups are easier.
@@ -287,7 +295,7 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
                     pen.sweat(x, y, r, time)
                     // Whoever has seen it a few times knows.
                     val asked = game.phase == Phase.POSE && scene.felt[g] >= 0 && words.none { abs(it.x - x) < r * 1.6 }
-                    if (asked && (taught.size < 4 || game.number * 10 + g in taught)) taught += game.number * 10 + g
+                    if (asked && (taught.size < 8 || game.number * 10 + g in taught)) taught += game.number * 10 + g
                     if (asked && game.number * 10 + g in taught) label("again!", x, y - r * 1.2, r * 0.5, "#ff8a1f", -0.06)
                 }
                 pen.focus(x, y, r, 1 - ease(time - since, 0.0, 0.14), if (game.group.flock) 0.2 else game.group.rest(g, shot), tired, all, time)
@@ -562,7 +570,9 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
         val first = now.none { it.y > place.y + 1 }
         val size = min(27 * place.scale, r * if (first) 0.5 else 0.4)
         val half = name(who).length * size * 0.27
-        pen.words(name(who), place.x.coerceIn(half, width - half) + width * late * late, if (first) place.y + 24 * place.scale else y - r * 1.75, size, GOLD, INK, -0.02)
+        // The friend's button is in the lower right corner.
+        val floor = if (width > height && place.x + half > width * 0.7) height - 10.8 * min(width * 0.01, height * 0.0178) else height
+        pen.words(name(who), place.x.coerceIn(half, width - half) + width * late * late, if (first) min(place.y + 24 * place.scale, floor) else y - r * 1.75, size, GOLD, INK, -0.02)
     }
 
     /** Sounds that belong to a moment of the reveal, each only once. */
@@ -630,6 +640,11 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
         }
         pen.restore()
         if (worst == null && !calm) confetti(t - 0.75)
+        // Twice as much for the last one.
+        if (print.crown && !calm) confetti(t - 1.6)
+        // The friend's key did nothing, and they should know why.
+        val late = game.missed / SECOND.toDouble()
+        if (late >= 0 && t - late < 0.9) pen.words("Too late!", width * 0.82, height * 0.88 - 60 * (t - late) * m / 720, m * 0.075 * ease(t - late, 0.0, 0.1), "#8f86f2", "#ffffff", -0.08)
         val flash = (1 - ease(t, 0.03, 0.3)) * if (calm) 0.35 else if (print.group.dark(print.shot.at)) 0.7 else 0.8
         if (flash > 0) pen.fill("rgba(255,255,255,$flash)") { rect(0.0, 0.0, width, height) }
     }
@@ -671,7 +686,7 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
         find("clock").classList.toggle("soon", game.phase == Phase.POSE && left < game.group.time * 0.3)
         find("bomb").classList.toggle("tired", !game.scene.nerve)
         // Somebody comes up right there.
-        find("bomb").classList.toggle("aside", game.scene.shot.let { it.bombed && it.side > 0.4 })
+        find("bomb").classList.toggle("aside", game.scene.bomb > 0 && game.scene.shot.side > 0.4)
         find("bomb").classList.toggle("back", pointing && game.phase == Phase.POSE)
         document.body!!.classList.toggle("eager", game.eager)
         for (k in 0 until Game.LIVES) document.getElementById("heart$k")!!.classList.toggle("lost", k >= game.lives)
@@ -700,6 +715,7 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
         val open = game.phase == Phase.REVEAL && !game.demo && t > if (game.print.perfect) 0.75 else 1.9
         say("verdict", when {
             !open -> ""
+            game.print.crown -> "What a film!"
             game.print.perfect -> "Perfect! +${game.print.stars - game.print.bonus}"
             game.number == 0 -> "Once more!"
             game.print.good == game.print.faces -> if (game.sabotaged) "★ ${Game.SPOILS} for your friend!" else "Photobombed!"

@@ -47,6 +47,39 @@ class RoundTest {
         assertNull(Round.decode("hello"))
     }
 
+    /** Everybody who was poked for so long that they look good, or nobody at all. */
+    private fun print(seed: Int, n: Int, good: Boolean): Print {
+        val scene = Scene(cast(seed, n), alone = false)
+        while (true) {
+            val shot = scene.step()
+            if (shot != null) return Print(n, scene.group, shot)
+            if (good && scene.tick >= ARRIVAL && scene.tick % 4 == 0) scene.group.guests.indices.firstOrNull { scene.group.flaw(it, scene.shot).let { f -> f != null && f != Flaw.CROSS } }?.let { scene.touch(if (it in scene.shot.birds) Pigeon(it) else Someone(it)) }
+        }
+    }
+
+    @Test
+    fun aFilmThatEndsWellHasItsLastPictureOnTheWall() {
+        val prints = List(FILM) { print(5, it, good = it != 3) }
+        assertTrue(prints.last().crown)
+        val round = Round.decode(Round.of(5, emptyList(), prints, 1).encode())!!
+        assertEquals(FILM - 1, round.cover!!.number)
+        assertEquals(Round.KEPT, round.others.size)
+        assertTrue(round.others.any { it.number == 3 }, "what went wrong is among the small ones")
+        val perfect = Round.of(5, emptyList(), List(FILM) { print(5, it, good = true) }, 1)
+        assertEquals(Round.KEPT, perfect.others.size)
+        assertEquals(FILM - 1, perfect.cover!!.number)
+        assertTrue(perfect.others.none { it.number == FILM - 1 }, "not twice")
+    }
+
+    @Test
+    fun aFaceIsFunnierThanAPie() {
+        val seed = (1..200).first { s -> (4..12).any { cast(s, it).messy } }
+        val pies = (4..12).first { cast(seed, it).messy }
+        val prints = listOf(print(seed, pies, good = false), print(seed, 1, good = false))
+        assertEquals(Flaw.PIE, prints[0].flaws[0])
+        assertEquals(1, Round.of(seed, emptyList(), prints, 1).cover!!.number)
+    }
+
     @Test
     fun visitorsStandInOneGroup() {
         val visitors = List(CROWD) { Rng(77 + it).below(SEEDS) }

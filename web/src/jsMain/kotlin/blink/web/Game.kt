@@ -14,6 +14,9 @@ private val SHOW = listOf(null, Special.TROPHY, Special.SPY, Special.PARK, null,
 /** On the title, so long without a visitor until the camera plays by itself. */
 private const val ALONE = 11 * SECOND
 
+/** Two friends who swap places need longer for that. */
+private const val SWAP = 60 * SECOND
+
 /** So many have to have been here before all of them are shown, and for so long. */
 private const val MANY = 10
 private const val PARADE = 9 * SECOND
@@ -71,6 +74,9 @@ class Game(private val book: Book) {
     val theirs get() = (rival?.score ?: 0) + ruined * SPOILS
     private var turn = 0
 
+    /** For so long everybody on the title has looked good. */
+    private var well = 0
+
     /** Nobody has touched anything for so long. */
     private var quiet = 0
     val print get() = prints.last()
@@ -111,6 +117,10 @@ class Game(private val book: Book) {
     /** A friend couldn't wait for the second group. */
     val eager get() = number == 0 && phase == Phase.POSE && !demo && since - pressed < 2 * SECOND
     private var pressed = -9 * SECOND
+
+    /** The friend was too late: the camera had clicked already. */
+    var missed = -9 * SECOND
+        private set
 
     /** The first poke for nothing of a game is forgiven. */
     private var warned = false
@@ -174,12 +184,14 @@ class Game(private val book: Book) {
         since = 0
         touchedAt = 0
         pressed = -9 * SECOND
+        missed = -9 * SECOND
     }
 
     /** A friend has the other button: up comes somebody who has no business in the picture. */
     fun bomb(place: Int = Random.nextInt(PLACES)) {
         quiet = 0
         if (number == 0) pressed = since
+        if (phase == Phase.REVEAL && !demo) missed = since
         if (demo || number == 0 || phase != Phase.POSE || !scene.bomb(place)) return
         tries++
         on(News.BOMB)
@@ -270,13 +282,19 @@ class Game(private val book: Book) {
         when (phase) {
             Phase.TITLE -> if (parade) { if (since > PARADE) home() } else {
                 scene.step()
+                // Everybody looks good, so nobody needs a visitor any more. The fun begins again.
+                well = if (group.guests.indices.all { group.flaw(it, scene.shot) == null }) well + 1 else 0
+                if (well > CONTENT) { well = 0; enter(group) }
                 // A finger shows what fingers are for: first whom, then what.
                 if (since % HINT == HINT / 6) aim()
                 if (since % HINT == HINT / 2 && aimed >= 0) show(aimed)
-                if (since > ALONE && turn % (SHOW.size + 1) == SHOW.size) {
+                // Two who have gone away in the middle of their match won't come back for it.
+                if (rival != null) return if (minOf(since, quiet) > SWAP) home() else Unit
+                val alone = since > ALONE
+                if (alone && turn % (SHOW.size + 1) == SHOW.size) {
                     turn++
                     if (book.crowd().size >= MANY) { parade = true; to(Phase.TITLE) }
-                } else if (since > ALONE) {
+                } else if (alone) {
                     demo = true
                     clumsy = false
                     val next = turn++ % (SHOW.size + 1)
@@ -304,7 +322,7 @@ class Game(private val book: Book) {
                 if (bomb == 0 && scene.bomb > 0) on(News.BOMB)
                 if (shot != null) shoot(shot) else if ((number > 0 || scene.left < group.time) && scene.left % SECOND == 0) on(News.BEEP)
             }
-            Phase.REVEAL -> if (since > if (!print.perfect) FLAWED else if (number < 3) PERFECT else QUICK) proceed()
+            Phase.REVEAL -> if (since > if (!print.perfect) FLAWED else if (print.crown) CROWN else if (number < 3) PERFECT else QUICK) proceed()
             Phase.ALBUM -> if (minOf(since, quiet) > AWAY) home()
         }
     }
@@ -327,6 +345,9 @@ class Game(private val book: Book) {
         private const val HINT = 210
         private const val PUZZLED = 100
 
+        /** So long everybody on the title may look good. */
+        private const val CONTENT = 80
+
         /** A finger needs so long to stop poking. */
         const val SKIP = 45
 
@@ -340,6 +361,9 @@ class Game(private val book: Book) {
         /** Whoever has seen a few perfect pictures wants the next group. */
         const val QUICK = 90
         const val FLAWED = 165
+
+        /** A whole film is worth a moment. */
+        const val CROWN = 200
 
         /** Nobody plays any more, so the booth has to be ready for somebody else. */
         const val LEFT = 20 * SECOND

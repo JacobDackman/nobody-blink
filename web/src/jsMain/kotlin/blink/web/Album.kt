@@ -19,7 +19,7 @@ class Album(private val game: Game, private val sound: Sound, private val book: 
         val box = find("prints")
         box.innerHTML = ""
         val wide = window.innerWidth > window.innerHeight
-        for ((n, print) in game.round.prints.withIndex()) {
+        for ((n, print) in game.round.others.withIndex()) {
             val small = if (wide) Photo(print, 440.0, 400.0) else Photo(print, 400.0, 360.0)
             val figure = document.createElement("figure") as HTMLElement
             figure.style.animationDelay = "${n * 0.12}s"
@@ -38,8 +38,9 @@ class Album(private val game: Game, private val sound: Sound, private val book: 
         val far = if (game.prints.size == FILM) "The whole film!" else "Picture ${game.prints.size} of $FILM"
         // Two friends have both had the camera now, and all they want to know is who has won.
         say("score", if (rival == null) stars else if (game.mine > game.theirs) "You win!" else if (game.mine == game.theirs) "A draw!" else "Your friend wins!")
-        say("rank", if (rival != null) "${game.mine} to ${game.theirs}" else far + if (book.today.size < 2) "" else if (rank == 1) " Best today!" else if (rank * 2 <= book.today.size) " Number $rank today" else "")
-        say("bombs", if (rival != null) "$stars, and ${game.lead} for photobombs" else if (game.ruined > 0) "Your friend starts with ★ ${game.ruined * Game.SPOILS}" else "")
+        val end = if (far.endsWith("!")) " " else ". "
+        say("rank", if (rival != null) "${game.mine} to ${game.theirs}" else far + if (book.today.size < 2) "" else end + if (rank == 1) "Best today!" else "Best today: ${book.best().first().score}")
+        say("bombs", if (rival != null) "With photobombs: $score + ${game.lead} to ${rival.score} + ${game.theirs - rival.score}" else if (game.ruined > 0) "Your friend starts with ★ ${game.ruined * Game.SPOILS}" else "")
         say("again", if (swaps) "Swap places!" else if (rival != null) "Rematch!" else if (book.home) "Again!" else "Next, please!")
         // The large one gets the room that the others leave, so the page has to be there to measure it.
         document.body!!.setAttribute("data-phase", "album")
@@ -48,10 +49,10 @@ class Album(private val game: Game, private val sound: Sound, private val book: 
         top.innerHTML = ""
         val space = top.getBoundingClientRect()
         val picture = hero(game.round, space.width * dense, space.height * dense)
-        picture.addEventListener("click", { if (game.since > Game.READY) (game.round.worst ?: game.round.prints.lastOrNull())?.let(::enlarge) })
+        picture.addEventListener("click", { if (game.since > Game.READY) game.round.cover?.let(::enlarge) })
         top.appendChild(picture)
         val note = document.createElement("figcaption")
-        note.textContent = (game.round.worst ?: game.round.prints.lastOrNull())?.stars?.takeIf { it > 0 }?.let { "★ $it" }.orEmpty()
+        note.textContent = game.round.cover?.stars?.takeIf { it > 0 }?.let { "★ $it" }.orEmpty()
         top.appendChild(note)
         become()
     }
@@ -62,7 +63,8 @@ class Album(private val game: Game, private val sound: Sound, private val book: 
     /** A tap on a picture brings it closer, another one puts it back. */
     private fun enlarge(print: Print) {
         val dense = min(window.devicePixelRatio, 2.0)
-        val large = Photo(print, window.innerWidth * 0.92 * dense, window.innerHeight * 0.88 * dense)
+        // In the shape of the screen, and everybody stands where they stood for the camera.
+        val large = Photo(print, window.innerWidth * 0.9 * dense, window.innerHeight * 0.9 * dense, framed = true)
         for (g in print.flaws.indices) large.mark(large.image.pen(), g, 1.0)
         val box = find("large")
         box.innerHTML = ""

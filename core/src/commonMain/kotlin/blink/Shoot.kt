@@ -19,11 +19,16 @@ data class Group(val guests: List<Guest>, val time: Int, val bomber: Int, val tw
     val call get() = guests.first().who.call
 }
 
-/** What is wrong with a face in a picture, the funniest first. */
+/** What is wrong with a face in a picture, and the word for it. */
 enum class Flaw(val word: String) {
     BOMB("photobomb!"), SPY("a spy!"), PIE("yuck!"), BIRD("pigeon!"), CRY("waaah!"), CROSS("hey!"), GUM("gum!"), SNEEZE("achoo"), TONGUE("bleh"), NOSE("nose!"), YAWN("yawn"), GIGGLE("haha!"), BLUR("blurry!"), BLINK("zzz"), GROUND("jump!"), PEEK("peek!"),
-    BORING("boring!"), AWAY("hello?"), GLUM("smile!"), HIDDEN("hiding!"), LATE("wait!"), WEAK("lift!")
+    BORING("boring!"), AWAY("hello?"), GLUM("smile!"), HIDDEN("hiding!"), LATE("wait!"), WEAK("lift!");
+
+    /** The funniest first, and last of all those where there is no face to laugh at. */
+    val rank get() = ordinal + if (this in FACELESS) 100 else 0
 }
+
+private val FACELESS = setOf(Flaw.PIE, Flaw.BIRD, Flaw.HIDDEN, Flaw.LATE)
 
 /** Looks at a face the way everybody looks at a picture: at what can be seen, not at what it was meant to be. */
 fun flaw(guest: Guest, face: Face): Flaw? = when {

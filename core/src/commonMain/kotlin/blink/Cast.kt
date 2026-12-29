@@ -200,7 +200,7 @@ private fun time(n: Int, people: Int, pokes: Int) =
 private val PACE = mapOf(null to 1.4, Call.JUMP to 1.35, Call.NAP to 1.2, Call.FREEZE to 1.1, Call.SERIOUS to 1.1, Call.SILLY to 1.05)
 private val SPECIAL_PACE = mapOf(
     Special.REUNION to 1.05, Special.NURSERY to 0.6, Special.WALLFLOWERS to 1.15, Special.PARK to 0.65,
-    Special.SPY to 0.8, Special.PIES to 1.45, Special.TROPHY to 0.6, Special.FINALE to 1.4,
+    Special.SPY to 0.8, Special.PIES to 1.45, Special.TROPHY to 0.6, Special.FINALE to 1.15,
 )
 
 /** Nobody can look and decide in less, however good they are, and then every poke takes a moment, and fetching somebody takes longer. */
@@ -225,13 +225,14 @@ fun cast(seed: Int, n: Int, visitors: List<Int> = emptyList(), team: Shirt? = nu
     // At least two need somebody.
     // When all are asked for the same, half of them do it already, and whoever doesn't look can't tell which.
     val split = people.indices.takeIf { people[0].who.call in SAME }?.let { all -> generateSequence(all.toList()) { rest -> (rest - rng.pick(rest)).ifEmpty { null } }.first { it.size <= (all.count() + 1) / 2 } }
+    // Whoever looks good when they come in goes on like that, unless somebody pokes them. What was right goes wrong only if it was a poke that made it right.
     val busy = split ?: people.indices.filter { !people[it].ready }.ifEmpty { listOf(0) }.let { if (it.size < 2) it + (people.indices - it.toSet()).take(1) else it }
-    val guests = people.mapIndexed { i, g -> if (calm) g.copy(ready = g.who.habit != Habit.SPY, who = g.who.copy(holds = 99.0)) else g.copy(ready = i !in busy) }
+    val guests = people.mapIndexed { i, g -> if (calm) g.copy(ready = g.who.habit != Habit.SPY, who = g.who.copy(holds = 99.0)) else if (i in busy) g.copy(ready = false) else g.copy(ready = true, who = g.who.copy(holds = 99.0)) }
     val pokes = guests.sumOf { if (it.ready) 0 else it.need }
     // Whoever has to be fetched or wiped takes longer.
     val work = when (special) { Special.PARK -> guests.size; Special.PIES -> guests.size * 2; Special.SPY -> 3; else -> pokes }
     val pace = if (special == null) (PACE[people.last().let { if (people.any { g -> g.behind != null }) null else it.who.call }] ?: 1.0) else SPECIAL_PACE.getValue(special)
-    val hands = LOOK + when (special) { Special.WALLFLOWERS -> pokes * FETCH; Special.PIES -> guests.size * WIPES * STROKE / 2; else -> work * STROKE }
+    val hands = LOOK + when (special) { Special.WALLFLOWERS -> pokes * FETCH; Special.PIES -> guests.size * WIPES * STROKE * 0.72; else -> work * STROKE }
     val time = maxOf(LEAST, hands, time(n, guests.size, work) * if (n < 4) maxOf(1.0, pace) else pace).toInt()
     // One and the same friend spoils the whole round.
     return Group(guests, time, Rng(seed).below(SEEDS), twist(seed, n, special), rng.below(1000), special)

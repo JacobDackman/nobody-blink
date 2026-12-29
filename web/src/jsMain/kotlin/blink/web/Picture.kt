@@ -90,7 +90,7 @@ class Photo(val print: Print, val width: Double, val height: Double, private val
     private fun words(guests: List<Int>): Map<Int, Word> {
         val all = mutableMapOf<Int, Word>()
         // The first one always has room.
-        for (g in guests.filter { print.flaws[it] != null }.sortedBy { print.flaws[it]!!.ordinal }) {
+        for (g in guests.filter { print.flaws[it] != null }.sortedBy { print.flaws[it]!!.rank }) {
             val flaw = print.flaws[g]!!
             val (x, y, r) = spot(g)
             // One word is enough for all who stand there together.
@@ -167,12 +167,12 @@ private fun Pen.card(photo: Photo, x: Double, y: Double, turn: Double, aim: Aim?
     if (aim != null) photo.mark(this, aim.guest, 1.0)
 }
 
-/** The picture of the round: the worst face of all, close enough to count the teeth. Everybody, if every picture was perfect. */
+/** The picture of the round: the worst face of all, close enough to count the teeth. Everybody, if the film ended well. */
 fun hero(round: Round, width: Double, height: Double): HTMLCanvasElement {
     val c = canvas(width.toInt(), height.toInt())
     val pen = c.pen()
-    val print = round.worst ?: round.prints.lastOrNull() ?: return c
-    val worst = print.worst.takeIf { round.worst != null }
+    val print = round.cover ?: return c
+    val worst = print.worst
     // Whoever isn't there yet is no sight from close up.
     val near = worst != null && print.flaws[worst] != Flaw.LATE
     // A part of what the camera saw, in the shape of the screen.
@@ -192,19 +192,18 @@ fun poster(round: Round): HTMLCanvasElement {
     val c = canvas(w.toInt(), h.toInt())
     val pen = c.pen()
     pen.fill("#ffe9c9") { rect(0.0, 0.0, w, h) }
-    val worst = round.worst
     // Drawn larger than shown, so that it stays sharp up close.
-    val main = worst ?: round.prints.lastOrNull()
+    val main = round.cover
     if (main != null) pen.at(w / 2, 492.0) {
         val photo = Photo(main, 940.0, 640.0)
-        card(photo, 0.0, 0.0, -0.02, main.worst?.takeIf { worst != null }?.let { Aim(it, 1.0, 0.27) })
+        card(photo, 0.0, 0.0, -0.02, main.worst?.let { Aim(it, 1.0, 0.27) })
     }
     pen.words("Nobody Blink!", w / 2, 122.0, 104.0, "#ffffff", INK, -0.025)
-    for ((n, print) in round.prints.withIndex()) {
+    for ((n, print) in round.others.withIndex()) {
         val x = w / 2 + (n % 3 - 1) * 326.0
         val y = 958.0 + n / 3 * 196
         pen.card(Photo(print, 296.0, 166.0), x, y, if (n % 2 == 0) -0.02 else 0.022)
-        pen.star(x + 140, y - 76, 24.0, 0.2)
+        if (print.perfect) pen.star(x + 140, y - 76, 24.0, 0.2)
     }
     // Whoever took them stands in the corner, and is the reason to keep the picture.
     val me = look(round.me).copy(number = number(round.me))

@@ -2,10 +2,10 @@
 
 ![Nobody Blink!, a team photo that is about to go wrong](web/src/jsMain/resources/card.jpg)
 
-![Six moments: "Don't laugh!" with two who do, "Shoo!" with a pigeon on everybody, "Lift the trophy!", a spy in a red circle, the last page with a code to scan, and 150 visitors in one picture](docs/game.jpg)
+![Six moments: "Don't laugh!" with two who do, "Shoo!" with a pigeon on everybody, "Lift the trophy!", a spy in a red circle, the last page with a code to scan, and 150 made-up visitors in one picture](docs/game.jpg)
 
 *Above: "Don't laugh!", and two of them do. A pigeon on everybody. A trophy that only works if all lift it. Below: who ruined it, what a player takes home, and
-150 visitors of one day. All of it is the running game.*
+everybody who came today, here with 150 made-up visitors. All of it is the running game.*
 
 Every team has its photo taken, and every team photo has somebody in it who is asleep, picking their nose or looking the
 other way. This is a booth game about that moment. You are the photographer's one free finger: poke whoever spoils the
@@ -25,13 +25,14 @@ Made for *Sky's the Limit 2026* by Cloud9 and JetBrains, category Event Mini Gam
 - **It explains itself with one finger.** On the title a hand points at the one who isn't smiling, and pokes them. The first
   group waits for the first poke and can't be lost.
 - **A round takes about a minute and a half, and it always ends.** After 24 pictures the film is full. Simulated players with ordinary hands
-  take 98 seconds on average, quick ones 84 ([docs/hands.txt](docs/hands.txt)). Two friends play one round each, and a round with photobombs is a bit longer.
+  take 97 seconds on average, quick ones 84 ([docs/hands.txt](docs/hands.txt)). Two friends play one round each, and a round with photobombs is a bit longer.
 - **It is a match between two friends.** Any key sends in a photobomber, and where the key sits on the keyboard is where they pop up.
-  If they are in the picture when it goes wrong, they get five stars, and the one at the camera keeps the heart. Then the two swap places, the friend starts with those stars, and there is a score to beat.
+  If they are in the picture when it goes wrong, they get five stars. If that was all that went wrong, the one at the camera keeps the heart. The second and the third time in one picture they
+  hold on, and it takes two pokes to get rid of them. Then the two swap places, the friend starts with those stars, and there is a score to beat.
 - **It is about your team.** The staff picks the color of the shirts and the name of the event. Every group that comes in wears the color, except for former players, who keep their own. The name is on the title, on
   the picture of everybody and on the page that the visitor takes home. There is a trophy to lift, too, if all of them would only hold it up at the same time.
-- **Losing is the funny part.** The camera zooms in on the worst face and puts a red circle around it: *nose!* *pigeon!* *nobody!*
-  That picture gets the most room at the end.
+- **Losing is the funny part.** The camera zooms in on the worst face and puts a red circle around it: *nose!* *yawn!* *bleh!*
+  That picture gets the most room at the end. Whoever gets the last picture of the film right has that one on the wall instead.
 - **Everybody who plays joins the crowd.** After a round you are somebody: *Grumpy Taco 45*. The next player finds
   you in their fifth or sixth picture, with your name on, and may have to wake you up. From the tenth visitor on, the title
   shows everybody who came today, all in one picture.
@@ -64,11 +65,11 @@ Kotlin Multiplatform, no game engine, and no libraries beyond Kotlin's own.
   every face comes back exactly, on any machine, and that's why six pictures and the worst one fit into a code
   ([`Round.kt`](core/src/commonMain/kotlin/blink/Round.kt)). Only the camera stands elsewhere, because a phone has another shape.
 - **Pokes without looking don't win.** One simulated hand taps everybody in turn and never looks. It gets about 5 pictures and 19 stars, an ordinary one mostly all 24 and
-  more than 300. A [test](core/src/commonTest/kotlin/blink/SceneTest.kt) makes sure that such pokes get fewer than one group in five right, not counting those that are all about speed, and two checks do it on the real page, one of them with a friend's key in every picture.
+  about 380. A [test](core/src/commonTest/kotlin/blink/SceneTest.kt) makes sure that such pokes get fewer than one group in five right, not counting those that are all about speed, and two checks do it on the real page, one of them with a friend's key in every picture.
 - **The clock is fair.** Nobody gets less than two seconds, a spy who has to be looked for gets more, and the kinds of groups were
   set against each other with the simulated hands.
 - **Once everybody looks good, nobody slips any more.** The camera takes a moment to click, and nothing that was right goes wrong in that moment by itself. Only a poke for nothing or a
-  friend can still spoil it.
+  friend can still spoil it. Whoever is right when the group comes in stays right, and a spy who is found in the last second counts as found.
 - **Nothing flickers.** The light goes out with a single flicker, and whoever asks their device for less motion gets a soft flash,
   no confetti and a camera that doesn't shake. Frames differ in shape and movement as well as in color.
 

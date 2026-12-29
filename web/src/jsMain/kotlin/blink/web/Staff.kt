@@ -73,8 +73,7 @@ fun staff(game: Game, book: Book, screen: Screen) {
     window.addEventListener("keydown", {
         if ((it as KeyboardEvent).code == "Escape") when (body.getAttribute("data-page")) {
             "ask" -> open(null)
-            "staff" -> close()
-            "crowd" -> panel()
+            "staff", "crowd" -> close()
         }
     })
     click("staff-table") { save("nobody-blink-${Book.today()}.csv", book.table()) }
@@ -93,7 +92,8 @@ fun staff(game: Game, book: Book, screen: Screen) {
         open("crowd")
     }
     click("crowd-save") { keep(picture(), "everybody-${Book.today()}.png", "") }
-    click("crowd-close") { open("staff") }
+    // To the title and not to the panel: it may have a password, and the staff may have left.
+    click("crowd-close", ::close)
 }
 
 private fun save(name: String, text: String) {

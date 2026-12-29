@@ -30,9 +30,8 @@ Averages of the three judges.
 
 Group Photo and Horse Halves are 0.07 apart on trends, so first-time fun decided. All three judges would have put their own money on Group Photo, too.
 
-The tenth, our finished game, didn't pass the gate. It is public under its own name, so its row isn't printed here. All three judges guessed which one it was, from
-the name of a folder and from messages they had been shown, so it wasn't judged blind. It would have needed 0.9 more on first-time fun, and it
-wasn't among the five highest contest scores either, so the four that passed would have passed without it.
+The tenth was a game we had already finished. It is an entry of its own, so its scores aren't printed here. All three judges guessed which one it was, from
+the name of a folder and from messages they had been shown, so that one wasn't judged blind. It didn't change the result: the four that passed would have passed without it.
 
 The judges are AI, and all of the same family.
 

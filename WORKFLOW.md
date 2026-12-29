@@ -1,6 +1,6 @@
 # How Nobody Blink! was made
 
-One AI agent, an IDE without a window, a person who wanted ten ideas judged before one was built, auditors who gave it 3.6 and 3.8 out of 5, and players who
+One AI agent, an IDE without a window, a person who wanted ten ideas judged before one was built, auditors who gave it 3.6, 3.8 and 3.9 out of 5, and players who
 are AI, too.
 
 **In short**
@@ -10,13 +10,13 @@ are AI, too.
 - The first version was a wrong game: hold a button, wait, let go. Ninety minutes later the button was gone and you poked.
 - Simulated hands play hundreds of rounds in a few seconds. They found a spy who came back when poked twice.
 - Players kept beating the game in a way we hadn't meant: *tap whoever has no frame, never mind the words.* We had put the frames there to help.
-- An auditor found what all of our tests had missed: one tap by somebody passing by froze the booth. The next one found that a friend's key made the player immortal.
-- IntelliJ IDEA found code that nobody used, renamed what a search and replace would have broken, showed which rules no test had ever touched, and once broke something itself by being exact.
+- An auditor found what all of our tests had missed: one tap by somebody passing by froze the booth. The next one found that a friend's key made the player immortal. The third found headlines that were cut off, because our check switches the animation off.
+- IntelliJ IDEA found code that nobody used, renamed what a search and replace would have broken, showed which rules no test had ever touched, stopped the game in the very tick in which it was unfair, and once broke something itself by being exact.
 
 | Who | What they did |
 |---|---|
 | **Claude Code** (Claude Opus 5.6) | Rules, code, drawings, sounds, tests |
-| **IntelliJ IDEA 2026.3.2**, open-source build | Inspections, call trees, renames, imports, builds and test runs, through its built-in MCP server. Test coverage in its window |
+| **IntelliJ IDEA 2026.3.2**, open-source build | Inspections, call trees, renames, imports, builds and test runs, through its built-in MCP server. Test coverage and the debugger in its window |
 | **Four simulated hands** the agent wrote | Play 300 rounds each, and say how long a round is and which group is too hard |
 | **Fresh AI players**, three at a time | Play from the screen alone and say where it is unclear, unfair or dull |
 | **Independent AI auditors**, a new one each time | Read and play everything, with the contest's criteria in hand, and write down what is wrong or not true |
@@ -31,7 +31,7 @@ people play now wins.
 
 An agent that wasn't told about any game wrote nine of the ten. The tenth was a game we had already finished, under a neutral name. Three
 other agents scored all ten alone, each in a different order. Four passed. The photo won, by a tie-break: 3.90 against 3.77 for the first
-minute. All three judges guessed which idea was the finished game, so that one wasn't judged blind. It was too far from the gate for that to matter.
+minute. All three judges guessed which idea was the finished game, so that one wasn't judged blind. That didn't decide anything: the four would have passed without it.
 The rule, the nine ideas and their scores are in [docs/ideas](docs/ideas).
 
 They also said what would kill the photo: faces that aren't funny when they freeze, and *waiting* as the best way to play.
@@ -56,11 +56,11 @@ words on top change what fine means. Somebody asleep is wrong for *Say cheese!* 
 `lab` plays whole rounds with hands that are quick, ordinary, slow, or blind: they react late and tap next to somebody, and the blind one pokes
 everybody in turn without looking. The result says how long a round is and how often each kind of group goes wrong ([docs/hands.txt](docs/hands.txt)).
 
-- **It sets the length of a round.** An ordinary hand needs 98 seconds, a quick one 84 for the whole film. At a booth that is the number that matters.
+- **It sets the length of a round.** An ordinary hand needs 97 seconds, a quick one 84 for the whole film. At a booth that is the number that matters.
 - **It finds what is unfair.** When spies and pies came in, the hand poked the spy, saw them still there a moment later, and poked again. The second poke called the spy back.
 - **It makes the groups alike.** At first a round was easy for ten pictures and then a wall. The table by kind of group showed that some kinds, such as hide and seek, went wrong
   much more often than others. So each kind has a pace of its own now.
-- **It keeps blind luck out.** Whoever taps without looking gets 5 pictures and 19 stars, an ordinary hand mostly all 24 and more than 300.
+- **It keeps blind luck out.** Whoever taps without looking gets 5 pictures and 19 stars, an ordinary hand nearly always all 24 and about 380.
 
 A hand like that isn't a person. It says what is possible, not what is clear. It knows at once who the spy is, and it taps faster than anybody who has to look first. The table said that a
 sleeping giant was fair with 1.3 seconds for five pokes. A player said that it wasn't, and the player was right.
@@ -90,12 +90,20 @@ The agent wrote the files itself. It asked the IDE after a stretch of work, for 
   it is for. [`.idea/misc.xml`](.idea/misc.xml) says it now.
 - **What does no test ever touch?** *Tests* with coverage, in the IDE's window: 93 of 100 lines of `core`, but only 87 in `Scene`, where the rules are. Red were a pigeon that is sent away
   halfway and turns around in the air, a poke for the one in front that means the one behind, and the words that count how many pokes are missing. All of that had been repaired after
-  complaints, and nothing would have noticed if it broke again. Four tests later it is 95, and 99 in `Scene`. They found no mistake this time. What is still red belongs to the page, and the browser checks play that.
+  complaints, and nothing would have noticed if it broke again. Four tests later it was 95, and 99 in `Scene`. They found no mistake this time. After the repairs since then it is 96 and 99. What is still red belongs to the page, and the browser checks play that.
+- **Why did that picture fail?** A player on a phone had poked the spy in time and lost the heart all the same. First we wrote a test that says it must count. It failed. Then we ran it in the debugger, with a
+  breakpoint in `Scene.step` that only stops when `tick == due`, the tick in which the camera clicks. There stood `Shot(at=285, pokes=[305, 305, 5, 305, 305])`: the spy had been poked five ticks before. We evaluated
+  `group.away(2, now.after(9))`, and it was 0.175. The rule wants more than 0.9. So the spy was on the way out, and the picture counted it as still there. A finished walk was the wrong question. Now the camera asks whether whoever was
+  poked *will* be right, and waits for them.
 - **Imports, builds and tests**, the tests through the run configuration that is in `.idea`, beside the ones for the page, the browser checks and the simulated people.
 
 Hints that are left are matters of taste, such as taking a loop variable apart, and we like it better whole.
 
-![The project in the IDE's window, on a pretend screen: everything that calls `Scene.touch`, and the tests.](docs/intellij.png)
+![The IDE's debugger, stopped in the tick in which the camera clicks. Below, the spy who had been poked in time, and the number that wasn't enough.](docs/debugger.png)
+
+*The debugger, before the repair: the test waits, the camera is about to click, and `away` is 0.175.*
+
+![The project in the IDE's window, on a pretend screen: everything that calls `Scene.touch`, the coverage and the tests.](docs/intellij.png)
 
 ![Coverage of the tests, class by class.](docs/coverage.png)
 
@@ -105,7 +113,7 @@ version of a file that no longer existed. So: build *in the IDE*, then ask, and 
 
 ## 5. Players who know nothing
 
-Ten rounds, each with three new ones: at a computer, on a phone, and one who plays both of two friends at the same computer. They got a screen and a finger and no explanation.
+Eleven rounds, each with three new ones: at a computer, on a phone, and one who plays both of two friends at the same computer. They got a screen and a finger and no explanation.
 Their grades and complaints, and what came of each, are in [docs/players](docs/players).
 
 **The hint that pointed at the wrong one.** On the title a hand pokes somebody who then looks good. It stayed there. Newcomers saw a hand on a face and
@@ -114,11 +122,12 @@ poked that face, the only one that was fine, and it got cross. Now the hand poin
 **The help that became the game.** To show that a face was fine, the camera drew a green frame around it, as cameras do. Round 6 put it best: never mind the
 headline, tap whoever has no frame. They were right, and it worked in every group. We had written a game about reading faces and then
 printed the answers on top. Now only a poke earns a frame, except in the first three pictures, where the frames still show how it works. In a group that is asked to look silly or serious or asleep, half of them do
-it already, and nobody tells you who. In every round one or two try to win without reading. In round 10 that got them through four pictures, and then everybody was angry.
+it already, and nobody tells you who. In every round one or two try to win without reading. In rounds 10 and 11 that got them through three or four pictures, and then everybody was angry.
 
 **The friend.** The second player had a key and nothing to win. In round 6 they had so much power that the first one lost every heart to them. So a ruined picture cost nothing any more, and in round 9 two friends
 found out what that means: *the friend's key saves the enemy's hearts.* Now it is worth something. A ruined picture gives the friend five stars, the two swap places, and the friend starts with them. That was still
-only half of it: in round 10 the friend was paid for mistakes that weren't theirs. Now they have to be in the picture when it goes wrong.
+only half of it: in round 10 the friend was paid for mistakes that weren't theirs. Now they have to be in the picture when it goes wrong. And in round 11 it had become too
+little: one click, and the photobomber was gone, 75 key presses for five pictures. Now they hold on when they come back.
 
 **Pigeons.** When a test failed after all that, the test was right and the game wrong: whoever got poked while a pigeon sat on them went back to where they
 had started from. No player had written that down.
@@ -130,9 +139,9 @@ Now nobody slips any more from the moment when all look good.
 and *Everybody blink!* in a game called *Nobody Blink!* is where they find out what the words are for.
 
 **What this can't tell.** Every look cost the AI players half a second, and apart from that the clock stood still while they were thinking. They heard no sound. So they say whether it is clear, not
-whether it is too fast or too loud. For eight rounds their last game was less fun to them than their first minute: in rounds 7 and 8 whoever poked gave it 2.6 to 3.0, against 3.4 to 4.3 for the beginning. The friend gave 2.4 and 3.7.
-After the first audit, with a film that ends, a score to beat, a trophy and fairer groups, whoever plays alone gives the last game 4.0 to 4.4. Two friends still like the
-beginning better. Those are two rounds with three AI players each. Only people can say, and none has played it yet.
+whether it is too fast or too loud. In most of the first eight rounds their last game was less fun to them than their first minute: in rounds 7 and 8 whoever poked gave it 2.6 to 3.0, against 3.4 to 4.3 for the beginning. The friend gave 2.4 and 3.7.
+After the first audit, with a film that ends, a score to beat, a trophy and fairer groups, whoever plays alone gives the last game 4.0 to 4.5. The friend with the keys still likes the
+beginning better. Those are three rounds with three AI players each. Only people can say, and none has played it yet.
 
 ## 6. Auditors who don't like us
 
@@ -158,6 +167,16 @@ The second auditor, also a fresh one, gave 3.8. The [report](docs/audit/report-2
 - The writer of QR codes had no test, and a change of the rules would have redrawn every link that somebody had taken home.
 - Fourteen sentences in this file, the README and the ideas were wrong, or right only under a condition that we didn't mention. *"This entry sells honesty; a judge who finds one false detail doubts the rest."* They are corrected.
 
+The third gave 3.9, and its [report](docs/audit/report-3.md) is here, too. By now each of them reads what the last one wrote and looks where that one didn't:
+
+- After *Swap places!* the title showed the score to beat. If nobody poked for eleven seconds, the demonstration began and the match was gone. We sell this match as the main thing, and no check had ever waited there.
+- The large picture at the end was a cream pie in more than half of the ordinary rounds that went wrong: a blank circle in a game about faces. The list that ranks the mistakes had been written in the order in which we built them.
+- On an upright screen *The last picture!* flew in as *e last pictu*. We have a check that no word leaves any of nine screens, and it was green. It switches the animation off first, because it wants to know where the words *end up*.
+- Everybody's picture stayed open for ever, and its *Close* button led into the staff's panel, past the password.
+
+The match was not done with that. The new check waits half a minute on that title. It passed, passed, and once it failed. We could have run it again. Twenty games with a diary showed why: sooner or later everybody on the
+title looked good at the same time, nobody needed a finger any more, the check found nobody to poke, and after a minute the demonstration came and took the match along. So would two friends who read the title and see nothing to do. Now somebody on the title always needs help.
+
 What became of each point is in [docs/audit](docs/audit).
 
 ## 7. Playing the page the way a booth does
@@ -175,3 +194,5 @@ plays blind, five games, because what the simulation says about luck has to be t
 5. Let the IDE look at code that the agent believes is finished, check what it renamed, and look at what is red before writing another test.
 6. Ask somebody who gains nothing from being nice, before we like it too much.
 7. When a test fails after a change of the rules, find out which of the two is wrong.
+8. When a check fails only sometimes, don't run it again until it's green. Find out what it saw.
+9. Ask of every check what it switches off in order to work.

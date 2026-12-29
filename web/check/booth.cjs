@@ -132,7 +132,10 @@ const checks = {
     const kinds = new Set()
     for (let n = 1; n <= 24; n++) { if (await well(p, n) === 'album') break; kinds.add(await answer(p, () => game().special)) }
     await album(p)
-    same(await answer(p, () => document.querySelectorAll('#prints figure').length >= 6), true, 'pictures in the album')
+    same(await answer(p, () => document.querySelectorAll('#prints figure').length), 6, 'pictures in the album')
+    // A film that ended well has its last picture on the wall, and not the worst.
+    const last = await answer(p, () => { const s = getComputedStyle(document.querySelector('#hero canvas')); const c = document.querySelector('#hero canvas'); const [r, g, b] = c.getContext('2d').getImageData(4, 4, 1, 1).data; return [s.display !== 'none', r + g + b < 330] })
+    same(last.join(), 'true,true', 'the stage of the last picture')
     const { stars, number } = await answer(p, () => ({ stars: game().stars, number: game().number }))
     if (number < 23 || stars < 250) throw new Error(`${stars} stars and ${number + 1} pictures`)
     for (const k of ['FINALE', 'TROPHY', 'REUNION', 'SPY', 'PARK', 'PIES', 'NURSERY', 'WALLFLOWERS']) if (!kinds.has(k)) throw new Error('no ' + k)
@@ -241,6 +244,13 @@ const checks = {
     await answer(p, () => step(5))
     same(await text(p, 'go'), "Your friend's turn!", 'on the title')
     same(await text(p, 'best-what') + await text(p, 'best-score'), 'To beat★ ' + score, 'on the card')
+    // They change seats and laugh about the last page, and nothing gets lost.
+    await answer(p, () => { for (let i = 0; i < 180; i++) step(10) })
+    same(await text(p, 'go'), "Your friend's turn!", 'half a minute later')
+    // There is always somebody on the title who needs a poke, or nobody knows what to do.
+    const rest = await answer(p, () => { let most = 0, now = 0; for (let i = 0; i < 150; i++) { step(10); now = game().wrong.length ? 0 : now + 10; most = Math.max(most, now) }; return most })
+    if (rest > 180) throw new Error(`nobody needs anything for ${rest} ticks`)
+    same(await text(p, 'go'), "Your friend's turn!", 'almost a minute later')
     await well(p, 1)
     await answer(p, () => step(5))
     if (score > 20 + lead) same(await text(p, 'goal'), 'Beat ' + score, 'in the game')
@@ -251,12 +261,20 @@ const checks = {
     await idle(p)
     same(await text(p, 'score'), 'You win!', 'the verdict')
     const [mine, theirs] = (await text(p, 'rank')).split(' to ').map(Number)
-    if (!(mine > theirs) || !/^\d+ stars?, and \d+ for photobombs$/.test(await text(p, 'bombs'))) throw new Error('the numbers: ' + await text(p, 'rank') + ', ' + await text(p, 'bombs'))
+    if (!(mine > theirs) || !/^With photobombs: \d+ \+ \d+ to \d+ \+ \d+$/.test(await text(p, 'bombs'))) throw new Error('the numbers: ' + await text(p, 'rank') + ', ' + await text(p, 'bombs'))
     same(await text(p, 'again'), 'Rematch!', 'the button')
     await answer(p, () => step(100))
     await p.locator('#again').click({ noWaitAfter: true })
     await answer(p, () => step(5))
     same(await text(p, 'go'), 'Poke somebody to start!', 'after both have played')
+    // Whoever goes away in the middle of the match leaves a title for everybody.
+    await well(p, 2)
+    await answer(p, () => { step(30); key('KeyK', 'k'); step(5); const q = game().wrong[0]; tap(q.x, q.y); step(40); key('KeyG', 'g'); step(5) })
+    await idle(p)
+    await answer(p, () => step(100))
+    await p.locator('#again').click({ noWaitAfter: true })
+    await answer(p, () => { for (let i = 0; i < 8; i++) step(500) })
+    if (await text(p, 'go') === "Your friend's turn!") throw new Error('the match is still open')
   },
 
   async 'whoever pokes once and goes away leaves a title, not a frozen game'(open) {
@@ -399,7 +417,17 @@ const checks = {
     const screens = [[1280, 720], [1920, 1080], [1024, 768, true], [1080, 1920, true], [768, 1024, true], [844, 390, true], [667, 375, true], [390, 664, true], [360, 780, true]]
     await Promise.all(screens.map(async ([width, height, touch]) => {
       const p = await open('', { viewport: { width, height }, hasTouch: touch, isMobile: touch }, true, () => localStorage.setItem('blink.event', 'The Greatest Grand Finals 27'))
-      // The headline comes in large and settles at the top. What counts is where it stays.
+      // The headline comes in large, and then it has to fit, too, however long it is.
+      const wide = await p.evaluate(() => {
+        const e = document.getElementById('call'), was = e.textContent
+        const large = parseFloat(getComputedStyle(e).getPropertyValue('--large'))
+        const all = ['Wipe them clean!', 'Everybody blink!', 'The last picture!', 'Jump together!', 'Find the spy!'].map((words) => { e.textContent = words; e.style.setProperty('display', 'block', 'important'); const r = document.createRange(); r.selectNodeContents(e); return [words, r.getBoundingClientRect().width * large / innerWidth] })
+        e.textContent = was
+        e.style.removeProperty('display')
+        return all.filter(([, w]) => !(w > 0.2 && w < 0.97))
+      })
+      if (wide.length) throw new Error(`too wide at ${width}x${height}: ${wide.join(', ')}`)
+      // After that, what counts is where it stays.
       await p.addStyleTag({ content: '*{animation:none!important}' })
       const look = async (where) => {
         const found = await answer(p, () => {
@@ -523,7 +551,18 @@ const checks = {
     }
     await p.locator('#staff-crowd').click({ noWaitAfter: true })
     same(await seen(p, 'crowd'), true, 'everybody who came')
+    // Somebody has left it on the screen. It has a password in front of it, and that must not be the way around it.
+    for (let i = 0; i < 8; i++) await answer(p, () => { for (let i = 0; i < 50; i++) step(10) })
+    same(await seen(p, 'crowd'), false, 'everybody after a minute')
+    await hold()
+    await p.fill('#ask-key', '1234')
+    await p.keyboard.press('Enter')
+    await p.locator('#staff-crowd').click({ noWaitAfter: true })
     await p.locator('#crowd-close').click({ noWaitAfter: true })
+    same(await seen(p, 'crowd') || await seen(p, 'staff'), false, 'the panel after everybody was closed')
+    await hold()
+    await p.fill('#ask-key', '1234')
+    await p.keyboard.press('Enter')
     await p.locator('#staff-clear').click({ noWaitAfter: true })
     await wait(100)
     if (!(await text(p, 'staff-count')).startsWith('Today: 0. In all: 0.')) throw new Error(await text(p, 'staff-count'))

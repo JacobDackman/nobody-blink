@@ -1,55 +1,56 @@
-quick: 24 pictures (24 to 24, the whole film 100%) in 84 seconds, 404 stars, half of them between 406 and 413, best 420
-  missed 0% 0% 0% 0% 0% 0% 0% 0% 0% 0% 0% 0% 0% 0% 0% 2% 0% 0% 1% 1% 1% 1% 0% 1%
+quick: 24 pictures (24 to 24, the whole film 100%) in 84 seconds, 405 stars, half of them between 406 and 413, best 419
+  missed 0% 0% 0% 0% 0% 0% 0% 0% 0% 0% 0% 0% 0% 0% 0% 1% 0% 0% 1% 1% 1% 1% 1% 1%
     cheese         0%     -     -
     finale          -     -    1%
-    freeze         0%    1%    2%
-    hide           0%    1%    2%
+    freeze         0%    0%    1%
+    hide           0%    0%    0%
     jump           0%    0%    0%
-    nap            0%    0%    1%
+    nap            0%    0%    2%
     nursery        0%    0%    0%
     park           0%    0%    1%
     pies           0%    0%    0%
-    reunion        0%    2%    0%
-    serious        0%    1%    2%
-    silly          0%    1%    1%
+    reunion        0%    2%    1%
+    serious        0%    0%    2%
+    silly          0%    2%    1%
     spy            1%    0%    0%
     trophy         1%    1%    2%
     wallflowers    0%    0%    0%
-normal: 24 pictures (18 to 24, the whole film 91%) in 98 seconds, 352 stars, half of them between 336 and 373, best 403
-  missed 0% 0% 0% 0% 0% 0% 0% 0% 1% 0% 0% 0% 1% 1% 8% 12% 5% 14% 18% 10% 8% 20% 11% 13%
+normal: 24 pictures (21 to 24, the whole film 99%) in 97 seconds, 380 stars, half of them between 356 and 398, best 405
+  missed 0% 0% 0% 0% 0% 0% 0% 0% 1% 0% 0% 1% 1% 1% 2% 3% 1% 4% 5% 3% 2% 5% 2% 6%
     cheese         0%     -     -
-    finale          -     -   13%
-    freeze         0%    1%   19%
-    hide           0%    5%   51%
-    jump           0%    1%    3%
-    nap            0%    8%   15%
+    finale          -     -    6%
+    freeze         0%    0%    2%
+    hide           0%    2%   17%
+    jump           0%    0%    3%
+    nap            0%    2%    1%
     nursery        0%    0%    0%
-    park           0%    1%    1%
-    pies           0%    8%   52%
-    reunion        0%    8%   11%
-    serious        0%    7%   16%
-    silly          0%    2%    9%
+    park           0%    2%    2%
+    pies           0%    3%   11%
+    reunion        0%    2%    3%
+    serious        0%    1%    3%
+    silly          0%    0%    4%
     spy            2%    0%    0%
-    trophy         0%    2%    3%
+    trophy         0%    1%    3%
     wallflowers    0%    0%    0%
-slow: 18 pictures (13 to 23, the whole film 0%) in 87 seconds, 208 stars, half of them between 185 and 231, best 306
-  missed 0% 0% 0% 0% 0% 0% 0% 2% 3% 6% 12% 15% 26% 26% 33% 85% 29% 41% 93% 50% 53% 92% - -
+slow: 20 pictures (13 to 24, the whole film 16%) in 97 seconds, 242 stars, half of them between 205 and 285, best 350
+  missed 0% 0% 0% 0% 0% 0% 0% 2% 3% 1% 12% 14% 14% 26% 23% 44% 23% 32% 54% 33% 28% 46% 47% 55%
     cheese         0%     -     -
-    freeze         0%   35%   88%
-    hide           0%   37%  100%
-    jump           0%   34%  100%
-    nap            0%   48%   90%
-    nursery        0%    3%    4%
-    park           1%   31%   35%
+    finale          -     -   55%
+    freeze         0%   11%   26%
+    hide           0%   26%   84%
+    jump           0%   35%  100%
+    nap            0%    9%   24%
+    nursery        0%    3%    2%
+    park           1%   30%   38%
     pies           0%   46%  100%
-    reunion        0%   70%   78%
-    serious        0%   38%   92%
-    silly          0%   30%   86%
-    spy            2%    1%    1%
-    trophy         3%    3%   22%
-    wallflowers    0%    5%   12%
-blind: 5 pictures (4 to 10, the whole film 0%) in 37 seconds, 19 stars, half of them between 8 and 27, best 97
-  missed 0% 99% 65% 68% 65% 81% 65% 42% - - - - - - - - - - - - - - - -
+    reunion        0%   25%   36%
+    serious        0%   20%   30%
+    silly          0%   15%   31%
+    spy            2%    1%    4%
+    trophy         4%    2%    5%
+    wallflowers    0%    4%    6%
+blind: 5 pictures (4 to 10, the whole film 0%) in 37 seconds, 19 stars, half of them between 8 and 28, best 97
+  missed 0% 99% 65% 68% 64% 81% 65% 42% - - - - - - - - - - - - - - - -
     cheese        32%     -     -
     freeze        96%     -     -
     hide          83%     -     -

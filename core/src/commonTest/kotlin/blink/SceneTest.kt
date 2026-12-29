@@ -274,12 +274,11 @@ assertTrue(scene.bomb())
         val back = scene.group.guests.indexOfFirst { it.behind != null }
         val front = scene.group.guests[back].behind!!
         repeat(ARRIVAL) { scene.step() }
-        if (scene.group.flaw(front, scene.shot) != null) scene.touch(Someone(front))
-        repeat(50) { scene.step() }
         assertEquals(Flaw.HIDDEN, scene.group.flaw(back, scene.shot))
         assertEquals(Touch.POKE, scene.touch(Someone(front)))
         repeat(20) { scene.step() }
         assertNull(scene.group.flaw(back, scene.shot))
+        assertNull(scene.group.flaw(front, scene.shot), "one poke for both")
     }
 
     @Test
@@ -309,5 +308,48 @@ assertTrue(scene.bomb())
         assertNull(scene.group.flaw(0, scene.shot))
         assertEquals(scene.group.time, scene.left)
         repeat(3000) { assertNull(scene.step()) }
+    }
+
+    @Test
+    fun aFriendWhoComesBackHoldsOnTighter() {
+        val scene = Scene(cast(3, 4), alone = false)
+        repeat(ARRIVAL) { scene.step() }
+        for (pokes in listOf(1, GRIP, GRIP)) {
+            while (!scene.bomb(2)) assertNull(scene.step())
+            repeat(20) { scene.step() }
+            for (left in pokes downTo 1) {
+                assertEquals(left, scene.grip)
+                assertEquals(if (left > 1) Touch.CLING else Touch.BONK, scene.touch(Bomber))
+            }
+            assertEquals(Touch.NOTHING, scene.touch(Bomber), "on the way down")
+            repeat(12) { scene.step() }
+            assertEquals(0, scene.bomb)
+        }
+    }
+
+    @Test
+    fun whoeverIsFineAndLeftAloneStaysFine() {
+        for (seed in 1..60) for (n in 1 until FILM) {
+            val scene = Scene(cast(seed, n), alone = false)
+            val fine = scene.group.guests.indices.filter { scene.group.guests[it].ready }
+            repeat(ARRIVAL) { scene.step() }
+            while (scene.left > 1) {
+                if (scene.step() != null) break
+                for (g in fine) if (g !in scene.shot.birds) assertNull(scene.group.flaw(g, scene.shot), "$seed, $n, guest $g at ${scene.tick}")
+            }
+        }
+    }
+
+    // Found by a player, and then in the debugger: poked 5 ticks before the end, and the camera clicked with the spy 0.18 of the way out.
+
+    @Test
+    fun aSpyWhoIsFoundInTimeCountsAsFound() {
+        val group = (1..60).flatMap { seed -> (4..12).map { cast(seed, it) } }.first { it.special == Special.SPY }
+        val spy = group.guests.indexOfFirst { it.who.habit == Habit.SPY }
+        val scene = Scene(group, alone = false)
+        while (scene.left > 5) assertNull(scene.step())
+        assertEquals(Touch.POKE, scene.touch(Someone(spy)))
+        val shot = generateSequence { scene.step() ?: Unit }.first { it is Shot } as Shot
+        assertTrue(group.pretty(shot), "still on the way out: ${group.away(spy, shot)}")
     }
 }

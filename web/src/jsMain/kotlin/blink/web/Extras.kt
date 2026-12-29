@@ -158,9 +158,10 @@ fun Pen.way(from: Place, to: Place) {
     val d = if (to.x > from.x) 1 else -1
     val (x, y) = from.x + d * 70 * s to from.y - 30 * s
     val (tx, ty) = to.x - d * 14 * s to to.y - 34 * s
-    if ((tx - x) * d < 30 * s) return
+    // Where the way is short, there is only room for the point of the arrow.
+    val long = (tx - x) * d
     for ((color, wide) in listOf(INK to 17.0, "#ffffff" to 8.0)) {
-        line(color, wide * s) { moveTo(x, y); quadraticCurveTo((x + tx) / 2, y - 60 * s, tx, ty) }
+        if (long > 70 * s) line(color, wide * s) { moveTo(x, y); quadraticCurveTo((x + tx) / 2, y - 60 * s, tx, ty) }
         line(color, wide * s) { moveTo(tx - d * 26 * s, ty - 27 * s); lineTo(tx, ty); lineTo(tx - d * 34 * s, ty + 8 * s) }
     }
 }

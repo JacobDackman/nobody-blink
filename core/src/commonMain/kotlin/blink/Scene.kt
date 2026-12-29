@@ -34,7 +34,10 @@ data class Pigeon(val guest: Int) : Target
 data object Bomber : Target
 
 /** What a finger did. */
-enum class Touch { NOTHING, POKE, NUDGE, WARN, CROSS, SHOO, WIPE, BONK }
+enum class Touch { NOTHING, POKE, NUDGE, WARN, CROSS, SHOO, WIPE, BONK, CLING }
+
+/** The first time a friend comes up, one poke sends them away. After that they hold on, and it takes so many. */
+const val GRIP = 2
 
 /** So often a face with a pie in it has to be wiped. */
 const val WIPES = 4
@@ -74,6 +77,12 @@ class Scene(val group: Group, private val patient: Boolean = false, private val 
     private var gone = NONE
     private var good = 0
     private var trap = 0
+
+    /** How often the photobomber has been hit since they came up. */
+    private var smacks = 0
+
+    /** So many hits it still takes until they let go. */
+    val grip get() = if (bomb == 0 || falling) 0 else (if (invited && bombs < BOMBS - 1) GRIP else 1) - smacks
 
     /** The photobomber was sent away and is on the way down. */
     private var falling = false
@@ -131,8 +140,16 @@ class Scene(val group: Group, private val patient: Boolean = false, private val 
             else if (group.messy && ++wiped[n] < WIPES) Touch.WIPE
             else Touch.SHOO.also { shoo(n); cleared[target.guest] = tick }
         }
-        // Down again, faster than they came.
-        Bomber -> if (bomb in SIGHT..BOMB - FALL) Touch.BONK.also { bonk() } else Touch.NOTHING.also { if (bomb in 1 until SIGHT) early = true }
+        Bomber -> if (bomb in SIGHT..BOMB - FALL && !falling) smack() else Touch.NOTHING.also { if (bomb in 1 until SIGHT) early = true }
+    }
+
+    /** Down again, faster than they came, or not yet. */
+    private fun smack(): Touch {
+        early = false
+        trap = 0
+        if (grip > 1) return Touch.CLING.also { smacks++ }
+        bonk()
+        return Touch.BONK
     }
 
     /** One that is still on its way turns around where it is. */
@@ -142,7 +159,6 @@ class Scene(val group: Group, private val patient: Boolean = false, private val 
 
     private fun bonk() {
         falling = true
-        early = false
         bombAt = tick - BOMB + FALL
         gone = tick + FALL
     }
@@ -174,14 +190,12 @@ class Scene(val group: Group, private val patient: Boolean = false, private val 
         }
         // A spy who was found runs and doesn't turn back, and the next tap in the same place means nobody else.
         if (group.guests.indices.any { group.guests[it].who.habit == Habit.SPY && poked[it] != NONE } && g !in cross) return Touch.NUDGE
-        // How long the last poke takes to show.
-        val who = group.guests[g].who
-        val way = maxOf(TWICE, ((who.hears + who.warms) * SECOND).toInt() + 6)
+        val way = way(g)
         // Under a pigeon, too, somebody can be fine.
         if (g in shot.birds && flaw(group.guests[g], group.face(g, shot)) == null) return Touch.NUDGE
         if (group.content(g, shot)) {
             // Whoever pushes somebody aside means the one behind.
-            group.guests.indices.firstOrNull { group.guests[it].behind == g && group.flaw(it, shot) == Flaw.HIDDEN }?.let { return poke(it) }
+            behind(g)?.let { return poke(it) }
             // The first group is for trying things out.
             if (patient) return Touch.NUDGE
             // In the air nobody can be helped, and a finger that hits twice, or before it could see what the first time did, means no harm.
@@ -194,9 +208,20 @@ class Scene(val group: Group, private val patient: Boolean = false, private val 
         if (++hits[g] < group.guests[g].need) return Touch.NUDGE
         // It is on its way already.
         if (poked[g] != NONE && tick - poked[g] < way) return Touch.NUDGE
+        // One poke is enough for both.
+        behind(g)?.let { poked[it] = tick }
         poked[g] = tick
         return Touch.POKE
     }
+
+    /** Whoever can't be seen behind [front]. */
+    fun behind(front: Int) = group.guests.indices.firstOrNull { group.guests[it].behind == front && group.flaw(it, shot) == Flaw.HIDDEN }
+
+    /** How long a poke takes to show, in ticks. */
+    private fun way(g: Int) = group.guests[g].who.let { if (it.habit == Habit.SPY) RUN else maxOf(TWICE, ((it.hears + it.warms) * SECOND).toInt() + 6) }
+
+    /** Somebody who was poked in time is still about to do what they were told. */
+    private fun coming(now: Shot) = poked.indices.any { poked[it] in tick - way(it)..due && it !in cross && group.flaw(it, now) != null }
 
     /** A friend can't resist and comes up [at] a place from 0 on the left to 4 on the right. False if they have to wait or have had their share. */
     fun bomb(at: Int = 0): Boolean {
@@ -205,6 +230,7 @@ class Scene(val group: Group, private val patient: Boolean = false, private val 
         bombAt = tick
         falling = false
         invited = true
+        smacks = 0
         place = at
         gone = tick + BOMB
         linger()
@@ -229,22 +255,26 @@ class Scene(val group: Group, private val patient: Boolean = false, private val 
             bombAt = tick
             falling = false
             invited = false
+            smacks = 0
             linger()
             // On one of the sides, where nobody is hidden for long.
             place = if ((group.shift + tick) % 2 == 0) 0 else PLACES - 1
         }
-        if (early && bomb >= SIGHT) bonk()
+        if (early && bomb >= SIGHT) smack()
         val now = shot
         good = if (due != Int.MAX_VALUE && group.pretty(now)) good + 1 else 0
         if (bomb == 0) { falling = false; early = false }
         trap = if (good > 0 && now.bombed && !falling) trap + 1 else 0
         // What a code can keep.
         if (due == Int.MAX_VALUE && tick > (1 shl Round.TICK_BITS) / 2) tick = 0
-        return if (good >= (if (alone) SURE else HEED) && now.bomb == 0 || trap >= TRAP) now else if (tick >= due && !falling) group.shoot(now) else null
+        return if (good >= (if (alone) SURE else HEED) && now.bomb == 0 || trap >= TRAP) now else if (tick >= due && !falling && !coming(now)) group.shoot(now) else null
     }
 
     private companion object {
         const val NONE = Int.MIN_VALUE / 2
+
+        /** So long a spy needs to run away. */
+        const val RUN = 36
 
         /** So long the photobomber takes to go down. */
         const val FALL = 12
