@@ -120,6 +120,19 @@ fun Pen.gap(p: Place, wide: Double) = at(p.x, p.y, p.scale) {
     setLineDash(emptyArray())
 }
 
+/** The way from somebody at the edge to a place that waits. */
+fun Pen.way(from: Place, to: Place) {
+    val s = from.scale
+    val d = if (to.x > from.x) 1 else -1
+    val (x, y) = from.x + d * 70 * s to from.y - 30 * s
+    val (tx, ty) = to.x - d * 14 * s to to.y - 34 * s
+    if ((tx - x) * d < 30 * s) return
+    for ((color, wide) in listOf(INK to 17.0, "#ffffff" to 8.0)) {
+        line(color, wide * s) { moveTo(x, y); quadraticCurveTo((x + tx) / 2, y - 60 * s, tx, ty) }
+        line(color, wide * s) { moveTo(tx - d * 26 * s, ty - 27 * s); lineTo(tx, ty); lineTo(tx - d * 34 * s, ty + 8 * s) }
+    }
+}
+
 /** Sleeps, and [n] more pokes are needed. */
 fun Pen.zzz(x: Double, y: Double, r: Double, n: Int, t: Double) {
     for (k in 0 until n) words("z", x + r * (0.6 + k * 0.3), y - r * (0.75 + k * 0.36) + sin(t * 3 + k) * r * 0.07, r * (0.5 + k * 0.14), "#ffffff", INK, 0.12)

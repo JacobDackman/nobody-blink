@@ -59,8 +59,17 @@ class Game(private val book: Book) {
     var shownAt = 0
         private set
 
+    /** Whom the finger points at before it pokes, and since when. */
+    var aimed = -1
+        private set
+    var aimedAt = 0
+        private set
+
     /** The round is played with a finger or a mouse, so the keyboard belongs to the friend. */
     var fingers = true
+
+    /** When a finger last came down. */
+    private var touchedAt = 0
 
     /** Whether a friend had a hand in this picture. */
     private var meddled = false
@@ -82,6 +91,7 @@ class Game(private val book: Book) {
         scene = Scene(next, patient = number == 0, alone = !friend)
         meddled = false
         shown = -1
+        aimed = -1
     }
 
     /** The first group already waits behind the title: the first poke starts the camera. */
@@ -103,11 +113,12 @@ class Game(private val book: Book) {
     private fun to(next: Phase) {
         phase = next
         since = 0
+        touchedAt = 0
     }
 
     /** A friend has the other button: up comes somebody who has no business in the picture. */
-    fun bomb(side: Int = if (ruined % 2 == 0) 1 else -1) {
-        if (demo || number == 0 || phase != Phase.POSE || !scene.bomb(side)) return
+    fun bomb(place: Int = Random.nextInt(PLACES)) {
+        if (demo || number == 0 || phase != Phase.POSE || !scene.bomb(place)) return
         meddled = true
         friend = true
         on(News.BOMB)
@@ -131,6 +142,8 @@ class Game(private val book: Book) {
 
     private fun hit(what: Target) {
         target = what
+        aimed = -1
+        touchedAt = since
         touch = scene.touch(what)
         on(News.TOUCH)
     }
@@ -166,8 +179,16 @@ class Game(private val book: Book) {
         book.change(round)
     }
 
+    /** The finger goes to whoever spoils the picture. */
+    private fun aim() {
+        val now = scene.shot
+        aimed = group.guests.indices.firstOrNull { group.flaw(it, now) != null } ?: -1
+        aimedAt = scene.tick
+    }
+
     private fun show(guest: Int) {
         shown = guest
+        aimed = -1
         shownAt = scene.tick
         if (demo) scene.touch(Someone(guest)) else scene.show(guest)
     }
@@ -177,11 +198,9 @@ class Game(private val book: Book) {
         when (phase) {
             Phase.TITLE -> {
                 scene.step()
-                // A finger shows what fingers are for.
-                if (since % HINT == HINT / 3) {
-                    val now = scene.shot
-                    group.guests.indices.firstOrNull { group.flaw(it, now) != null }?.let(::show)
-                }
+                // A finger shows what fingers are for: first whom, then what.
+                if (since % HINT == HINT / 6) aim()
+                if (since % HINT == HINT / 2 && aimed >= 0) show(aimed)
                 if (since > ALONE) {
                     demo = true
                     clumsy = Random.nextInt(3) == 0
@@ -191,6 +210,8 @@ class Game(private val book: Book) {
             }
             Phase.POSE -> {
                 if (demo) play()
+                // Whoever doesn't know what to do in the first picture is shown.
+                else if (number == 0 && since - touchedAt > PUZZLED && (aimed < 0 || group.flaw(aimed, scene.shot) == null)) aim()
                 val birds = scene.shot.birds.size
                 val bomb = scene.bomb
                 val shot = scene.step()
@@ -205,15 +226,14 @@ class Game(private val book: Book) {
 
     /** Nobody is at the camera, so it does what a visitor would do. */
     private fun play() {
-        if (since % 45 != 40) return
-        val now = scene.shot
-        val wrong = group.guests.indices.filter { group.flaw(it, now) != null }
-        if (clumsy && since > 60) show(0) else wrong.firstOrNull()?.let(::show)
+        if (since % 60 == 25) aim()
+        if (since % 60 == 55) { if (clumsy && since > 60) show(0) else if (aimed >= 0) show(aimed) }
     }
 
     companion object {
         const val LIVES = 3
-        private const val HINT = 150
+        private const val HINT = 210
+        private const val PUZZLED = 100
 
         /** A finger needs so long to stop poking. */
         const val SKIP = 45

@@ -55,7 +55,7 @@ button.small{font-size:calc(var(--u)*1.9);background:#fff;border-width:calc(var(
 #shots{display:grid;grid-template-rows:minmax(0,1fr) auto;gap:calc(var(--u)*1.4);min-height:0}
 #hero{min-height:0;position:relative;border:calc(var(--u)*.8) solid #fff;box-shadow:0 calc(var(--u)*.4) calc(var(--u)*1.2) rgba(33,26,56,.22);rotate:-.8deg;cursor:pointer;overflow:hidden}
 #hero canvas{position:absolute;inset:0;width:100%;height:100%}
-#hero figcaption{position:absolute;right:.5em;bottom:.25em;font:calc(var(--u)*2.6) 'Lilita One';color:#fff;-webkit-text-stroke:calc(var(--u)*.8) var(--ink);paint-order:stroke fill}
+#hero figcaption{position:absolute;right:.45em;top:.2em;font:calc(var(--u)*2.6) 'Lilita One';color:#fff;-webkit-text-stroke:calc(var(--u)*.8) var(--ink);paint-order:stroke fill}
 #prints{display:grid;align-content:start;grid-template-columns:repeat(6,minmax(0,1fr));gap:calc(var(--u)*.9)}
 #prints figure{cursor:pointer;background:#fff;padding:calc(var(--u)*.45) calc(var(--u)*.45) 0;box-shadow:0 calc(var(--u)*.4) calc(var(--u)*1.2) rgba(33,26,56,.22);text-align:center;animation:land .35s backwards}
 #prints figure:nth-child(odd){rotate:-1.4deg}#prints figure:nth-child(even){rotate:1.2deg}
@@ -89,6 +89,7 @@ aside p{font-weight:700;font-size:calc(var(--u)*1.7)}
 @media(max-width:700px),(max-height:480px){#bomb{display:none!important}}
 @media(max-aspect-ratio:1/1){#bomb b{display:none}#bomb{right:calc(var(--u)*3);bottom:6vh;width:calc(var(--u)*11);height:calc(var(--u)*11);border-radius:50%;padding:0;font-size:calc(var(--u)*2.7);line-height:1}#bomb span{display:block;width:min-content;margin:auto;text-align:center}#bomb small{position:absolute;left:-1em;right:-1em;bottom:112%;color:var(--ink);text-align:center}}
 #bombs{font:calc(var(--u)*2.4) 'Lilita One';color:#7065dd}#rank,#bombs{white-space:nowrap}
+#album button{animation:ready .75s step-end}@keyframes ready{from{opacity:.45}}
 #save{display:none}
 @media(min-aspect-ratio:1/1){#shots{grid-template:minmax(0,1fr)/minmax(0,1fr) calc(var(--u)*23)}#prints{grid-template-columns:repeat(2,minmax(0,1fr));gap:calc(var(--u)*.6)}#prints figcaption{line-height:1.3}}
 @media(max-aspect-ratio:1/1){

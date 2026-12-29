@@ -111,7 +111,7 @@ class SceneTest {
         val scene = Scene(cast(3, 0))
         scene.touch(Someone(0)); scene.touch(Someone(1))
         assertTrue(scene.bomb())
-        assertEquals(-1, scene.shot.side)
+        assertEquals(-1.0, scene.shot.side)
         assertFalse(scene.bomb())
         repeat(30) { assertNull(scene.step()) }
         assertTrue(scene.shot.bombed)
@@ -133,9 +133,9 @@ class SceneTest {
     @Test
     fun aFriendChoosesTheSideAndHasAFewTries() {
         val scene = Scene(cast(3, 1))
-        for (side in listOf(1, -1, -1)) {
-            assertTrue(scene.bomb(side))
-            repeat(BOMB) { assertNull(scene.step()); if (scene.bomb > 0) assertEquals(side, scene.shot.side) }
+        for (place in listOf(4, 0, 2)) {
+            assertTrue(scene.bomb(place))
+            repeat(BOMB) { assertNull(scene.step()); if (scene.bomb > 0) assertEquals(place, scene.shot.place) }
             repeat(NERVE + 2) { scene.step() }
         }
         assertFalse(scene.bomb(1))

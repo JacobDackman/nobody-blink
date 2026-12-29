@@ -50,15 +50,15 @@ fun flaw(guest: Guest, face: Face): Flaw? = when {
 /**
  * One picture. The shutter closed [at] ticks after the group had come in, and [pokes] says how long ago each guest was poked,
  * [NEVER] if they weren't. [cross] are those who were poked for nothing. [bomb] is how long the photobomber had been there,
- * 0 if nobody was, and [birds] on whose faces the pigeons sat.
+ * 0 if nobody was, [place] where, from 0 on the left to 4 on the right, and [birds] on whose faces the pigeons sat.
  */
-data class Shot(val at: Int, val pokes: List<Int>, val cross: Set<Int> = emptySet(), val bomb: Int = 0, val birds: Set<Int> = emptySet()) {
-    /** -1 if the photobomber comes from the left, 1 if from the right. */
-    val side get() = if ((at - bomb) % 2 == 0) -1 else 1
+data class Shot(val at: Int, val pokes: List<Int>, val cross: Set<Int> = emptySet(), val bomb: Int = 0, val birds: Set<Int> = emptySet(), val place: Int = 0) {
+    /** Where the photobomber comes up: -1 is far on the left, 1 far on the right. */
+    val side get() = place / 2.0 - 1
     val bombed get() = bomb > 0 && bombFace(this)[HOP] > 0.35
 
     /** The same people a bit later. */
-    fun after(ticks: Int) = Shot(at + ticks, pokes.map { if (it == NEVER) NEVER else minOf(it + ticks, NEVER - 1) }, cross, if (bomb == 0) 0 else bomb + ticks, birds)
+    fun after(ticks: Int) = Shot(at + ticks, pokes.map { if (it == NEVER) NEVER else minOf(it + ticks, NEVER - 1) }, cross, if (bomb == 0) 0 else bomb + ticks, birds, place)
 }
 
 /** A poke so long ago is as good as none. */
@@ -67,6 +67,9 @@ const val NEVER = 511
 /** So long somebody stays who has no business in the picture, and so long until they dare again after that, in ticks. */
 const val BOMB = 90
 const val NERVE = 15
+
+/** So many places there are for that. */
+const val PLACES = 5
 
 /** So often a friend can do that in one picture. */
 const val BOMBS = 3

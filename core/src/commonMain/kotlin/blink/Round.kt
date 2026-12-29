@@ -70,6 +70,7 @@ class Round(
             out.put(if (g in shot.birds) 1 else 0, 1)
         }
         out.put(shot.bomb, BOMB_BITS)
+        out.put(shot.place, 3)
     }
 
     companion object {
@@ -117,7 +118,7 @@ class Round(
                         if (bits.take(1) == 1) birds += g
                     }
                 }
-                return n to Shot(at, pokes, cross, bits.take(BOMB_BITS), birds)
+                return n to Shot(at, pokes, cross, bits.take(BOMB_BITS), birds, bits.take(3).also { require(it < PLACES) })
             }
             require(bits.take(4) == VERSION)
             val seed = bits.take(20)

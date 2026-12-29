@@ -35,7 +35,7 @@ function control() {
   /** Pokes one of those who need it, or fetches them, and gives everybody time to react. */
   window.help = () => {
     const { wrong, number } = game()
-    const q = wrong.find((w) => w.flaw !== 'hey!' && (['zzz', 'waaah!', 'pigeon!', 'photobomb!'].includes(w.flaw) || !(now - hit.get(number + '/' + w.guest) < 900)))
+    const q = wrong.find((w) => w.flaw !== 'hey!' && (game().special === 'NURSERY' || ['zzz', 'pigeon!', 'photobomb!'].includes(w.flaw) || !(now - hit.get(number + '/' + w.guest) < 900)))
     if (!q) return
     hit.set(number + '/' + q.guest, now)
     finger('pointerdown', q.x, q.y)

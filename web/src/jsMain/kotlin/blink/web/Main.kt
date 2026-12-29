@@ -7,6 +7,7 @@ import org.w3c.dom.Element
 import org.w3c.dom.HTMLButtonElement
 import org.w3c.dom.events.KeyboardEvent
 import org.w3c.dom.pointerevents.PointerEvent
+import kotlin.random.Random
 
 /** The most ticks to catch up on after the page was away. */
 private const val MOST_TICKS = 5.0
@@ -16,8 +17,9 @@ private const val MOST_TROUBLE = 30
 private val KEYS = setOf("Space", "Enter")
 private val ARROWS = mapOf("ArrowLeft" to -1, "ArrowRight" to 1)
 
-/** Under the left hand. Whoever hits one of these comes up on the left. */
-private val LEFT = "QWERTASDFGZXCVB".map { "Key$it" }.toSet() + (1..5).map { "Digit$it" } + "ArrowLeft"
+/** Where a key is on the keyboard is where the friend comes up in the picture. */
+private val PLACE = listOf("1234567890", "QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM").flatMap { row -> row.mapIndexed { i, c -> (if (c.isDigit()) "Digit$c" else "Key$c") to i / 2 } }.toMap() +
+    mapOf("ArrowLeft" to 0, "ArrowDown" to 2, "ArrowUp" to 2, "ArrowRight" to 4, "Space" to 2, "Comma" to 3, "Period" to 4, "Semicolon" to 4, "Slash" to 4)
 
 /** The other button, for a friend. */
 private const val BOMB_KEY = "KeyB"
@@ -45,12 +47,12 @@ fun main() {
     }
     fun click(id: String, then: () -> Unit) = find(id).addEventListener("click", { then() })
     // A finger that is still busy with the last picture means none of these.
-    click("again") { if (game.since > Game.SEEN) game.home() }
-    click("another") { if (game.since > Game.SEEN) { game.another(); screen.become() } }
+    click("again") { if (game.since > Game.SKIP) game.home() }
+    click("another") { if (game.since > Game.SKIP) { game.another(); screen.become() } }
     click("large") { document.body!!.removeAttribute("data-page") }
     click("mute") { sound.muted = !sound.muted; document.body!!.classList.toggle("muted", sound.muted) }
     document.body!!.classList.toggle("muted", sound.muted)
-    click("save") { if (game.since > Game.SEEN) keep(screen.mine(), "nobody-blink.png", "I had one job: nobody blinks. $HOME") }
+    click("save") { if (game.since > Game.SKIP) keep(screen.mine(), "nobody-blink.png", "I had one job: nobody blinks. $HOME") }
     staff(game, book, screen)
     Round.decode(window.location.hash.drop(1))?.let { screen.theirs(it, "") }
     fun open() = document.body!!.hasAttribute("data-page")
@@ -60,10 +62,10 @@ fun main() {
     window.addEventListener("keydown", {
         it as KeyboardEvent
         if (it.repeat || open()) return@addEventListener
-        if (it.code == BOMB_KEY) return@addEventListener game.bomb(-1)
+        if (it.code == BOMB_KEY) return@addEventListener game.bomb(if (game.fingers) PLACE.getValue(BOMB_KEY) else Random.nextInt(PLACES))
         // Whoever began with a finger goes on with it, and every key is the friend's. Combined with others, keys mean something else.
         if (game.phase == Phase.POSE && !game.demo && game.fingers) {
-            if ((it.key.length == 1 || it.code in KEYS || it.code in ARROWS) && !it.ctrlKey && !it.metaKey && !it.altKey) { it.preventDefault(); game.bomb(if (it.code in LEFT) -1 else 1) }
+            if ((it.key.length == 1 || it.code in KEYS || it.code in PLACE) && !it.ctrlKey && !it.metaKey && !it.altKey) { it.preventDefault(); PLACE[it.code].let { p -> if (p == null) game.bomb() else game.bomb(p) } }
             return@addEventListener
         }
         if (game.phase == Phase.TITLE || game.demo) game.fingers = false
@@ -111,12 +113,12 @@ fun main() {
             if (down && !pad && (game.phase == Phase.TITLE || game.demo)) game.fingers = false
             if (down && !pad) if (game.phase == Phase.ALBUM) { if (game.since > Game.SKIP) game.home() } else game.poke(screen.chosen())
             pad = down
-            val way = leaning()
+            val way = leaning(0)
             if (way != 0 && way != lean && !open()) screen.choose(way)
             lean = way
             // The second gamepad belongs to the friend.
             val bomb = pressed(1)
-            if (bomb && !other && !open()) game.bomb()
+            if (bomb && !other && !open()) leaning(1).let { if (it == 0) game.bomb() else game.bomb(2 + 2 * it) }
             other = bomb
             while (owed >= 1) {
                 owed--
@@ -147,8 +149,8 @@ private fun pressed(n: Int): Boolean {
     return js("(function (n) { var p = Array.from(navigator.getGamepads()).filter(Boolean)[n]; return !!p && p.buttons.slice(0, 4).some(function (b) { return b.pressed }) })")(n) as Boolean
 }
 
-/** Where the stick or the cross of the first gamepad points: -1, 0 or 1. */
-private fun leaning(): Int {
+/** Where the stick or the cross of the [n]th gamepad points: -1, 0 or 1. */
+private fun leaning(n: Int): Int {
     if (window.navigator.asDynamic().getGamepads == undefined) return 0
-    return js("(function () { var p = Array.from(navigator.getGamepads()).filter(Boolean)[0]; if (!p) return 0; var b = p.buttons, x = p.axes[0] || 0; return x < -.5 || b[14] && b[14].pressed ? -1 : x > .5 || b[15] && b[15].pressed ? 1 : 0 })")() as Int
+    return js("(function (n) { var p = Array.from(navigator.getGamepads()).filter(Boolean)[n]; if (!p) return 0; var b = p.buttons, x = p.axes[0] || 0; return x < -.5 || b[14] && b[14].pressed ? -1 : x > .5 || b[15] && b[15].pressed ? 1 : 0 })")(n) as Int
 }

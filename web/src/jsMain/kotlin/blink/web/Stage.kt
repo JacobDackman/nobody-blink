@@ -121,7 +121,7 @@ fun Pen.room(n: Int, w: Double, h: Double, floor: Double = 0.93) {
 /** The room of the camera, where the button needs its place. */
 fun Pen.studio(n: Int, w: Double, h: Double) = room(n, w, h, frame(w, h, false).floor + 0.015)
 
-/** Where the photobomber comes up: on one side, in front of everybody, and partly out of the picture. */
+/** Where the photobomber comes up: in front of everybody, and partly out of the picture. */
 fun bombPlace(group: Group, shot: Shot, width: Double, height: Double, places: List<Place>): Place {
     val scale = places.first().scale * 1.15
     val look = look(group.bomber)
@@ -135,23 +135,26 @@ fun Pen.bomber(group: Group, shot: Shot, width: Double, height: Double, places: 
     at(p.x, p.y, p.scale) { figure(look(group.bomber).copy(number = 0), bombFace(shot), Habit.HOP, p.lift, dark) }
 }
 
+/** What is on the shirt of somebody, wherever they stand. */
+fun number(seed: Int) = 1 + seed % 99
+
 private val HANDS_UP = setOf(Call.JUMP, Call.SILLY, Call.FREEZE)
 
 /** In a [still] picture, whoever moves is there more than once, and nowhere clearly. */
-fun Pen.group(group: Group, places: List<Place>, faces: List<Face>, dark: Boolean = false, still: Boolean = false) {
+fun Pen.group(group: Group, places: List<Place>, faces: List<Face>, dark: Boolean = false, still: Boolean = false, numbers: Boolean = true) {
     for (p in places) {
         val g = group.guests[p.guest]
+        val look = g.look.copy(number = if (numbers) number(g.seed) else 0)
         if (still && faces[p.guest][Dial.MOVE] > 0.3) {
             for (k in listOf(-1.0, 1.0, -0.45, 0.45)) at(p.x + k * 26 * p.scale, p.y, p.scale) {
                 globalAlpha = 0.42
                 val face = Face(faces[p.guest].dials.copyOf()).also { it[Dial.LEAN] += 0.13 * k; it[Dial.ROLL] += 0.2 * k }
-                figure(g.look.copy(number = p.key), face, Habit.HOP, p.lift)
+                figure(look, face, Habit.HOP, p.lift)
             }
             continue
         }
         at(p.x, p.y, p.scale) {
-            // What's on the shirt is the key for it.
-            figure(g.look.copy(number = p.key), faces[p.guest], if (g.who.call in HANDS_UP || g.who.habit == Habit.RUN) Habit.HOP else g.who.habit, p.lift, dark)
+            figure(look, faces[p.guest], if (g.who.call in HANDS_UP || g.who.habit == Habit.RUN) Habit.HOP else g.who.habit, p.lift, dark)
         }
     }
 }

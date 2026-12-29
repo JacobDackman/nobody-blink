@@ -4,7 +4,7 @@ package blink
 private class Slot(val habit: Habit?, val hears: Double, val warms: Double, val holds: Double, val call: Call = Call.CHEESE, val need: Int = 1)
 
 private val EASY = Slot(null, 0.04, 0.13, 3.6)
-private val SLEEPY = Slot(Habit.BLINK, 0.04, 0.13, 2.6, need = 3)
+private val SLEEPY = Slot(Habit.BLINK, 0.04, 0.13, 2.6, need = 2)
 private val SLOW = Slot(Habit.SLOW, 0.55, 0.3, 3.2)
 private val SNEEZER = Slot(Habit.SNEEZE, 0.04, 0.13, 2.2)
 private val CHEWER = Slot(Habit.GUM, 0.04, 0.13, 2.9)
@@ -19,7 +19,8 @@ private val RUNNER = Slot(Habit.RUN, 0.05, 0.42, 2.2)
 /** Shy. Has to be fetched, and then stays for a while. */
 private val SHY = Slot(Habit.RUN, 0.0, 0.1, 5.0)
 
-private val BABY = Slot(Habit.CRY, 0.0, 0.15, 5.0, need = 8)
+/** Very large, and it takes many pokes. */
+private val LARGE = listOf(Habit.CRY, Habit.BLINK, Habit.GUM).map { Slot(it, 0.0, 0.15, 5.0, need = 8) }
 private val CLOWN = Slot(null, 0.03, 0.12, 2.3, Call.SILLY)
 private val SLEEPER = Slot(null, 0.03, 0.12, 2.1, Call.NAP)
 private val GIGGLER = Slot(null, 0.03, 0.12, 2.2, Call.SERIOUS)
@@ -42,7 +43,7 @@ enum class Special {
     /** Made of those who played last. */
     REUNION,
 
-    /** One very large baby. */
+    /** One very large baby that cries, sleeps or chews gum. */
     NURSERY,
 
     /** Everybody stands around at the edge, too shy to come into the picture. */
@@ -84,7 +85,7 @@ private fun slots(seed: Int, n: Int, special: Special?): List<Slot> {
     val late = (n - 5).coerceAtLeast(0)
     fun some(slot: Slot) = List(minOf(4 + late / 4, 6)) { slot }
     return when (special) {
-        Special.NURSERY -> listOf(BABY)
+        Special.NURSERY -> listOf(deal(LARGE, seed * 3 + 2, (n - 4) / 6))
         Special.WALLFLOWERS -> List(minOf(3 + n / 7, 5)) { SHY }
         Special.PARK -> List(5) { EASY }
         // Six people of whom anything can be expected.
@@ -138,7 +139,7 @@ private fun fill(slots: List<Slot>, rng: Rng, visitors: List<Int>?, nerves: Doub
     val waiting = visitors.orEmpty().toMutableList()
     slots.forEachIndexed { i, planned ->
         val slot = if (planned === ANY) rng.pick(trouble).also { trouble -= it } else planned
-        val size = if (slot === HIDER || slot === BABY) Size.SMALL else if (i > 0 && slots[i - 1] === HIDER) Size.TALL else null
+        val size = if (slot === HIDER || slot in LARGE) Size.SMALL else if (i > 0 && slots[i - 1] === HIDER) Size.TALL else null
         // A hat would hide those behind it.
         fun fits(look: Look) = size == null || size(look.shape) == size && (size == Size.SMALL || look.top in FLAT)
         val visitor = waiting.firstOrNull { fits(look(it)) }?.also { waiting -= it }
