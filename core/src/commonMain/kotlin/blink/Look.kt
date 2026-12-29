@@ -8,6 +8,9 @@ enum class Top { NONE, CAP, BEANIE, HEADSET, TUFT, HORNS, ANTENNA, BOW, EARS, MO
 
 enum class Teeth { PLAIN, MANY, GAP, BUCK, FANGS }
 
+/** What a spy thinks will fool everybody. */
+enum class Disguise { MOUSTACHE, GLASSES, BAG }
+
 enum class Size { SMALL, MIDDLE, TALL }
 
 /** Colors that go together: the skin, its darker side, and a family so that nobody wears a shirt of their own color. */
@@ -38,8 +41,7 @@ data class Look(
     val number: Int,
     val teeth: Teeth,
     val glasses: Boolean,
-    /** A moustache that fools nobody. */
-    val disguise: Boolean = false,
+    val disguise: Disguise? = null,
 )
 
 private val TRIMS = listOf("#2f6df0", "#f2405d", "#ffd23f", "#17a673", "#7a45d6", "#f4801f", "#fff5e0", "#ff8fc0")

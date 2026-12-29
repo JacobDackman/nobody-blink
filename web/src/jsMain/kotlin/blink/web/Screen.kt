@@ -188,6 +188,8 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
             val (x, y, r) = spot(game.group, now[0], faces[now[0].guest])
             pen.finger(x + r * 0.6 * sin(time * 9), y + r * 0.2, r / 78)
         }
+        // Whoever hides would like to be asked out.
+        if (game.phase == Phase.POSE && scene.tick > ARRIVAL) for (p in now) if (game.group.flaw(p.guest, shot) == Flaw.HIDDEN) spot(game.group, p, faces[p.guest]).let { (x, y, r) -> pen.words("can't see!", x, y - r * 1.35, r * 0.42, INK, "#ffffff", 0.05) }
         for (w in words) if (time - w.at < w.lasts) (time - w.at).let { t -> pen.words(w.text, w.x, w.y - 60 * t * min(width, height) / 720, 44 * ease(t, 0.0, 0.1) * min(width, height) / 720, RED, "#ffffff", -0.12) }
         words.removeAll { time - it.at > it.lasts }
     }
@@ -225,8 +227,9 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
                 if (tired && !all) {
                     pen.sweat(x, y, r, time)
                     // Whoever has seen it a few times knows.
-                    if (game.phase == Phase.POSE && (taught.size < 4 || game.number * 10 + g in taught)) taught += game.number * 10 + g
-                    if (game.phase == Phase.POSE && game.number * 10 + g in taught) pen.words("again!", x, y - r * 1.2, r * 0.5, "#ff8a1f", "#ffffff", -0.06)
+                    val asked = game.phase == Phase.POSE && scene.felt[g] >= 0 && words.none { abs(it.x - x) < r * 1.6 }
+                    if (asked && (taught.size < 4 || game.number * 10 + g in taught)) taught += game.number * 10 + g
+                    if (asked && game.number * 10 + g in taught) pen.words("again!", x, y - r * 1.2, r * 0.5, "#ff8a1f", "#ffffff", -0.06)
                 }
                 pen.focus(x, y, r, 1 - ease(time - since, 0.0, 0.14), if (game.group.flock) 0.2 else game.group.rest(g, shot), tired, all, time)
             } else {
@@ -482,7 +485,7 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
         val place = now.firstOrNull { game.group.guests[it.guest].seed == who && !hidden(it) } ?: return
         val late = 1 - ease(time - arrival, 0.0, 0.45)
         val (_, y, r) = spot(game.group, place, faces[place.guest])
-        pen.words(name(who), place.x + width * late * late, y - r * 1.75, 25 * place.scale, GOLD, INK, -0.03)
+        pen.words(name(who), place.x + width * late * late, if (now.any { game.group.guests[it.guest].behind == place.guest }) y + r * 1.75 else y - r * 1.75, 25 * place.scale, GOLD, INK, -0.03)
     }
 
     /** Sounds that belong to a moment of the reveal, each only once. */
@@ -527,7 +530,8 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
             once(4, t > 0.5) { sound.boo() }
         } else pen.drawImage(shot.image, 0.0, 0.0)
         var stars = 0
-        for ((n, flaw) in print.flaws.withIndex()) {
+        // Words lie on top of the stars.
+        for ((n, flaw) in print.flaws.withIndex().sortedBy { it.value != null }) {
             if (flaw == null) {
                 val at = if (worst == null) 0.18 + stars * 0.07 else 1.75 + stars * 0.07
                 val k = ease(t, at, at + 0.14)
@@ -542,7 +546,7 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
         }
         pen.restore()
         if (worst == null && !calm) confetti(t - 0.75)
-        val flash = (1 - ease(t, 0.03, 0.3)) * if (calm) 0.35 else 1.0
+        val flash = (1 - ease(t, 0.03, 0.3)) * if (calm) 0.35 else if (print.group.dark(print.shot.at)) 0.75 else 0.92
         if (flash > 0) pen.fill("rgba(255,255,255,$flash)") { rect(0.0, 0.0, width, height) }
     }
 
@@ -589,7 +593,7 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
         // A star counts once it is on the picture.
         val counted = game.score - if (game.phase == Phase.REVEAL && game.since < 45) game.print.stars else 0
         say("count", "★ $counted")
-        say("friend", if (game.ruined > 0) "Ruined: ${game.ruined}" else if (game.tries > 1) "White frames? Now!" else if (game.friend) "Your key picks the spot" else "Friend? Ruin it!")
+        say("friend", if (game.ruined > 0) "Ruined: ${game.ruined}" else if (game.tries > 1) "Late is better!" else if (game.friend) "Your key picks the spot" else "Friend? Ruin it!")
         say("pips", "●".repeat(game.scene.bombs) + "○".repeat(BOMBS - game.scene.bombs))
         say("bomb-key", if (game.fingers) "Any key" else "B")
         val t = game.since / SECOND.toDouble()

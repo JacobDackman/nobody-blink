@@ -36,8 +36,11 @@ class Book {
 
     val today get() = entries.filter { it.day == today() }
 
-    /** The guests that the last players became, the newest first. Until there are enough, the house sends its own. */
-    fun visitors(): List<Int> = (entries.asReversed().take(40).mapNotNull { it.round?.me } + HOUSE).distinct().take(CROWD)
+    /** The guest that the last player became, some of those before, and until there are enough, people nobody has ever seen. */
+    fun visitors(): List<Int> {
+        val all = entries.asReversed().take(40).mapNotNull { it.round?.me }.distinct()
+        return (all.take(1) + all.drop(1).shuffled() + List(CROWD) { somebody() }).distinct().take(CROWD)
+    }
 
     /** Everybody who came today, in the order they came. */
     fun crowd() = today.mapNotNull { it.round?.me }.distinct()
@@ -80,7 +83,6 @@ class Book {
         private const val KEY = "blink.book"
         private const val EVENT = "blink.event"
         private const val LOCK = "blink.lock"
-        private val HOUSE = List(CROWD) { Rng(2027 + it).below(SEEDS) }
 
         fun today() = Date().let { d -> "${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}" }
         private fun two(n: Int) = n.toString().padStart(2, '0')

@@ -134,9 +134,14 @@ private fun Pen.features(look: Look, face: Face) {
     for (side in sides) eye(look, face, side)
     tears(look, face)
     if (look.glasses) glasses(look, face)
-    if (look.disguise) moustache(look, face)
-    nose(look, face)
-    for (side in sides) brow(look, face, side)
+    when (look.disguise) {
+        Disguise.BAG -> return bag(look, face, sides)
+        Disguise.GLASSES -> joke(look, face)
+        Disguise.MOUSTACHE -> moustache(look, face)
+        null -> Unit
+    }
+    if (look.disguise != Disguise.GLASSES) nose(look, face)
+    if (look.disguise != Disguise.GLASSES) for (side in sides) brow(look, face, side)
     bubble(look, face)
 }
 
@@ -237,6 +242,53 @@ private fun Pen.nose(look: Look, face: Face) {
 }
 
 /** It was glued on in a hurry. */
+/** A paper bag with two holes and a smile in felt pen. */
+private fun Pen.bag(look: Look, face: Face, sides: List<Int>) {
+    val r = look.head
+    val turn = Spot(look, face, 0.0, 0.0).x * 0.8
+    inked("#d8a86e", LINE) {
+        moveTo(-r * 1.12, -r * 1.3)
+        lineTo(r * 1.12, -r * 1.3)
+        lineTo(r * 1.24, r * 0.92)
+        // Cut with blunt scissors.
+        for (i in 1..8) lineTo(r * (1.24 - i * 0.31), r * if (i % 2 == 0) 0.92 else 1.06)
+        closePath()
+    }
+    fill("rgba(33,26,56,.12)") { corners(r * 0.62, -r * 1.3, r * 1.12, -r * 1.3, r * 1.24, r * 0.92, r * 0.72, r * 0.98) }
+    line("rgba(33,26,56,.3)", 3.0) { moveTo(-r * 0.7, -r * 1.28); lineTo(-r * 0.62, -r * 0.9); moveTo(r * 0.6, -r * 1.28); lineTo(r * 0.66, r * 0.95) }
+    for (side in sides) {
+        val at = Spot(look, face, side * look.gap, 0.2)
+        inked("#3a2418", LINE) { oval(at.x, at.y, look.eye * 1.16 * at.wide, look.eye * 1.2) }
+        eye(look, face, side)
+    }
+    lineCap = CanvasLineCap.ROUND
+    line("#e5344a", r * 0.09) {
+        moveTo(turn - r * 0.5, r * 0.34)
+        quadraticCurveTo(turn, r * 0.86, turn + r * 0.5, r * 0.3)
+        moveTo(turn - r * 0.56, r * 0.42)
+        lineTo(turn - r * 0.42, r * 0.28)
+        moveTo(turn + r * 0.43, r * 0.24)
+        lineTo(turn + r * 0.58, r * 0.38)
+    }
+}
+
+/** Glasses from a joke shop, with everything on them. */
+private fun Pen.joke(look: Look, face: Face) {
+    val r = look.head
+    val left = Spot(look, face, -look.gap, 0.2)
+    val right = Spot(look, face, look.gap, 0.2)
+    val e = look.eye * 1.3
+    line(INK, LINE * 2) { moveTo(left.x, left.y - e * 0.2); lineTo(right.x, right.y - e * 0.2) }
+    for (at in listOf(left, right)) {
+        line(INK, LINE * 1.5) { oval(at.x, at.y, e * at.wide, e) }
+        // Eyebrows like doormats.
+        inked("#3a2418", 3.0) { box(at.x - e * at.wide * 0.95, at.y - e * 1.7, e * at.wide * 1.9, e * 0.42, e * 0.2) }
+    }
+    moustache(look, face)
+    val at = Spot(look, face, 0.0, -0.08)
+    inked("#ffb59a", LINE) { ellipse(at.x * 1.2, at.y, r * 0.2, r * 0.3, 0.0, 0.0, 2 * PI) }
+}
+
 private fun Pen.moustache(look: Look, face: Face) {
     val r = look.head
     val at = Spot(look, face, 0.0, -0.34)

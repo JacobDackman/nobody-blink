@@ -13,7 +13,7 @@ const val SURE = 18
 const val HEED = 36
 
 /** When only the photobomber is in the way, the camera waits no longer than this. Whoever jumps can't wait at all. */
-const val TRAP = 45
+const val TRAP = 60
 
 /** Two pokes as fast as this were meant as one. */
 private const val TWICE = 16
@@ -159,6 +159,8 @@ class Scene(val group: Group, private val patient: Boolean = false, private val 
         // Under a pigeon, too, somebody can be fine.
         if (g in shot.birds && flaw(group.guests[g], group.face(g, shot)) == null) return Touch.NUDGE
         if (group.content(g, shot)) {
+            // Whoever pushes somebody aside means the one behind.
+            group.guests.indices.firstOrNull { group.guests[it].behind == g && group.flaw(it, shot) == Flaw.HIDDEN }?.let { return poke(it) }
             // The first group is for trying things out.
             if (patient) return Touch.NUDGE
             // In the air nobody can be helped, and a finger that hits twice, or before it could see what the first time did, means no harm.

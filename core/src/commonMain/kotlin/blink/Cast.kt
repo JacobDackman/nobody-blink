@@ -34,6 +34,9 @@ private fun jumpers(n: Int) = Slot(null, 0.02, 0.0, 0.6 + 0.35 * n, Call.JUMP).l
 /** All kinds of trouble, in no order. */
 private val TROUBLE = listOf(SLEEPY, SLOW, SNEEZER, CHEWER, PICKER, YAWNER, DREAMER, TALKER, TEASER, RUNNER)
 
+/** Those whose trouble anybody sees at once. */
+private val FIRST = listOf(SNEEZER, PICKER, TEASER, CHEWER)
+
 /** Somebody from [TROUBLE], and nobody twice in a group. */
 private val ANY = Slot(null, 0.0, 0.0, 0.0)
 
@@ -87,12 +90,12 @@ private enum class Kind { JUMP, HIDE, SILLY, NAP, SERIOUS, FREEZE }
 const val MOST = 7
 
 /**
- * Who comes in for picture [n]. The same numbers always bring the same people. The first two groups are the same kind in every
+ * Who comes in for picture [n]. The same numbers always bring the same people. The first two groups are easy in every
  * game, then the order changes from game to game, and there is always more trouble than before.
  */
 private fun slots(seed: Int, n: Int, special: Special?): List<Slot> {
-    if (n == 0) return listOf(EASY, SNEEZER)
-    if (n == 1) return listOf(PICKER, EASY, ANY)
+    if (n == 0) return listOf(EASY, Rng(seed * 11 + 5).pick(FIRST))
+    if (n == 1) return listOf(ANY, EASY, ANY)
     // How far beyond the first few.
     val late = (n - 5).coerceAtLeast(0)
     fun some(slot: Slot) = List(minOf(4 + late / 4, 6)) { slot }
@@ -164,7 +167,7 @@ fun cast(seed: Int, n: Int, visitors: List<Int> = emptyList()): Group {
         Special.NURSERY -> maxOf(3 * SECOND, 7 * SECOND - 8 * n)
         Special.PARK -> time(n, guests.size, guests.size)
         // Whoever has to be fetched or wiped takes longer.
-        Special.WALLFLOWERS -> time(n, guests.size, pokes) * 5 / 4
+        Special.WALLFLOWERS -> time(n, guests.size, pokes) * 3 / 2
         Special.PIES -> time(n, guests.size, guests.size * 2)
         Special.SPY -> time(n, guests.size, 3)
         else -> time(n, guests.size, pokes)
@@ -182,12 +185,12 @@ private fun fill(slots: List<Slot>, rng: Rng, visitors: List<Int>?, nerves: Doub
     slots.forEachIndexed { i, planned ->
         val slot = if (planned === ANY) rng.pick(trouble).also { trouble -= it } else planned
         val size = if (slot === HIDER || slot in LARGE) Size.SMALL else if (i > 0 && slots[i - 1] === HIDER) Size.TALL else null
-        // Another team, and later only the moustache gives them away.
+        // Another team, and later only the disguise gives them away.
         val wears = if (slot === SPY && plain) rng.pick(Shirt.entries - shirt!!) else shirt
         // A hat would hide those behind it.
         fun fits(look: Look) = size == null || size(look.shape) == size && (size == Size.SMALL || look.top in FLAT)
         val visitor = waiting.firstOrNull { fits(look(it)) }?.also { waiting -= it }
-        val look: Look
+        var look: Look
         var seed: Int
         if (visitor != null) {
             seed = visitor
@@ -195,7 +198,9 @@ private fun fill(slots: List<Slot>, rng: Rng, visitors: List<Int>?, nerves: Doub
         } else {
             // Two alike would be hard to tell apart.
             do seed = rng.below(SEEDS) while (look(seed, size, wears).let { l -> !fits(l) || guests.any { it.look.skin == l.skin || it.look.top == l.top } })
-            look = look(seed, size, wears).copy(disguise = slot === SPY)
+            look = look(seed, size, wears)
+            // A bag over the head would be too easy later on.
+            if (slot === SPY) look = Rng(seed).pick(if (plain) Disguise.entries else Disguise.entries - Disguise.BAG).let { look.copy(disguise = it, top = if (it == Disguise.BAG) Top.NONE else look.top, glasses = false) }
         }
         guests += Guest(
             seed, look,
