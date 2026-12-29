@@ -1,7 +1,7 @@
 # What the auditors said
 
 A fresh AI agent each time, of the same family as the one that built the game, with the code, the built page and the contest's criteria. The order was to find what is wrong and what isn't
-true. The first gave 3.6 out of 5. Its report wasn't kept, only what came of it, in [WORKFLOW.md](../../WORKFLOW.md). The second gave 3.8, the third 3.9, the fourth and the fifth 4.0, if there is a good film. Their reports ([second](report-2.md), [third](report-3.md), [fourth](report-4.md), [fifth](report-5.md)) are here as they were written, without their guesses at the chances of winning and
+true. The first gave 3.6 out of 5. Its report wasn't kept, only what came of it, in [WORKFLOW.md](../../WORKFLOW.md). The second gave 3.8, the third 3.9, the fourth, the fifth and the sixth 4.0, the last three if there is a good film. Their reports ([second](report-2.md), [third](report-3.md), [fourth](report-4.md), [fifth](report-5.md), [sixth](report-6.md)) are here as they were written, without their guesses at the chances of winning and
 without the paths of our folders. From the third, two passages with the scores of our other entry are missing, too.
 
 ## What became of the second report
@@ -43,7 +43,7 @@ without the paths of our folders. From the third, two passages with the scores o
 | Point | Now |
 |---|---|
 | A1, the browser checks fail on a busy machine | They ask for a hundred frames at a time, and the README says how long they take |
-| A2, the friend plays for almost nothing | Two stars for a picture that failed because the friend cost too much time. The camera waits for the friend from the first key on. `lab` plays three hands against four friends, 200 rounds each (by now it is six friends, see [hands.txt](../hands.txt)): against an ordinary hand a friend ruins up to 2.9 pictures in a round and is paid for up to 2.8 more |
+| A2, the friend plays for almost nothing | Two stars for a picture that failed because the friend cost too much time. The camera waits for the friend from the first key on. `lab` plays three hands against four friends, 200 rounds each (by now it is six friends, see [hands.txt](../hands.txt)): against an ordinary hand a friend then ruined up to 2.9 pictures in a round and was paid for up to 2.8 more |
 | A3 and A4, a broken line in the result, *stranger!* behind the clock | Shorter lines, and a word that stays clear of the clock. Both are in the checks |
 | A5, a wrong hint for a player with a keyboard | Gone there |
 | A6, everybody's picture comes too late | Second in the rotation of the title |
@@ -67,5 +67,14 @@ It found no bug that stops or spoils a round.
 | A long name of the event is cut without a word | The field shows what is left of it |
 | Two comments that weren't true | Corrected |
 | `lab` waits as long as the page by numbers that were copied | They still are |
+
+## What became of the sixth report
+
+| Point | Now |
+|---|---|
+| On an upright screen a finger on the face of a friend who has just dodged counts for nobody, in 23 of 45 tries | It counts. A check catches them on three upright screens, and fails on the version before |
+| Whoever presses a key only once can score and is then forgotten | It stays like that. Most of those who press once are alone and curious |
+| A number in the table about the fourth report | It says now that this was then |
+| Two events in the same frame can throw an error | A finger only counts for a group that has been drawn |
 
 **Not done:** nobody but AI has played it. There is no build on GitHub's servers. Some lines are still long.

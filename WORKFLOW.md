@@ -36,6 +36,7 @@ are AI, too.
 | 12:04 | The fourth auditor. A friend who earns something |
 | 12:45 | The fifth auditor. A friend who dodges |
 | 13:25 | The fourteenth round. A poke that counted for nobody |
+| 14:00 | The sixth auditor. A finger that caught nobody |
 
 Most of that time isn't typing. It is other agents playing, reading and complaining, while the clock runs.
 
@@ -184,11 +185,14 @@ photobomber is somewhere else before the finger comes. In our first version whoe
 finger gets to follow. With half a second it was 7.1 pictures, far too many, and with six tenths 4.5. That looked fair, and in round 14 one of them clicked five times
 and never caught anybody. Now it is 0.65 seconds and 1.9 pictures, and *Catch me!* stands over the new place. The same round reported a broken mouse: pokes that counted for nobody. It wasn't the mouse. A rule that was meant to protect those who look good swallowed them for half a second after each dodge.
 
+The sixth gave **4.0** once more ([report](docs/audit/report-6.md)) and found one thing, in what we had just repaired. On an upright screen the next place is so close to the old one that it lies inside the half second in which
+nobody counts. A finger on the photobomber's face, under *Catch me!*, did nothing in every second try. No player had stood at an upright screen in that round, and our new check only poked those behind. After that its list was empty.
+
 What became of each point is in [docs/audit](docs/audit).
 
 ## 7. Playing the page the way a booth does
 
-[`web/check/booth.cjs`](web/check/booth.cjs) opens the built page in a real browser and goes through what happens at a booth, in 26 checks: a whole film, a round with nothing but a keyboard, one
+[`web/check/booth.cjs`](web/check/booth.cjs) opens the built page in a real browser and goes through what happens at a booth, in 27 checks: a whole film, a round with nothing but a keyboard, one
 with a gamepad, two friends who swap places, a phone that opens the code, no network, no sound, no storage, somebody who leaves in the middle, and nine sizes of screen where no word may lie on a face or on another word. It found that short rubs did nothing to a pie. It also
 plays blind, five games, because what the simulation says about luck has to be true on the page as well. There it was a bit luckier, 4 to 11 pictures.
 

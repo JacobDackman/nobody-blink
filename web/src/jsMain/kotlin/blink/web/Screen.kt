@@ -155,6 +155,9 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
     }
 
     private var now = emptyList<Place>()
+
+    /** Whose places those are. */
+    private var drawn: Group? = null
     private var faces = emptyList<Face>()
 
     private fun live() {
@@ -170,6 +173,7 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
             }
         }
         now = places.at(game.group, shot, width).map(::moved)
+        drawn = game.group
         val dark = game.phase == Phase.POSE && game.group.dark(scene.tick)
         if (dark) pen.fill(NIGHT) { rect(0.0, 0.0, width, height) } else pen.studio(game.number, width, height, game.group.hall)
         // A new group hurries in from the side.
@@ -525,7 +529,8 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
         val y = py * height / window.innerHeight
         pows += Pow(x, y, time)
         picks = false
-        if (now.size != faces.size || game.phase != Phase.TITLE && game.phase != Phase.POSE) return null
+        // A group that nobody has seen yet can't be meant.
+        if (drawn !== game.group || game.phase != Phase.TITLE && game.phase != Phase.POSE) return null
         val shot = game.scene.shot
         val bomber = if (shot.bombed && game.scene.bomb >= SIGHT) spot(game.group, bombPlace(game.group, shot, width, height, now), bombFace(shot)) else null
         for (w in game.scene.wings) if (w.near > 0.4) w.spot(game.group, now, faces).let { (bx, by, r) ->
@@ -536,6 +541,10 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
                 if (!game.scene.around(w.guest)) meant(x, y)?.let { return it }
                 return Pigeon(w.guest)
             }
+        }
+        // On an upright screen the new place is close to the old one, and a finger on the photobomber's face has caught them.
+        if (bomber != null && !game.scene.falling) bomber.let { (bx, by, r) ->
+            if (abs(x - bx) < r * 1.35 && y > by - r * 1.4 && hypot(x - bx, y - by) < hypot(x - fled.x, y - fled.y)) return Bomber
         }
         // Nobody can hit what can't be seen yet, so a finger that was quicker than that meant somebody else.
         // They were quicker, and whoever stands behind and looks good wasn't meant.

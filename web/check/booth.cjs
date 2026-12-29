@@ -427,6 +427,36 @@ const checks = {
     if (seen === 0) throw new Error('nobody large came')
   },
 
+  async 'a friend who dodges can be caught, on an upright screen, too'(open) {
+    // There the next place is so close that it lies where the friend has just been.
+    for (const [width, height] of [[820, 1180], [1080, 1920], [390, 844]]) {
+      const p = await open('', { viewport: { width, height } })
+      let caught = 0
+      for (let i = 0; i < 30 && caught < 6; i++) {
+        const end = await answer(p, (i) => {
+          if (phase() === 'album') { step(100); document.getElementById('again').click(); step(5) }
+          for (let n = 0; n < 2000 && !(phase() === 'pose' && game().number > 0); n++) { if (phase() === 'pose' || phase() === 'title') help(); step(6) }
+          for (let n = 0; n < 600 && phase() === 'pose' && game().wrong.length; n++) { help(); step(3) }
+          const [from, to] = ['QE', 'ET', 'TU', 'UT', 'TE', 'EQ'][i % 6]
+          key('Key' + from, from.toLowerCase())
+          step(26)
+          if (phase() !== 'pose' || game().wrong.some((w) => w.flaw !== 'photobomb!')) return 'not ready'
+          key('Key' + to, to.toLowerCase())
+          step(20)
+          const b = game().wrong.find((w) => w.flaw === 'photobomb!')
+          if (phase() !== 'pose' || !b) return 'not ready'
+          tap(b.x, b.y)
+          step(13)
+          return game().bomb === 0 ? 'caught' : 'missed from ' + from + ' to ' + to
+        }, i)
+        if (end === 'not ready') continue
+        same(end, 'caught', `a finger on the face, ${width}x${height}`)
+        caught++
+      }
+      if (caught < 6) throw new Error(`${width}x${height}: only ${caught} tries`)
+    }
+  },
+
   async 'a pie is rubbed off, and a spy is found'(open) {
     for (const device of [undefined, devices['iPhone 13']]) {
       const p = await open('', device)
