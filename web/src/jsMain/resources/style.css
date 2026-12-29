@@ -13,6 +13,10 @@ h1{top:calc(var(--u)*3);font-size:calc(var(--u)*10.5);line-height:.9;-webkit-tex
 @media(max-aspect-ratio:1/1){h1{top:calc(var(--u)*7);font-size:calc(var(--u)*15);padding:0 3vw;font-size:calc(var(--u)*13.5)}#best{left:0;text-align:center;bottom:auto;top:1.2vh}}
 #best{bottom:calc(var(--u)*2.4);left:calc(var(--u)*7);text-align:left;font:800 calc(var(--u)*1.7) Figtree}
 .demo h1{opacity:0}
+#go{position:fixed;bottom:calc(var(--u)*2);left:0;right:0;text-align:center;pointer-events:none;font:calc(var(--u)*3.6) 'Lilita One';color:#fff;-webkit-text-stroke:calc(var(--u)*1) var(--ink);paint-order:stroke fill;animation:go 1.6s infinite}
+@keyframes go{0%,60%,100%{scale:1}30%{scale:1.07}}
+body:not([data-phase=title]) #go,.demo #go{display:none}
+@media(max-aspect-ratio:1/1){#go{bottom:7vh;font-size:calc(var(--u)*4.4)}}
 
 #frame i{position:fixed;width:calc(var(--u)*5);height:calc(var(--u)*5);border:var(--rim) solid #fff}
 #frame i:nth-child(1){left:3vmin;top:3vmin;border-right:0;border-bottom:0}
@@ -40,7 +44,7 @@ h1{top:calc(var(--u)*3);font-size:calc(var(--u)*10.5);line-height:.9;-webkit-tex
 @media(max-aspect-ratio:1/1){#clock{bottom:3.4vh;height:calc(var(--u)*4.4)}}
 body:not([data-phase=album]){cursor:pointer}
 
-[data-phase=title] #bomb,[data-phase=reveal] #bomb,[data-phase=album] #bomb,.first #bomb,[data-phase=title]:not(.demo) #call,[data-phase=title] :is(#frame,#top),[data-phase=reveal]:not(.x) :is(#frame,#clock,#call),[data-phase=title]:not(.demo) #clock,[data-phase=album] :is(#frame,#top,#clock,h1,#best,#call,#verdict),body:not([data-phase=title]) :is(h1,#best),body:not([data-phase=album]) #album{display:none!important}
+[data-phase=title] #bomb,[data-phase=reveal] #bomb,[data-phase=album] #bomb,.first:not(.eager) #bomb,[data-phase=title]:not(.demo) #call,[data-phase=title] :is(#frame,#top),[data-phase=reveal]:not(.x) :is(#frame,#clock,#call),[data-phase=title]:not(.demo) #clock,[data-phase=album] :is(#frame,#top,#clock,h1,#best,#call,#verdict),body:not([data-phase=title]) :is(h1,#best),body:not([data-phase=album]) #album{display:none!important}
 
 button{border:var(--rim) solid var(--ink);border-radius:1em;background:var(--gold);color:var(--ink);font-size:calc(var(--u)*3.6);padding:.35em 1.2em;box-shadow:0 calc(var(--u)*.7) 0 var(--ink);cursor:pointer}
 button:active{transform:translateY(calc(var(--u)*.6));box-shadow:none}
@@ -55,7 +59,7 @@ button.small{font-size:calc(var(--u)*1.9);background:#fff;border-width:calc(var(
 #shots{display:grid;grid-template-rows:minmax(0,1fr) auto;gap:calc(var(--u)*1.4);min-height:0}
 #hero{min-height:0;position:relative;border:calc(var(--u)*.8) solid #fff;box-shadow:0 calc(var(--u)*.4) calc(var(--u)*1.2) rgba(33,26,56,.22);rotate:-.8deg;cursor:pointer;overflow:hidden}
 #hero canvas{position:absolute;inset:0;width:100%;height:100%}
-#hero figcaption{position:absolute;right:.45em;top:.2em;font:calc(var(--u)*2.6) 'Lilita One';color:#fff;-webkit-text-stroke:calc(var(--u)*.8) var(--ink);paint-order:stroke fill}
+#hero figcaption{position:absolute;right:.45em;bottom:.1em;font:calc(var(--u)*2.6) 'Lilita One';color:#fff;-webkit-text-stroke:calc(var(--u)*.8) var(--ink);paint-order:stroke fill}
 #prints{display:grid;align-content:start;grid-template-columns:repeat(6,minmax(0,1fr));gap:calc(var(--u)*.9)}
 #prints figure{cursor:pointer;background:#fff;padding:calc(var(--u)*.45) calc(var(--u)*.45) 0;box-shadow:0 calc(var(--u)*.4) calc(var(--u)*1.2) rgba(33,26,56,.22);text-align:center;animation:land .35s backwards}
 #prints figure:nth-child(odd){rotate:-1.4deg}#prints figure:nth-child(even){rotate:1.2deg}
@@ -81,7 +85,7 @@ aside canvas{height:calc(var(--u)*23);width:auto;min-height:0;flex-shrink:1}
 #pips{font-style:normal;font-size:.7em;letter-spacing:.1em;vertical-align:.12em}
 #bomb{position:fixed;right:calc(var(--u)*2);bottom:calc(var(--u)*1.6);font-size:calc(var(--u)*2.1);background:#8f86f2;color:#fff;padding:.5em .8em;transition:opacity .2s;touch-action:none}
 #bomb b{display:inline-grid;place-items:center;min-width:1.5em;height:1.5em;padding:0 .3em;border-radius:.35em;background:#fff;color:var(--ink);font-weight:400;margin-right:.3em}
-#bomb.tired{opacity:.35}#bomb.aside{opacity:0}
+#bomb.tired{opacity:.35}#bomb.aside{opacity:0}#bomb.back{opacity:.25}
 #bomb small{display:block;font:700 .72em Figtree}
 #bomb{line-height:1.05;display:flex;align-items:center;text-align:left}
 @media(hover:none){#bomb b{display:none}}

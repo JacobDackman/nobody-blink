@@ -52,7 +52,7 @@ fun main() {
     click("large") { document.body!!.removeAttribute("data-page") }
     click("mute") { sound.muted = !sound.muted; document.body!!.classList.toggle("muted", sound.muted) }
     document.body!!.classList.toggle("muted", sound.muted)
-    click("save") { if (game.since > Game.SKIP) keep(screen.mine(), "nobody-blink.png", "I had one job: nobody blinks. $HOME") }
+    click("save") { if (game.since > Game.SKIP) keep(screen.mine(), "nobody-blink.png", "I had one job: nobody blinks. $HOME"); screen.say("save", "Here you are!"); window.setTimeout({ screen.say("save", "Save pictures") }, 2500) }
     staff(game, book, screen)
     Round.decode(window.location.hash.drop(1))?.let { screen.theirs(it, "") }
     fun open() = document.body!!.hasAttribute("data-page")

@@ -82,6 +82,10 @@ class Game(private val book: Book) {
     var tries = 0
         private set
 
+    /** A friend couldn't wait for the second group. */
+    val eager get() = number == 0 && phase == Phase.POSE && !demo && since - pressed < 2 * SECOND
+    private var pressed = -9 * SECOND
+
     /** The first poke for nothing of a game is forgiven. */
     private var warned = false
 
@@ -130,10 +134,12 @@ class Game(private val book: Book) {
         phase = next
         since = 0
         touchedAt = 0
+        pressed = -9 * SECOND
     }
 
     /** A friend has the other button: up comes somebody who has no business in the picture. */
     fun bomb(place: Int = Random.nextInt(PLACES)) {
+        if (number == 0) pressed = since
         if (demo || number == 0 || phase != Phase.POSE || !scene.bomb(place)) return
         meddled = true
         friend = true
