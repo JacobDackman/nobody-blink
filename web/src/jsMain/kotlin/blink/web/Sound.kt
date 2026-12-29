@@ -136,6 +136,10 @@ class Sound {
         when (kind) {
             Noise.AH -> say(look, ah, t, 0.32, 0.5 * loud, 0.0, 3.0)
             Noise.AAH -> say(look, ah, t, 0.62, 0.7 * loud, 2.0, 9.0)
+            Noise.WAH -> {
+                say(look, ah, t, 1.1, 0.9 * loud, 10.0, 6.0)
+                say(look, ah, t, 1.1, 0.5 * loud, 10.4, 5.5)
+            }
             Noise.CHOO -> {
                 air(t, 0.34, 1.0 * loud, 2400.0, 900.0, 0.6)
                 say(look, oh, t + 0.03, 0.26, 0.8 * loud, 5.0, -5.0)
@@ -172,6 +176,15 @@ class Sound {
         val t = now
         air(t, 0.02, 0.6, 3200.0, 2200.0, 1.5, 0.001)
         wave("square", 118.0, t, 0.12, swell(t, 0.12, 0.06))
+    }
+
+    /** That wasn't enough, or not needed. */
+    fun nudge(look: Look) = safely { say(look, uh, now, 0.09, 0.6, 3.0, 5.0) }
+
+    /** What was that for? */
+    fun hey(look: Look) = safely {
+        say(look, uh, now, 0.1, 0.9, 4.0, 5.0)
+        say(look, ee, now + 0.09, 0.3, 1.0, 5.0, -4.0)
     }
 
     /** Right on the head. */

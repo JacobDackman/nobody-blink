@@ -1,8 +1,8 @@
 package blink
 
-/** What else can happen while the camera counts down. */
+/** What else can happen while time runs out. */
 enum class Twist {
-    /** A pigeon likes to sit where the faces are. */
+    /** Pigeons like to sit where the faces are. */
     BIRD,
 
     /** Even without a friend at the other button, somebody comes up who has no business in the picture. */
@@ -24,11 +24,22 @@ fun Group.dark(tick: Int): Boolean {
 
 private const val DUSK = 55
 
-/** On whose face the pigeon sits down the [n]th time. */
-fun Group.perch(n: Int): Int = Rng(shift * 31 + n).pick(guests.indices.filter { g -> guests[g].behind == null && guests[g].who.habit != Habit.RUN })
+/** A pigeon that sits down on the face of [guest] at a tick. */
+data class Landing(val guest: Int, val at: Int)
 
-/** So long a pigeon stays away the [n]th time, in ticks. The last time it's a bit too early for comfort. */
-fun Group.rest(n: Int) = Rng(shift * 57 + n).between(55.0, 95.0).toInt()
+/** Everything that wants to land. A whole flock is there already. */
+val Group.landings: List<Landing> get() {
+    val rng = Rng(shift * 31)
+    if (flock) return guests.indices.map { Landing(it, -FLIGHT) }
+    if (twist != Twist.BIRD) return emptyList()
+    val places = guests.indices.filter { g -> guests[g].behind == null && guests[g].who.habit != Habit.RUN }.toMutableList()
+    // Later there are two.
+    return List(if (guests.size > 4) 2 else 1) { n ->
+        val guest = rng.pick(places)
+        places -= guest
+        Landing(guest, 55 + n * 70 + rng.below(30))
+    }
+}
 
-/** When the stranger comes up, in ticks before the picture. */
-fun Group.entrance() = Rng(shift).between(45.0, 75.0).toInt()
+/** When the stranger comes up, in ticks. */
+val Group.entrances get() = if (twist != Twist.STRANGER) emptyList() else listOf(45 + shift % 30, 170 + shift % 50)

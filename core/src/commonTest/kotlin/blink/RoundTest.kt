@@ -7,7 +7,7 @@ class RoundTest {
         val visitors = List(CROWD) { Rng(seed + it).below(SEEDS) }
         val prints = List(11) { n ->
             val group = cast(seed, n, visitors)
-            Print(n, group, Shot(100 + 300 * n, group.guests.map { if (n % 5 == 3) NEVER else 30 }, if (n % 5 == 3) n * 4 else 0, if (n == 8) 1 else null))
+            Print(n, group, Shot(100 + 300 * n, group.guests.map { if (n % 5 == 3) NEVER else 40 }, if (n == 1) setOf(1) else emptySet(), if (n % 5 == 3) n * 4 else 0, if (n == 8) setOf(1, 3) else emptySet()))
         }
         return Round.of(seed, visitors, prints, 4711)
     }

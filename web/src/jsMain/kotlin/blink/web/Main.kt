@@ -28,7 +28,7 @@ fun main() {
     screen.news(News.HOME)
     if (window.location.search == "?check") window.asDynamic().game = {
         val o = js("({})")
-        o.left = game.left
+        o.left = game.scene.left
         o.number = game.number
         o.wrong = screen.wrong()
         o
@@ -97,9 +97,10 @@ fun main() {
                 owed--
                 game.tick()
                 if (!game.demo && game.phase == Phase.POSE) {
-                    if (game.group.dark(game.tick) != game.group.dark(game.tick - 1)) sound.bulb()
-                    val t = game.tick / SECOND.toDouble()
-                    val shot = game.shot
+                    val tick = game.scene.tick
+                    if (game.group.dark(tick) != game.group.dark(tick - 1)) sound.bulb()
+                    val t = tick / SECOND.toDouble()
+                    val shot = game.scene.shot
                     // Only those who do as they please are heard.
                     for ((i, g) in game.group.guests.withIndex()) if (game.group.flaw(i, shot) != null) for (n in noises(g.who, t - 1.0 / SECOND, t)) sound.noise(n, g.look, 0.4)
                 }

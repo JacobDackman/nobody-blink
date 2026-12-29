@@ -147,6 +147,7 @@ private fun Pen.features(look: Look, face: Face) {
     // The far eye first.
     val sides = if (face[YAW] > 0) listOf(1, -1) else listOf(-1, 1)
     for (side in sides) eye(look, face, side)
+    tears(look, face)
     if (look.glasses) glasses(look, face)
     nose(look, face)
     for (side in sides) brow(look, face, side)
@@ -312,6 +313,27 @@ private fun Pen.mouth(look: Look, face: Face) {
         line("rgba(90,21,49,.55)", 3.0) { moveTo(0.0, y + 2); quadraticCurveTo(w * 0.04, y + l * 0.4, w * 0.05, y + l * 0.6) }
     }
     restore()
+}
+
+/** Two waterfalls, and drops that fly. */
+private fun Pen.tears(look: Look, face: Face) {
+    val k = face[TEARS]
+    if (k < 0.05) return
+    val r = look.head
+    for (side in listOf(-1, 1)) {
+        val at = Spot(look, face, side * look.gap, 0.2)
+        inked("#7fd0ff", LINE - 1) {
+            val x = at.x + side * r * 0.12
+            val w = r * 0.13 * k
+            moveTo(x - w, at.y + look.eye * 0.5)
+            bezierCurveTo(x - w, at.y + r * 0.5, x - w + side * r * 0.2, at.y + r * 0.8, x - w * 1.6 + side * r * 0.22, at.y + r * 1.15 * k)
+            quadraticCurveTo(x + side * r * 0.22, at.y + r * 1.35 * k, x + w * 1.6 + side * r * 0.22, at.y + r * 1.15 * k)
+            bezierCurveTo(x + w + side * r * 0.2, at.y + r * 0.8, x + w, at.y + r * 0.5, x + w, at.y + look.eye * 0.5)
+            closePath()
+        }
+        // The harder the crying, the further they fly.
+        for (n in 0..1) inked("#7fd0ff", LINE - 2) { oval(side * r * (1.05 + 0.28 * n + 0.25 * face[OPEN]), at.y - r * (0.1 + 0.35 * n), r * 0.08 * k, r * 0.11 * k) }
+    }
 }
 
 private fun Pen.bubble(look: Look, face: Face) {

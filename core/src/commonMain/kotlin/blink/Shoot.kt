@@ -3,27 +3,32 @@ package blink
 import blink.Dial.*
 import kotlin.math.abs
 
-/** Somebody in the picture. [seed] is the number they were made from, [behind] who stands in the way. */
-data class Guest(val seed: Int, val look: Look, val who: Manner, val behind: Int? = null) {
+/**
+ * Somebody in the picture. [seed] is the number they were made from, [behind] who stands in the way. It takes [need] pokes to
+ * get through to them the first time. Whoever comes in [ready] doesn't need any, for now.
+ */
+data class Guest(val seed: Int, val look: Look, val who: Manner, val behind: Int? = null, val need: Int = 1, val ready: Boolean = false) {
     val name get() = name(seed)
 }
 
 /**
- * People who want their picture taken. The camera counts down for [time] ticks. [bomber] is who comes along when a friend can't
+ * People who want their picture taken. They have [time] ticks to get it right. [bomber] is who comes along when a friend can't
  * resist, and [shift] moves what the [twist] does, so that it's never the same.
  */
-data class Group(val guests: List<Guest>, val time: Int, val bomber: Int, val twist: Twist? = null, val shift: Int = 0) {
+data class Group(val guests: List<Guest>, val time: Int, val bomber: Int, val twist: Twist? = null, val shift: Int = 0, val flock: Boolean = false) {
     val call get() = guests.first().who.call
 }
 
 /** What is wrong with a face in a picture, the funniest first. */
 enum class Flaw(val word: String) {
-    BOMB("photobomb!"), BIRD("pigeon!"), LATE("wait!"), GUM("gum!"), SNEEZE("achoo"), TONGUE("bleh"), NOSE("nose!"), YAWN("yawn"), BLINK("blink"), GROUND("jump!"), PEEK("peek!"),
+    BOMB("photobomb!"), BIRD("pigeon!"), CRY("waaah!"), CROSS("hey!"), LATE("wait!"), GUM("gum!"), SNEEZE("achoo"), TONGUE("bleh"), NOSE("nose!"), YAWN("yawn"), BLINK("zzz"), GROUND("jump!"), PEEK("peek!"),
     BORING("boring!"), AWAY("hello?"), GLUM("smile!"), HIDDEN("hiding!")
 }
 
 /** Looks at a face the way everybody looks at a picture: at what can be seen, not at what it was meant to be. */
 fun flaw(guest: Guest, face: Face): Flaw? = when {
+    face[TEARS] > 0.3 -> Flaw.CRY
+    face[WORRY] < -0.4 -> Flaw.CROSS
     guest.who.call == Call.JUMP -> if (face[HOP] < 0.3) Flaw.GROUND else null
     guest.who.call == Call.NAP -> if (minOf(face[LID_L], face[LID_R]) < 0.7) Flaw.PEEK else null
     guest.who.call == Call.SILLY -> if (face[SILLY] < 0.55) Flaw.BORING else null
@@ -41,24 +46,24 @@ fun flaw(guest: Guest, face: Face): Flaw? = when {
 
 /**
  * One picture. The shutter closed [at] ticks after the group had come in, and [pokes] says how long ago each guest was poked,
- * [NEVER] if they weren't. [bomb] is how long the photobomber had been there, 0 if nobody was, and [bird] on whose face the
- * pigeon sat.
+ * [NEVER] if they weren't. [cross] are those who were poked for nothing. [bomb] is how long the photobomber had been there,
+ * 0 if nobody was, and [birds] on whose faces the pigeons sat.
  */
-data class Shot(val at: Int, val pokes: List<Int>, val bomb: Int = 0, val bird: Int? = null) {
+data class Shot(val at: Int, val pokes: List<Int>, val cross: Set<Int> = emptySet(), val bomb: Int = 0, val birds: Set<Int> = emptySet()) {
     /** -1 if the photobomber comes from the left, 1 if from the right. */
     val side get() = if ((at - bomb) % 2 == 0) -1 else 1
     val bombed get() = bomb > 0 && bombFace(this)[HOP] > 0.35
 
     /** The same people a bit later. */
-    fun after(ticks: Int) = Shot(at + ticks, pokes.map { if (it == NEVER) NEVER else minOf(it + ticks, NEVER - 1) }, if (bomb == 0) 0 else bomb + ticks, bird)
+    fun after(ticks: Int) = Shot(at + ticks, pokes.map { if (it == NEVER) NEVER else minOf(it + ticks, NEVER - 1) }, cross, if (bomb == 0) 0 else bomb + ticks, birds)
 }
 
 /** A poke so long ago is as good as none. */
 const val NEVER = 511
 
 /** So long somebody stays who has no business in the picture, and so long until they dare again, in ticks. */
-const val BOMB = 100
-const val NERVE = 170
+const val BOMB = 75
+const val NERVE = 120
 
 /** The face of the photobomber: up from below, the silliest there is, and gone. */
 fun bombFace(shot: Shot): Face {
@@ -76,16 +81,16 @@ fun bombFace(shot: Shot): Face {
 /** Everybody's face, with a head turned after whoever has just come up. */
 fun Group.face(guest: Int, shot: Shot): Face {
     val poked = shot.pokes[guest]
-    return act(guests[guest].who, shot.at / SECOND.toDouble(), if (poked == NEVER) null else poked / SECOND.toDouble())
+    return act(guests[guest].who, shot.at / SECOND.toDouble(), if (poked == NEVER) null else poked / SECOND.toDouble(), guest in shot.cross)
 }
 
-fun Group.away(guest: Int, shot: Shot) = away(guests[guest].who, shot.pokes[guest].let { if (it == NEVER) null else it / SECOND.toDouble() })
+fun Group.away(guest: Int, shot: Shot) = away(guests[guest].who, shot.pokes[guest].let { if (it == NEVER || guest in shot.cross) null else it / SECOND.toDouble() })
 
 /** Further away than this somebody isn't there yet. */
 private const val GONE = 0.12
 
 fun Group.flaw(guest: Int, shot: Shot): Flaw? = when {
-    shot.bird == guest -> Flaw.BIRD
+    guest in shot.birds -> Flaw.BIRD
     away(guest, shot) > GONE -> Flaw.LATE
     else -> flaw(guests[guest], face(guest, shot))
 }
@@ -95,6 +100,9 @@ fun Group.flaws(shot: Shot) = guests.indices.map { flaw(it, shot) }
 
 /** Everything alright? */
 fun Group.fine(shot: Shot) = !shot.bombed && guests.indices.all { flaw(it, shot) == null }
+
+/** Whether somebody looks good, and not only just: a poke would be for nothing. */
+fun Group.content(guest: Int, shot: Shot) = flaw(guest, shot) == null && (call == Call.JUMP || face(guest, shot)[WORRY] < 0.25)
 
 /** A finger that comes a bit too late isn't: the camera takes the best of a few moments, as real ones do. */
 const val KIND = 9

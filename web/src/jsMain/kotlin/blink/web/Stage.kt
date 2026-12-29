@@ -56,7 +56,7 @@ fun arrange(group: Group, width: Double, height: Double, print: Print? = null): 
     class Plan(val lines: List<List<Int>>) {
         val span = lines.maxOf { it.sumOf(::wide) } + if (lines.size > 1) 60 else 0
         fun tall(step: Double) = lines.withIndex().maxOf { (r, line) -> r * step + line.maxOf(::top) }
-        val scale = minOf(width * 0.95 / span, room / tall(CLOSE), (if (width > height) 1.9 * height / 720 else 1.9 * width / 390) * if (print == null) 1.0 else 1.4)
+        val scale = minOf(width * 0.95 / span, room / tall(CLOSE), (if (width > height) 1.9 * height / 720 else 1.9 * width / 390) * (if (group.baby) 1.75 else 1.0) * if (print == null) 1.0 else 1.4)
         val step = generateSequence(WIDE) { it - 4 }.first { it <= CLOSE || tall(it) * scale <= room }
     }
 

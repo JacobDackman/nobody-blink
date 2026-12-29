@@ -3,19 +3,10 @@ package blink.web
 import blink.*
 import kotlin.random.Random
 
-/** In [POSE] the camera counts down. */
+/** In [POSE] the camera waits until everybody looks good, or time is up. */
 enum class Phase { TITLE, POSE, REVEAL, ALBUM }
 
-enum class News { POKE, SHOO, BONK, LAND, BOMB, BEEP, CLICK, NEXT, AGAIN, ALBUM, HOME }
-
-/** Something that a finger can hit. */
-sealed interface Target
-data class Someone(val guest: Int) : Target
-data object Pigeon : Target
-data object Bomber : Target
-
-/** Where the pigeon is on its way: [near] is 1 on the face of [guest]. */
-class Flight(val guest: Int, val near: Double, val side: Int)
+enum class News { TOUCH, LAND, BOMB, BEEP, CLICK, NEXT, AGAIN, ALBUM, HOME }
 
 /** On the title, so long without a visitor until the camera plays by itself. */
 private const val ALONE = 11 * SECOND
@@ -30,24 +21,19 @@ class Game(private val book: Book) {
         private set
     var number = 0
         private set
-
-    /** Time since the group came in, and since the phase began, in ticks. */
-    var tick = 0
+    lateinit var scene: Scene
         private set
+    val group get() = scene.group
+
+    /** Time since the phase began, in ticks. */
     var since = 0
         private set
-
-    /** When the shutter closes. */
-    private var due = 0
-    val left get() = due - tick
 
     /** The camera plays by itself, to show how it's done. */
     var demo = false
         private set
     private var clumsy = false
     val prints = mutableListOf<Print>()
-    lateinit var group: Group
-        private set
 
     /** The group before this one. */
     var before: Group? = null
@@ -61,65 +47,35 @@ class Game(private val book: Book) {
     lateinit var round: Round
         private set
 
-    /** When each guest was poked last. */
-    private var poked = IntArray(0)
+    /** What was touched last, and what came of it. */
+    var target: Target = Someone(0)
+        private set
+    var touch = Touch.NOTHING
+        private set
 
     /** Whom the finger on the title or in the demonstration has poked last, and when. */
-    var shown = 0
+    var shown = -1
         private set
-    var shownAt = -NEVER
+    var shownAt = 0
         private set
 
-    private var visit = 0
-    private var lands = 0
-    private var sits = false
-    private var left0 = -NEVER
-    private var sat = 0
+    /** Whether a friend had a hand in this picture. */
+    private var meddled = false
 
-    /** When the photobomber last came up. */
-    private var bombAt = -NEVER
-
-    /** When a friend last pressed the other button. */
-    private var dared = -NEVER
-
-    /** How long the photobomber has been there, or 0. */
-    val bomb get() = (tick - bombAt + 1).let { if (it in 1..BOMB) it else 0 }
-    val nerve get() = tick - dared >= NERVE && bomb == 0
+    /** How many pictures a friend has ruined. */
+    var ruined = 0
+        private set
+    val sabotaged get() = meddled && !print.perfect
     var on: (News) -> Unit = {}
-
-    /** Who was poked last, for the voice that answers. */
-    var last = 0
-        private set
 
     init {
         home()
     }
 
-    /** What the camera sees now. */
-    val shot get() = Shot(tick, poked.map { if (it < 0) NEVER else minOf(tick - it, NEVER) }, bomb, if (sits) group.perch(visit) else null)
-
-    /** The pigeon that comes, and the one that has had enough. */
-    val flights get() = buildList {
-        if (group.twist != Twist.BIRD) return@buildList
-        val near = ease((tick - lands).toDouble(), -LANDING.toDouble(), 0.0)
-        if (near > 0) add(Flight(group.perch(visit), near, side(visit)))
-        val far = ease((tick - left0).toDouble(), 0.0, LANDING.toDouble())
-        if (tick - left0 < LANDING && left0 >= 0) add(Flight(sat, 1 - far, -side(visit)))
-    }
-
-    private fun side(n: Int) = if (n % 2 == 0) -1 else 1
-
     private fun enter(next: Group) {
-        group = next
-        poked = IntArray(next.guests.size) { -1 }
-        visit = 0
-        sits = false
-        lands = FIRST_LANDING
-        left0 = -NEVER
-        bombAt = -NEVER
-        dared = -NEVER
-        tick = 0
-        due = ARRIVAL + next.time
+        scene = Scene(next, patient = number == 0)
+        meddled = false
+        shown = -1
     }
 
     /** The first group already waits behind the title: the first poke starts the camera. */
@@ -128,11 +84,11 @@ class Game(private val book: Book) {
         visitors = book.visitors()
         prints.clear()
         number = 0
+        ruined = 0
         lives = LIVES
         before = null
-        enter(cast(seed, 0, visitors))
         demo = false
-        shownAt = -NEVER
+        enter(cast(seed, 0, visitors))
         to(Phase.TITLE)
         on(News.HOME)
     }
@@ -142,58 +98,38 @@ class Game(private val book: Book) {
         since = 0
     }
 
-    private fun start() {
-        poked.fill(-1)
-        // What a code can keep.
-        if (tick > (1 shl Round.TICK_BITS) - 20 * SECOND) tick = 0
-        due = tick + group.time
-        to(Phase.POSE)
-    }
-
     /** A friend has the other button: up comes somebody who has no business in the picture. */
     fun bomb() {
-        if (demo || number == 0 || !nerve || phase != Phase.POSE) return
-        dared = tick
-        bombAt = tick
+        if (demo || number == 0 || phase != Phase.POSE || !scene.bomb()) return
+        meddled = true
         on(News.BOMB)
     }
 
     /** A finger comes down on somebody, or on nobody. */
-    fun poke(target: Target?) {
+    fun poke(on: Target?) {
         if (demo) return home()
         when (phase) {
-            Phase.TITLE -> if (target is Someone) {
-                start()
-                touch(target)
+            Phase.TITLE -> if (on is Someone) {
+                // What the finger has shown doesn't count.
+                enter(group)
+                to(Phase.POSE)
+                hit(on)
             }
-            Phase.POSE -> target?.let(::touch)
+            Phase.POSE -> on?.let(::hit)
             Phase.REVEAL -> if (since > if (print.perfect) SKIP else SEEN) proceed()
             Phase.ALBUM -> Unit
         }
     }
 
-    private fun touch(target: Target) = when (target) {
-        is Someone -> {
-            last = target.guest
-            poked[last] = tick
-            on(News.POKE)
-        }
-        Pigeon -> if (sits) {
-            sits = false
-            sat = group.perch(visit)
-            left0 = tick
-            lands = tick + group.rest(++visit)
-            on(News.SHOO)
-        } else Unit
-        // Down again, faster than they came.
-        Bomber -> if (bomb in 1..BOMB - 12) {
-            bombAt = tick - BOMB + 12
-            on(News.BONK)
-        } else Unit
+    private fun hit(what: Target) {
+        target = what
+        touch = scene.touch(what)
+        on(News.TOUCH)
     }
 
-    private fun shoot() {
-        prints += Print(number, group, group.shoot(shot))
+    private fun shoot(shot: Shot) {
+        prints += Print(number, group, shot)
+        if (sabotaged) ruined++
         // The first group is for trying things out.
         if (!print.perfect && number > 0 && !demo) lives--
         to(Phase.REVEAL)
@@ -208,15 +144,12 @@ class Game(private val book: Book) {
             to(Phase.ALBUM)
             return on(News.ALBUM)
         }
-        if (number == 0 && !print.perfect) {
-            start()
-            return on(News.AGAIN)
-        }
-        number++
         before = group
-        enter(cast(seed, number, visitors))
+        val again = number == 0 && !print.perfect
+        if (again) prints.clear() else number++
+        enter(if (again) group else cast(seed, number, visitors))
         to(Phase.POSE)
-        on(News.NEXT)
+        on(if (again) News.AGAIN else News.NEXT)
     }
 
     /** The player would rather be somebody else in the next picture. */
@@ -227,35 +160,35 @@ class Game(private val book: Book) {
 
     private fun show(guest: Int) {
         shown = guest
-        shownAt = tick
-        poked[guest] = tick
-        last = guest
+        shownAt = scene.tick
+        if (demo) scene.touch(Someone(guest)) else scene.show(guest)
     }
 
     fun tick() {
         since++
-        tick++
         when (phase) {
             Phase.TITLE -> {
+                scene.step()
                 // A finger shows what fingers are for.
-                if (since % HINT == HINT / 3) show((since / HINT) % group.guests.size)
+                if (since % HINT == HINT / 3) {
+                    val now = scene.shot
+                    group.guests.indices.firstOrNull { group.flaw(it, now) != null }?.let(::show)
+                }
                 if (since > ALONE) {
                     demo = true
-                    clumsy = Random.nextInt(3) > 0
-                    start()
+                    clumsy = Random.nextInt(3) == 0
+                    enter(group)
+                    to(Phase.POSE)
                 }
             }
             Phase.POSE -> {
                 if (demo) play()
-                if (group.twist == Twist.BIRD && !sits && tick >= lands) {
-                    sits = true
-                    on(News.LAND)
-                }
-                if (group.twist == Twist.STRANGER && left == group.entrance() && bomb == 0) {
-                    bombAt = tick
-                    on(News.BOMB)
-                }
-                if (left <= 0) shoot() else if (left % SECOND == 0) on(News.BEEP)
+                val birds = scene.shot.birds.size
+                val bomb = scene.bomb
+                val shot = scene.step()
+                if (scene.shot.birds.size > birds && scene.tick > 1) on(News.LAND)
+                if (bomb == 0 && scene.bomb > 0) on(News.BOMB)
+                if (shot != null) shoot(shot) else if ((number > 0 || scene.left < group.time) && scene.left % SECOND == 0) on(News.BEEP)
             }
             Phase.REVEAL -> if (since > if (!print.perfect) FLAWED else if (number < 3) PERFECT else QUICK) proceed()
             Phase.ALBUM -> if (since > AWAY) home()
@@ -264,30 +197,26 @@ class Game(private val book: Book) {
 
     /** Nobody is at the camera, so it does what a visitor would do. */
     private fun play() {
-        if (left % 40 != 0 || clumsy && left < 120) return
-        val now = shot
-        group.guests.indices.firstOrNull { group.flaw(it, now) != null || group.face(it, now)[Dial.WORRY] > 0.3 }?.let(::show)
+        if (since % 45 != 40) return
+        val now = scene.shot
+        val wrong = group.guests.indices.filter { group.flaw(it, now) != null }
+        if (clumsy && since > 60) show(0) else wrong.firstOrNull()?.let(::show)
     }
 
     companion object {
         const val LIVES = 3
-
-        /** A group needs so long to come in. */
-        const val ARRIVAL = 24
-        const val LANDING = 26
-        private const val FIRST_LANDING = 70
-        private const val HINT = 130
+        private const val HINT = 150
 
         /** A finger needs so long to stop poking. */
-        const val SKIP = 50
+        const val SKIP = 45
 
         /** By then everybody has seen whose fault it was. */
-        const val SEEN = 85
-        const val PERFECT = 150
+        const val SEEN = 80
+        const val PERFECT = 130
 
         /** Whoever has seen a few perfect pictures wants the next group. */
-        const val QUICK = 105
-        const val FLAWED = 200
+        const val QUICK = 90
+        const val FLAWED = 185
 
         /** Whoever does nothing for so long has left the booth. */
         const val AWAY = 60 * SECOND

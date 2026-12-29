@@ -17,14 +17,14 @@ fun List<Place>.at(group: Group, shot: Shot, width: Double): List<Place> = map {
 }
 
 /** Where the pigeon is: x, y and size. */
-fun Flight.spot(group: Group, places: List<Place>, faces: List<Face>): Triple<Double, Double, Double> {
+fun Wings.spot(group: Group, places: List<Place>, faces: List<Face>): Triple<Double, Double, Double> {
     val (x, y, r) = spot(group, places.first { it.guest == guest }, faces[guest])
     val far = 1 - near
     return Triple(x + side * far * 560 * r / 70, y - far * far * 620 * r / 70, r)
 }
 
 /** A pigeon, right in front of a face, and very pleased with itself. */
-fun Pen.pigeon(flight: Flight, group: Group, tick: Int, places: List<Place>, faces: List<Face>) {
+fun Pen.pigeon(flight: Wings, group: Group, tick: Int, places: List<Place>, faces: List<Face>) {
     val (x, y, r) = flight.spot(group, places, faces)
     val far = 1 - flight.near
     at(x, y - sin(tick * 0.5) * 9 * ease(far, 0.0, 0.2), r / 70 * 1.12) {

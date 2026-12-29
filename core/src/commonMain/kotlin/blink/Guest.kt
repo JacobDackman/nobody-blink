@@ -9,7 +9,7 @@ import kotlin.math.sin
 const val SECOND = 60
 
 /** What somebody can't help doing. */
-enum class Habit { BLINK, SLOW, SNEEZE, HOP, GUM, YAWN, NOSE, DREAM, TALK, TONGUE, RUN }
+enum class Habit { BLINK, SLOW, SNEEZE, HOP, GUM, YAWN, NOSE, DREAM, TALK, TONGUE, RUN, CRY }
 
 /** What the photographer wants to see. */
 enum class Call { CHEESE, JUMP, SILLY, NAP }
@@ -40,9 +40,10 @@ private const val FALL = 0.3
  * What a guest does at a moment. [t] is the time since the group came in, [poked] the time since the photographer poked
  * them, or null. A poke is good for a while, then they fall back into what they can't help doing.
  */
-fun act(who: Manner, t: Double, poked: Double?): Face {
+fun act(who: Manner, t: Double, poked: Double?, cross: Boolean = false): Face {
     val face = Face()
     idle(face, who, t)
+    if (cross && poked != null) return face.also { glare(it, who, poked) }
     val since = if (poked == null) -1.0 else poked - who.hears
     val end = who.warms + who.holds
     val k = ease(since, 0.0, who.warms) * (1 - ease(since, end, end + FALL))
@@ -66,6 +67,19 @@ fun act(who: Manner, t: Double, poked: Double?): Face {
 
 /** Whoever hides looks out from behind, with nothing but the eyes. */
 private const val PEEP = 0.72
+
+/** How long somebody is cross who was poked for nothing. */
+const val SULK = 1.1
+
+/** There was nothing wrong with them. */
+private fun glare(face: Face, who: Manner, t: Double) {
+    val k = bump(t, 0.0, 0.08, SULK - 0.25, SULK)
+    for ((dial, to) in listOf(YAW to 0.0, PITCH to 0.0, LOOK_X to 0.0, LOOK_Y to 0.0, WORRY to -1.0, BROW to -1.0, SMILE to -1.0, WIDTH to 0.55, OPEN to 0.0, TEETH to 0.0, PUFF to 1.0, LID_L to 0.3, LID_R to 0.3))
+        face.pull(dial, to, k)
+    face[ROLL] += sin(t * 47) * 0.03 * k
+    if (who.habit == Habit.HOP) face[HOP] = PEEP
+    ouch(face, t)
+}
 
 /** How far off somebody is who keeps running away: 0 in their place, 1 at the edge of the picture. */
 fun away(who: Manner, poked: Double?): Double {
@@ -102,7 +116,7 @@ private fun strain(face: Face, who: Manner, since: Double, k: Double) {
 }
 
 /** Nobody sees a finger coming. */
-private fun ouch(face: Face, poked: Double) {
+fun ouch(face: Face, poked: Double) {
     face[STRETCH] += -0.26 * bump(poked, 0.0, 0.04, 0.05, 0.14) + 0.16 * bump(poked, 0.08, 0.17, 0.18, 0.32)
     face.pull(POP, 1.0, bump(poked, 0.0, 0.03, 0.12, 0.3))
 }
@@ -211,15 +225,20 @@ private fun habit(face: Face, who: Manner, t: Double, on: Double) {
     val b = who.beat
     when (who.habit) {
         null, Habit.SLOW, Habit.HOP, Habit.RUN -> Unit
-        // About to fall asleep.
+        Habit.CRY -> {
+            val sob = 0.75 + 0.25 * sin(t * 9)
+            for ((dial, to) in listOf(YAW to 0.0, LOOK_X to 0.0, LID_L to 1.0, LID_R to 1.0, SQUINT to 1.0, WORRY to 1.0, BROW to 0.6, SMILE to -0.7, WIDTH to 1.0, TONGUE to 0.0, TEARS to 1.0)) face.pull(dial, to, on)
+            face.pull(OPEN, sob, on)
+            face[WAVE] = maxOf(face[WAVE], on)
+            face[STRETCH] += 0.05 * sin(t * 9) * on
+            face[ROLL] = 0.09 * sin(t * 4.5) * on
+        }
+        // Fast asleep. One poke isn't enough.
         Habit.BLINK -> {
-            val x = (t + b * 5) % 2.2
-            val nod = bump(x, 0.0, 1.0, 1.7, 1.85) * on
-            face.pull(LID_L, 0.95, nod)
-            face.pull(LID_R, 0.8, nod)
-            face.pull(PITCH, -0.8, nod)
-            face.pull(YAW, 0.0, nod)
-            face.pull(POP, 0.8, bump(x, 1.75, 1.85, 1.95, 2.2) * on)
+            for ((dial, to) in listOf(LID_L to 1.0, LID_R to 1.0, PITCH to -0.6, YAW to 0.0, SMILE to 0.1, WIDTH to 0.2)) face.pull(dial, to, on)
+            face.pull(OPEN, 0.2 + 0.2 * sin(t * 2.6 + b * 9), on)
+            face[ROLL] = 0.2 * on
+            face[STRETCH] += 0.04 * sin(t * 2.6 + b * 9) * on
         }
         Habit.SNEEZE -> sneeze(face, (t + b * 5) % 3.2, on)
         Habit.GUM -> {
@@ -317,12 +336,13 @@ private fun sneeze(face: Face, x: Double, on: Double) {
 }
 
 /** What a guest can be heard doing. */
-enum class Noise { AH, AAH, CHOO, POP, BOING, YAWN, BABBLE, BLEH, SNORE, CHEESE }
+enum class Noise { WAH, AH, AAH, CHOO, POP, BOING, YAWN, BABBLE, BLEH, SNORE, CHEESE }
 
 private val NOISES = mapOf(
     Habit.SNEEZE to Triple(3.2, 5.0, listOf(0.1 to Noise.AH, 0.65 to Noise.AAH, 1.38 to Noise.CHOO)),
     Habit.GUM to Triple(3.0, 5.0, listOf(2.4 to Noise.POP)),
     Habit.YAWN to Triple(3.0, 5.0, listOf(0.1 to Noise.YAWN)),
+    Habit.CRY to Triple(1.4, 0.0, listOf(0.0 to Noise.WAH)),
     Habit.TALK to Triple(0.21, 5.0, listOf(0.0 to Noise.BABBLE)),
 )
 

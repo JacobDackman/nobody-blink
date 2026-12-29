@@ -9,7 +9,10 @@ class Print(val number: Int, val group: Group, val shot: Shot) {
     val perfect = good == flaws.size
 
     /** One for every good face, and all of them twice if there are no others. */
-    val stars get() = if (perfect) good * 2 else good
+    val stars get() = if (!perfect) good else bonus + if (group.baby) 10 else good * 2
+
+    /** A star for every second that was left, except in the first picture, which starts when the player does. */
+    val bonus get() = if (!perfect || number == 0) 0 else ((ARRIVAL + group.time - shot.at) / SECOND).coerceAtLeast(0)
 
     /** Only pictures that have nothing wrong with them are haunted. */
     val haunted get() = perfect && group.twist == Twist.GHOST
@@ -61,9 +64,12 @@ class Round(
         out.put(n, NUMBER_BITS)
         out.put(shot.at, TICK_BITS)
         out.put(shot.pokes.size, 3)
-        for (p in shot.pokes) out.put(p, POKE_BITS)
+        for ((g, p) in shot.pokes.withIndex()) {
+            out.put(p, POKE_BITS)
+            out.put(if (g in shot.cross) 1 else 0, 1)
+            out.put(if (g in shot.birds) 1 else 0, 1)
+        }
         out.put(shot.bomb, BOMB_BITS)
-        out.put(shot.bird ?: NOBODY, 3)
     }
 
     companion object {
@@ -74,9 +80,6 @@ class Round(
         const val TICK_BITS = 14
         private const val POKE_BITS = 9
         private const val BOMB_BITS = 7
-
-        /** The place of a pigeon that isn't there. */
-        private const val NOBODY = 7
 
         /** So many perfect pictures go on the last page. */
         const val KEPT = 6
@@ -103,7 +106,19 @@ class Round(
         }
 
         private fun read(bits: BitReader): Round {
-            fun one() = bits.take(NUMBER_BITS) to Shot(bits.take(TICK_BITS), List(bits.take(3)) { bits.take(POKE_BITS) }, bits.take(BOMB_BITS), bits.take(3).takeIf { it != NOBODY })
+            fun one(): Pair<Int, Shot> {
+                val n = bits.take(NUMBER_BITS)
+                val at = bits.take(TICK_BITS)
+                val cross = mutableSetOf<Int>()
+                val birds = mutableSetOf<Int>()
+                val pokes = List(bits.take(3)) { g ->
+                    bits.take(POKE_BITS).also {
+                        if (bits.take(1) == 1) cross += g
+                        if (bits.take(1) == 1) birds += g
+                    }
+                }
+                return n to Shot(at, pokes, cross, bits.take(BOMB_BITS), birds)
+            }
             require(bits.take(4) == VERSION)
             val seed = bits.take(20)
             val me = bits.take(24)
