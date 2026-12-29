@@ -331,7 +331,7 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
         val open = game.phase == Phase.REVEAL && !game.demo && t > if (game.print.perfect) 0.75 else 2.2
         say("verdict", when {
             !open -> ""
-            game.print.perfect -> "Perfect! ★ ${game.print.stars}"
+            game.print.perfect -> "Perfect! ★ ${game.print.stars - game.print.bonus}" + if (game.print.bonus > 0) " +${game.print.bonus}" else ""
             game.sabotaged -> "Point for ${name(game.group.bomber)}!"
             else -> "${game.print.good} of ${game.print.faces}"
         })

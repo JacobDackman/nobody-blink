@@ -34,12 +34,13 @@ fun flaw(guest: Guest, face: Face): Flaw? = when {
     guest.who.call == Call.SILLY -> if (face[SILLY] < 0.55) Flaw.BORING else null
     face[BUBBLE] > 0.22 -> Flaw.GUM
     guest.behind != null && face[HOP] < 0.9 -> Flaw.HIDDEN
-    guest.who.habit == Habit.SNEEZE && abs(face[PITCH]) > 0.35 -> Flaw.SNEEZE
+    guest.who.habit == Habit.SNEEZE && abs(face[PITCH]) > 0.55 -> Flaw.SNEEZE
     face[TONGUE] > 0.4 -> Flaw.TONGUE
     guest.who.habit == Habit.NOSE && face[ARM_R] > 0.45 -> Flaw.NOSE
     guest.who.habit == Habit.YAWN && face[OPEN] > 0.6 -> Flaw.YAWN
-    maxOf(face[LID_L], face[LID_R]) > 0.32 -> Flaw.BLINK
-    abs(face[YAW]) > 0.3 || abs(face[LOOK_X]) > 0.5 || abs(face[LOOK_Y]) > 0.6 -> Flaw.AWAY
+    maxOf(face[LID_L], face[LID_R]) > 0.6 -> Flaw.BLINK
+    // Half asleep, or half a sneeze, is only not quite there.
+    maxOf(face[LID_L], face[LID_R]) > 0.32 || abs(face[PITCH]) > 0.35 || abs(face[YAW]) > 0.3 || abs(face[LOOK_X]) > 0.5 || abs(face[LOOK_Y]) > 0.6 -> Flaw.AWAY
     face[SMILE] < 0.4 -> Flaw.GLUM
     else -> null
 }
