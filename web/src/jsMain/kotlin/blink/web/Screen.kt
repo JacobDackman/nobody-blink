@@ -327,6 +327,18 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
         }.toTypedArray()
     }
 
+    /** For the browser checks, too: where every face is, and how large, in pixels of the page. */
+    fun heads(): Array<dynamic> = now.map { p ->
+        val (x, y, r) = spot(game.group, p, faces[p.guest])
+        val o = js("({})")
+        o.x = x * window.innerWidth / width
+        o.y = y * window.innerHeight / height
+        o.r = r / 1.22 * window.innerWidth / width
+        o.away = game.group.away(p.guest, game.scene.shot) > 0
+        o.hidden = hidden(p)
+        o
+    }.toTypedArray()
+
     private fun near(x: Double, y: Double, r: Double) = x * x + y * y < r * r
 
     /** The guest with this key, and whatever is in front of them. */

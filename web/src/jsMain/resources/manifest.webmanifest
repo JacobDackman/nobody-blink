@@ -1,0 +1,10 @@
+{
+  "name": "Nobody Blink!",
+  "short_name": "Nobody Blink!",
+  "description": "Get everybody to look good at the same time.",
+  "start_url": "./",
+  "display": "fullscreen",
+  "background_color": "#ffd9a0",
+  "theme_color": "#211a38",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

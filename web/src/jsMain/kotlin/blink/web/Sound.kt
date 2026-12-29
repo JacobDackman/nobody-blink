@@ -14,18 +14,23 @@ private val CHOIR = listOf(45, 52, 57, 61, 64, 69, 73, 76)
 
 /** All sound is made here from plain waves and noise, nothing is recorded. Every guest has a voice that fits the body. */
 class Sound {
-    private val context: dynamic = js("new (window.AudioContext || window.webkitAudioContext)()")
-    private val out: dynamic = context.createGain()
-    private val hiss: dynamic
+    /** Null where a browser has no sound, or no more of it to give. */
+    private val context: dynamic = js("(function () { try { return new (window.AudioContext || window.webkitAudioContext)() } catch (e) { return null } })()")
+    private val out: dynamic = context?.createGain()
+    private var hiss: dynamic = null
 
     var muted = Store[MUTED] != null
         set(value) {
             field = value
             Store[MUTED] = if (value) "1" else null
-            out.gain.setTargetAtTime(if (value) 0 else LOUDNESS, context.currentTime, 0.02)
+            if (context != null) out.gain.setTargetAtTime(if (value) 0 else LOUDNESS, context.currentTime, 0.02)
         }
 
     init {
+        if (context != null) prepare()
+    }
+
+    private fun prepare() {
         val press = context.createDynamicsCompressor()
         out.gain.value = if (muted) 0 else LOUDNESS
         out.connect(press)
@@ -40,7 +45,7 @@ class Sound {
 
     /** A game without a sound is still a game. Before the first click nothing may sound, and it shouldn't all come at once later. */
     private inline fun safely(play: () -> Unit) {
-        if (context.state != "running") return
+        if (context == null || context.state != "running") return
         try {
             play()
         } catch (_: Throwable) {

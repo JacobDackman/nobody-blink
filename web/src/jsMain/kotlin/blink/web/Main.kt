@@ -23,6 +23,9 @@ private val LEFT = "QWERTASDFGZXCVB".map { "Key$it" }.toSet() + (1..5).map { "Di
 private const val BOMB_KEY = "KeyB"
 
 fun main() {
+    val pages = window.navigator.asDynamic().serviceWorker
+    // A page from a disk or an old browser does without.
+    if (pages != undefined) pages.register("worker.js").catch { _: dynamic -> }
     val book = Book()
     val sound = Sound()
     val game = Game(book)
@@ -34,6 +37,9 @@ fun main() {
         o.left = game.scene.left
         o.number = game.number
         o.wrong = screen.wrong()
+        o.faces = screen.heads()
+        o.stars = game.score
+        o.bomb = game.scene.bomb
         o
     }
     fun click(id: String, then: () -> Unit) = find(id).addEventListener("click", { then() })

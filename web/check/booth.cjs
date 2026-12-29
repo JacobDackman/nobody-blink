@@ -1,0 +1,409 @@
+// Plays the built page in a real browser, the way it is used at a booth. Needs Node and Playwright with its Chromium:
+//   ./gradlew :web:booth
+// or, for a page in another folder:
+//   node web/check/booth.cjs <folder> [words in the name of a check]
+// Every page gets a clock that moves only when told, so a whole round takes a few seconds and a page that hangs is noticed.
+const { chromium, devices } = require('playwright')
+const { createServer } = require('http')
+const { readFileSync, existsSync } = require('fs')
+const { join, extname } = require('path')
+
+const SITE = process.argv[2] ?? join(__dirname, '../build/site')
+const TYPES = { '.html': 'text/html', '.mjs': 'text/javascript', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' }
+
+/** The page's clock, two gamepads, and somebody who plays. */
+function control() {
+  let now = 0, last = 0
+  const frames = new Map()
+  performance.now = () => now
+  window.requestAnimationFrame = (f) => (frames.set(++last, f), last)
+  window.pads = []
+  navigator.getGamepads = () => pads.map((p) => ({ axes: [p.x ?? 0, 0], buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: p.down?.includes(i) ?? false })) }))
+  window.phase = () => document.body.dataset.phase
+  window.step = (n) => {
+    for (let i = 0; i < n; i++) {
+      now += 1000 / 60 + 1e-6
+      const due = [...frames.values()]
+      frames.clear()
+      for (const f of due) f(now)
+    }
+    return phase()
+  }
+  window.finger = (type, x, y, id = 1) => (document.elementFromPoint(x, y) ?? document.body).dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, pointerId: id, isPrimary: id === 1, bubbles: true }))
+  window.tap = (x, y, id) => { finger('pointerdown', x, y, id); finger('pointerup', x, y, id) }
+  const hit = new Map()
+  /** Pokes one of those who need it, or fetches them, and gives everybody time to react. */
+  window.help = () => {
+    const { wrong, number } = game()
+    const q = wrong.find((w) => w.flaw !== 'hey!' && (['zzz', 'waaah!', 'pigeon!', 'photobomb!'].includes(w.flaw) || !(now - hit.get(number + '/' + w.guest) < 900)))
+    if (!q) return
+    hit.set(number + '/' + q.guest, now)
+    finger('pointerdown', q.x, q.y)
+    if (q.to != null) { step(3); finger('pointermove', (q.x + q.to) / 2, q.y); step(3); finger('pointermove', q.to, q.y) }
+    finger('pointerup', q.to ?? q.x, q.y)
+  }
+  window.key = (code, key = code) => window.dispatchEvent(new KeyboardEvent('keydown', { code, key, bubbles: true }))
+}
+
+const wait = (ms) => new Promise((r) => setTimeout(r, ms))
+/** Fails if the page doesn't answer. */
+const answer = (p, what, arg) => Promise.race([p.evaluate(what, arg), wait(20000).then(() => { throw new Error('the page hangs') })])
+const text = (p, id) => answer(p, (id) => document.getElementById(id).textContent, id)
+const same = (is, should, what) => { if (is !== should) throw new Error(`${what}: ${is} instead of ${should}`) }
+const phase = (p) => answer(p, () => phase())
+const seen = (p, id) => answer(p, (id) => document.getElementById(id).checkVisibility(), id)
+
+/** Plays well up to group [to], and gives back the phase it ended in. */
+async function well(p, to) {
+  for (let i = 0; i < 400; i++) {
+    const s = await answer(p, (to) => {
+      for (let i = 0; i < 12; i++) {
+        if (game().number >= to && phase() === 'pose' || phase() === 'album') break
+        if (phase() === 'title' || phase() === 'pose') help()
+        step(13)
+      }
+      return phase() + ' ' + game().number
+    }, to)
+    const [now, number] = s.split(' ')
+    if (now === 'album' || now === 'pose' && +number >= to) return now
+  }
+  throw new Error('stuck at ' + await answer(p, () => phase() + ' ' + game().number))
+}
+
+/** Nobody does anything any more, until the album. */
+async function idle(p) {
+  for (let i = 0; i < 60; i++) if (await answer(p, () => { for (let i = 0; i < 10 && phase() !== 'album'; i++) step(10); return phase() }) === 'album') return
+  throw new Error('no album')
+}
+
+/** The album is there, with everything in it. */
+async function album(p) {
+  same(await phase(p), 'album', 'the end of a round')
+  if (!/^\d+ stars?$/.test(await text(p, 'score'))) throw new Error('the score: ' + await text(p, 'score'))
+  if (!(await text(p, 'name')).includes(' ')) throw new Error('no name: ' + await text(p, 'name'))
+  same(await answer(p, () => {
+    const c = document.querySelector('#hero canvas')
+    // One color everywhere is no picture.
+    const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data
+    const colors = new Set()
+    for (let i = 0; i < d.length; i += 4 * 997) colors.add(d[i] << 16 | d[i + 1] << 8 | d[i + 2])
+    return colors.size > 5
+  }), true, 'the large picture')
+}
+
+const checks = {
+  async 'one round after the other, with a mouse'(open) {
+    const p = await open()
+    const names = new Set()
+    for (let i = 0; i < 3; i++) {
+      same(await phase(p), 'title', 'before round ' + (i + 1))
+      await well(p, 2 + i)
+      await idle(p)
+      await album(p)
+      names.add(await text(p, 'name'))
+      await answer(p, () => step(70))
+      await p.locator('#again').click({ noWaitAfter: true })
+      await answer(p, () => step(5))
+    }
+    if (names.size < 2) throw new Error('everybody is ' + [...names])
+    if (!(await text(p, 'best')).startsWith('Best today: ')) throw new Error('nobody was the best')
+  },
+
+  async 'the album shows any picture, the baby and the flock, too'(open) {
+    await Promise.all([1, 4, 5, 7, 8].map(async (n) => {
+      const p = await open()
+      await well(p, n)
+      await idle(p)
+      await album(p)
+      await p.close()
+    }))
+  },
+
+  async 'somebody good gets far, and every kind of group can be done'(open) {
+    const p = await open()
+    await well(p, 13)
+    const { stars, number } = await answer(p, () => ({ stars: game().stars, number: game().number }))
+    if (number < 13 || stars < 100) throw new Error(`${stars} stars and ${number} groups`)
+  },
+
+  async 'poking without looking gets nowhere'(open) {
+    await Promise.all([1, 2, 3].map(async () => {
+      const p = await open()
+      await well(p, 1)
+      for (let i = 0; i < 400 && await phase(p) !== 'album'; i++) await answer(p, (i) => { for (let k = 0; k < 8; k++) { tap(innerWidth * (0.2 + 0.1 * ((i * 8 + k) % 7)), innerHeight * 0.5); step(15) } }, i)
+      const n = await answer(p, () => game().number)
+      if (n > 9) throw new Error(`${n} groups without looking`)
+      await p.close()
+    }))
+  },
+
+  async 'a round with nothing but a keyboard'(open) {
+    const p = await open()
+    await answer(p, () => { key('Digit1', '1'); step(30); key('Digit2', '2'); step(5) })
+    same(await phase(p), 'pose', 'after two keys')
+    for (let i = 0; i < 40 && await answer(p, () => game().number) < 1; i++) await answer(p, () => { if (game().wrong.length) { key('ArrowRight'); step(10); key('Space', ' ') }; step(20) })
+    same(await answer(p, () => game().number >= 1), true, 'the second group')
+    same(await text(p, 'bomb-key'), 'B', 'the key of the friend')
+    await idle(p)
+    await answer(p, () => { step(60); key('Space', ' '); step(5) })
+    same(await phase(p), 'title', 'after the album')
+  },
+
+  async 'a round with nothing but a gamepad, and a friend with another'(open) {
+    const p = await open()
+    const press = (n) => answer(p, (n) => { pads[n].down = [0]; step(2); pads[n].down = []; step(8) }, n)
+    await answer(p, () => { pads = [{}, {}] })
+    await press(0)
+    same(await phase(p), 'pose', 'after a press')
+    for (let i = 0; i < 80 && await answer(p, () => game().number) < 1; i++) {
+      await answer(p, () => { pads[0].x = 1; step(2); pads[0].x = 0; step(6) })
+      if (await answer(p, () => phase() === 'reveal' || game().wrong.length > 0)) await press(0)
+    }
+    await answer(p, () => step(40))
+    await press(1)
+    same(await answer(p, () => game().bomb > 0), true, 'the friend is in the picture')
+    await idle(p)
+    await answer(p, () => step(60))
+    await press(0)
+    same(await phase(p), 'title', 'after the album')
+  },
+
+  async 'the keyboard belongs to the friend while somebody plays with a mouse'(open) {
+    const p = await open()
+    await well(p, 1)
+    await answer(p, () => step(40))
+    same(await text(p, 'bomb-key'), 'Any key', 'the key')
+    await answer(p, () => { key('KeyK', 'k'); step(20) })
+    same(await answer(p, () => game().bomb > 0), true, 'the friend is in the picture')
+    // On the right, where the key is.
+    same(await answer(p, () => { const q = game().wrong[0]; return q.flaw + (q.x > innerWidth / 2) }), 'photobomb!true', 'the place')
+    await answer(p, () => { const q = game().wrong[0]; tap(q.x, q.y); step(15) })
+    same(await answer(p, () => game().bomb), 0, 'after a tap')
+    // Shortcuts of the browser are nobody's business.
+    await answer(p, () => { step(30); window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyR', key: 'r', ctrlKey: true })); step(3) })
+    same(await answer(p, () => game().bomb), 0, 'after a shortcut')
+  },
+
+  async 'on a phone two fingers work at once, and nobody else gets a button'(open) {
+    const p = await open('', devices['iPhone 13'])
+    await answer(p, () => { const [a, b] = game().faces; finger('pointerdown', a.x, a.y, 1); finger('pointerdown', b.x, b.y, 2); step(4); finger('pointerup', a.x, a.y, 1); finger('pointerup', b.x, b.y, 2) })
+    same(await answer(p, () => { for (let i = 0; i < 60 && phase() !== 'reveal'; i++) step(1); return phase() }), 'reveal', 'after one touch with two fingers')
+    await well(p, 1)
+    await answer(p, () => step(40))
+    same(await seen(p, 'bomb'), false, 'the button for a friend')
+    await p.touchscreen.tap(195, 300)
+    same(await phase(p), 'pose', 'after a real tap')
+  },
+
+  async 'whoever is shy has to be fetched'(open) {
+    for (const device of [undefined, devices['iPhone 13']]) {
+      const p = await open('', device)
+      await well(p, 7)
+      const missing = () => answer(p, () => game().wrong.filter((w) => w.flaw === 'wait!').length)
+      await answer(p, () => step(40))
+      const all = await missing()
+      if (all < 4) throw new Error('only ' + all + ' are shy')
+      await answer(p, () => { const q = game().wrong[0]; tap(q.x, q.y); step(30) })
+      same(await missing(), all, 'after a tap')
+      await answer(p, () => { const q = game().wrong[0]; finger('pointerdown', q.x, q.y); step(3); finger('pointermove', q.x + (q.to - q.x) * 0.2, q.y); step(3); finger('pointerup', q.x + (q.to - q.x) * 0.2, q.y); step(30) })
+      same(await missing(), all, 'let go too early')
+      await answer(p, () => { const q = game().wrong[0]; finger('pointerdown', q.x, q.y); step(3); finger('pointermove', q.to, q.y); step(3); finger('pointerup', q.to, q.y); step(30) })
+      same(await missing(), all - 1, 'after they were fetched')
+      await p.close()
+    }
+  },
+
+  async 'an empty booth shows what to do, and goes back to its title'(open) {
+    const p = await open()
+    await answer(p, () => { for (let i = 0; i < 70; i++) step(10) })
+    same(await answer(p, () => document.body.classList.contains('demo')), true, 'the camera plays by itself')
+    // Whoever comes along gets the title first.
+    await answer(p, () => { tap(innerWidth / 2, innerHeight / 2); step(5) })
+    same(await answer(p, () => document.body.classList.contains('demo') + phase()), 'falsetitle', 'after a tap')
+    // Somebody begins and walks away.
+    await well(p, 1)
+    await idle(p)
+    for (let i = 0; i < 6; i++) await answer(p, () => { for (let i = 0; i < 65; i++) step(10) })
+    same(await phase(p), 'title', 'a minute after the last touch')
+    same(await answer(p, () => { for (let i = 0; i < 300; i++) step(10); return phase() }), 'title', 'and a while later')
+  },
+
+  async 'nobody is far away or covered, on any screen'(open) {
+    const screens = [[1280, 720], [1920, 1080], [1024, 768, true], [1080, 1920, true], [768, 1024, true], [844, 390, true], [667, 375, true], [390, 664, true], [360, 780, true]]
+    await Promise.all(screens.map(async ([width, height, touch]) => {
+      const p = await open('', { viewport: { width, height }, hasTouch: touch, isMobile: touch })
+      // The headline comes in large and settles at the top. What counts is where it stays.
+      await p.addStyleTag({ content: '*{animation:none!important}' })
+      const look = async (where) => {
+        const found = await answer(p, () => {
+          const { faces, number } = game()
+          const shown = (id) => { const e = document.getElementById(id); return e.checkVisibility() && e.textContent + e.id !== e.id ? [id, e] : null }
+          for (const f of faces) if (!f.away) {
+            if (f.x - f.r * 0.8 < 0 || f.x + f.r * 0.8 > innerWidth || f.y - f.r * 0.8 < 0 || f.y + f.r * 0.8 > innerHeight) return 'a face leaves the screen in group ' + number
+            for (const id of ['call', 'bomb', 'count', 'hearts', 'clock']) {
+              const e = document.getElementById(id)
+              if (!e.checkVisibility()) continue
+              // Words are only as wide as their letters.
+              const range = document.createRange()
+              range.selectNodeContents(e)
+              const r = id === 'bomb' || id === 'clock' ? e.getBoundingClientRect() : range.getBoundingClientRect()
+              const dx = Math.max(r.left - f.x, 0, f.x - r.right), dy = Math.max(r.top - f.y, 0, f.y - r.bottom)
+              if (r.width > 0 && !f.hidden && Math.hypot(dx, dy) < f.r * 0.62) return `${id} covers a face in group ${number}`
+            }
+          }
+          // A line is a bit higher than its letters.
+          const boxes = ['call', 'count', 'hearts', 'clock', 'bomb'].map((id) => { const e = document.getElementById(id); if (!e.checkVisibility()) return null; const range = document.createRange(); range.selectNodeContents(e); return [id, id === 'bomb' || id === 'clock' ? e.getBoundingClientRect() : range.getBoundingClientRect()] }).filter((b) => b && b[1].width > 0)
+          for (const [i, a] of boxes) for (const [j, b] of boxes) if (i < j && a.left < b.right && b.left < a.right && a.top < b.bottom - 8 && b.top < a.bottom - 8) return i + ' lies on ' + j
+        })
+        if (found) throw new Error(`${where} at ${width}x${height}: ${found}`)
+      }
+      await look('title')
+      for (let n = 1; n <= 10; n++) {
+        if (await well(p, n) === 'album') break
+        await answer(p, () => step(30))
+        await look('group ' + n)
+      }
+      await idle(p)
+      await p.waitForTimeout(900)
+      const off = await answer(p, () => {
+        const parts = ['score', 'hero', 'name', 'another', 'again', 'take', 'save', 'me'].map((id) => [id, document.getElementById(id)]).filter(([, e]) => e.checkVisibility()).map(([id, e]) => [id, e.getBoundingClientRect()])
+        for (const [id, r] of parts) if (r.left < -8 || r.right > innerWidth + 8 || r.top < -8 || r.bottom > innerHeight + 8 || r.height < 8) return id + ' is not on the screen'
+        for (const [i, a] of parts) for (const [j, b] of parts) if (i < j && a.left < b.right - 6 && b.left < a.right - 6 && a.top < b.bottom - 6 && b.top < a.bottom - 6) return i + ' lies on ' + j
+      })
+      if (off) throw new Error(`album at ${width}x${height}: ${off}`)
+      await p.close()
+    }))
+  },
+
+  async 'somebody else, a closer look and the code to take home'(open) {
+    const p = await open()
+    await well(p, 3)
+    await idle(p)
+    await answer(p, () => step(100))
+    const first = await text(p, 'name')
+    await p.locator('#another').click({ noWaitAfter: true })
+    if (await text(p, 'name') === first) throw new Error('still ' + first)
+    await p.locator('#prints figure').first().click({ noWaitAfter: true })
+    same(await seen(p, 'large'), true, 'a picture up close')
+    await p.locator('#large').click({ noWaitAfter: true })
+    same(await seen(p, 'large'), false, 'after another click')
+    same(await phase(p), 'album', 'and still')
+    // What a phone finds behind the code.
+    const name = await text(p, 'name')
+    const code = await answer(p, () => localStorage.getItem('blink.book').split('\n').pop().split(' ')[1])
+    const q = await open('#' + code, devices['iPhone 13'], false)
+    same(await text(q, 'theirs-name'), `You're ${name}!`, 'on the phone')
+    await q.waitForSelector('#poster canvas')
+    const [file] = await Promise.all([q.waitForEvent('download'), q.locator('#keep').click({ noWaitAfter: true })])
+    if (!file.suggestedFilename().endsWith('.png')) throw new Error('saved ' + file.suggestedFilename())
+    await q.locator('#try').click({ noWaitAfter: true })
+    await answer(q, () => step(5))
+    same(await answer(q, () => phase() + document.body.hasAttribute('data-page') + location.hash), 'titlefalse', 'then a game of their own')
+  },
+
+  async 'a damaged link is just a game'(open) {
+    for (const link of ['#NONSENSE', '#%', '#' + '0'.repeat(200)]) {
+      const p = await open(link)
+      same(await answer(p, () => phase() + document.body.hasAttribute('data-page')), 'titlefalse', link)
+      await p.close()
+    }
+  },
+
+  async 'the staff names the event, locks the panel and takes the table along'(open) {
+    const p = await open('?check', { viewport: { width: 1280, height: 720 }, acceptDownloads: true })
+    await well(p, 1)
+    await idle(p)
+    await answer(p, () => { step(70); document.getElementById('again').click(); step(5) })
+    await p.locator('#gear').click({ noWaitAfter: true })
+    await p.fill('#staff-event', 'Test Finals')
+    await p.fill('#staff-lock', '1234')
+    const [file] = await Promise.all([p.waitForEvent('download'), p.locator('#staff-table').click({ noWaitAfter: true })])
+    const lines = readFileSync(await file.path(), 'utf8').trim().split('\n')
+    same(lines.length, 2, 'lines in the table')
+    same(lines[0], 'day,guest,stars,code', 'the head of the table')
+    await p.locator('#staff-close').click({ noWaitAfter: true })
+    await answer(p, () => step(5))
+    let word = 'wrong'
+    p.on('dialog', (d) => d.type() === 'prompt' ? d.accept(word) : d.accept())
+    await p.locator('#gear').click({ noWaitAfter: true })
+    same(await seen(p, 'staff'), false, 'with a wrong password')
+    word = '1234'
+    await p.locator('#gear').click({ noWaitAfter: true })
+    await wait(100)
+    same(await seen(p, 'staff'), true, 'with the right one')
+    await p.locator('#staff-crowd').click({ noWaitAfter: true })
+    same(await seen(p, 'crowd'), true, 'everybody who came')
+    await p.locator('#crowd-close').click({ noWaitAfter: true })
+    await p.locator('#staff-clear').click({ noWaitAfter: true })
+    await wait(100)
+    if (!(await text(p, 'staff-count')).startsWith('Today: 0. In all: 0.')) throw new Error(await text(p, 'staff-count'))
+  },
+
+  async 'a browser that keeps nothing and has no sound still plays'(open) {
+    const p = await open('?check', undefined, true, () => {
+      Object.defineProperty(window, 'localStorage', { get() { throw new Error('not allowed') } })
+      delete Navigator.prototype.getGamepads
+      window.AudioContext = undefined
+      window.webkitAudioContext = undefined
+    })
+    await well(p, 2)
+    await idle(p)
+    await album(p)
+  },
+
+  async 'the booth goes on when the network is gone'(open) {
+    const p = await open('?check', { serviceWorkers: 'allow' })
+    await p.evaluate(() => navigator.serviceWorker.ready)
+    await p.waitForFunction(() => navigator.serviceWorker.controller)
+    await p.context().setOffline(true)
+    await p.reload()
+    await p.evaluate(() => document.fonts.ready)
+    await answer(p, () => step(5))
+    same(await well(p, 1), 'pose', 'without a network')
+  },
+}
+
+async function main() {
+  const server = createServer((q, r) => {
+    const file = join(SITE, new URL(q.url, 'http://x').pathname.replace(/\/$/, '/index.html'))
+    if (!existsSync(file)) return r.writeHead(404).end()
+    r.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' }).end(readFileSync(file))
+  }).listen(0)
+  const browser = await chromium.launch()
+  const results = []
+  const one = async ([name, check]) => {
+    const contexts = [], errors = []
+    const open = async (link = '', device = { viewport: { width: 1280, height: 720 } }, told = true, more) => {
+      const c = await browser.newContext({ serviceWorkers: 'block', ...device })
+      contexts.push(c)
+      if (more) await c.addInitScript(more)
+      await c.addInitScript(control)
+      const p = await c.newPage()
+      p.on('pageerror', (e) => errors.push(e.message))
+      // The page survives its own errors, and only writes them down.
+      p.on('console', (m) => { if (m.type() === 'error' && !m.text().startsWith('Failed to load resource')) errors.push(m.text()) })
+      await p.goto(`http://localhost:${server.address().port}/${told && !link.startsWith('?') ? '?check' + link : link}`)
+      await p.waitForFunction(() => document.fonts.status === 'loaded')
+      await answer(p, () => step(5))
+      return p
+    }
+    try {
+      await check(open)
+      if (errors.length) throw new Error('on the page: ' + errors[0])
+      console.log('ok     ' + name)
+      results.push(true)
+    } catch (e) {
+      console.log(`FAILED ${name}\n       ${e.message}` + (errors.length ? '\n       on the page: ' + errors[0] : ''))
+      results.push(false)
+    }
+    await Promise.race([Promise.all(contexts.map((c) => c.close())), wait(1000)])
+  }
+  // A few at a time, or a slow machine looks like a page that hangs.
+  const todo = Object.entries(checks).filter(([name]) => name.includes(process.argv[3] ?? ''))
+  await Promise.all([1, 2, 3, 4].map(async () => { while (todo.length) await one(todo.shift()) }))
+  // A page that hangs would keep the browser from closing.
+  await Promise.race([browser.close(), wait(3000)])
+  process.exit(results.every(Boolean) ? 0 : 1)
+}
+
+main()

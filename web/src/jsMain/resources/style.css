@@ -128,3 +128,5 @@ aside .small{margin:.6vh 0}
 input{font:600 18px Figtree;padding:9px 12px;border:3px solid var(--ink);border-radius:10px;background:#fff;color:var(--ink);user-select:auto;-webkit-user-select:auto;touch-action:auto}
 
 @media(max-aspect-ratio:1/1){#verdict{font-size:calc(var(--u)*6)}}
+/* A tall screen at a booth: the bar makes room for the friend's button. */
+@media(max-aspect-ratio:1/1) and (min-width:701px){#clock{left:calc(var(--u)*4);margin:0;width:calc(var(--u)*29)}}

@@ -62,7 +62,7 @@ class Book {
     }
 
     /** Every round as a table, for a prize draw or a recap. */
-    fun table() = "day,guest,perfect pictures,code\n" + entries.joinToString("") { e ->
+    fun table() = "day,guest,stars,code\n" + entries.joinToString("") { e ->
         e.round?.let { "${e.day},${name(it.me)},${it.score},${e.code}\n" }.orEmpty()
     }
 
