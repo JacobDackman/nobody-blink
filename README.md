@@ -2,9 +2,9 @@
 
 ![Nobody Blink!, a team photo that is about to go wrong](web/src/jsMain/resources/card.jpg)
 
-![Six moments: "Don't laugh!" with two who do, "Shoo!" with a pigeon on everybody, "Lift the trophy!", a spy in a red circle, the last page with a code to scan, and 150 made-up visitors in one picture](docs/game.jpg)
+![Six moments: "Don't laugh!" with three who do and a friend's photobomber in front of one of them, "Shoo!" with a pigeon on everybody, "Lift the trophy!", a spy in a red circle, the last page with a code to scan, and 150 made-up visitors in one picture](docs/game.jpg)
 
-*Above: "Don't laugh!", and two of them do. A pigeon on everybody. A trophy that only works if all lift it. Below: who ruined it, what a player takes home, and
+*Above: "Don't laugh!", three of them do, and a friend has pressed a key. A pigeon on everybody. A trophy that only works if all lift it. Below: who ruined it, what a player takes home, and
 everybody who came today, here with 150 made-up visitors. All of it is the running game.*
 
 Every team has its photo taken, and every team photo has somebody in it who is asleep, picking their nose or looking the
@@ -28,7 +28,7 @@ Made for *Sky's the Limit 2026* by Cloud9 and JetBrains, category Event Mini Gam
   take 88 seconds on average, quick ones 74 ([docs/hands.txt](docs/hands.txt)). Two friends play one round each, and a round with photobombs is a bit longer.
 - **It is a match between two friends.** Any key sends in a photobomber, and where the key sits on the keyboard is where they pop up.
   If they are in the picture when it goes wrong, they get five stars, and two if they were sent away but cost too much time. If that was all that went wrong, the one at the camera keeps the heart. The second and the third time in one picture they
-  hold on, and it takes two pokes to get rid of them. Then the two swap places, the friend starts with those stars, and there is a score to beat.
+  hold on, and it takes two pokes to get rid of them. And whoever sees the finger coming presses again and is somewhere else: *Catch me!* Then the two swap places, the friend starts with those stars, and there is a score to beat.
 - **It is about your team.** The staff picks the color of the shirts and the name of the event. Every group that comes in wears the color, except for former players, who keep their own, and the first spies, who come in the wrong one. The name is on the title, on
   the picture of everybody and on the page that the visitor takes home. There is a trophy to lift, too, if all of them would only hold it up at the same time.
 - **Losing is the funny part.** The camera zooms in on the worst face and puts a red circle around it: *nose!* *yawn!* *bleh!*
@@ -45,6 +45,18 @@ Made for *Sky's the Limit 2026* by Cloud9 and JetBrains, category Event Mini Gam
 
 The small sun on the title, held for a second, opens a panel for the staff: the event, the shirts, a password, everybody who came
 today, and all rounds as a table, for instance for a prize draw. The rounds stay in that browser.
+
+## What IntelliJ IDEA did
+
+- **It found out why a spy who was caught still cost a heart.** A breakpoint in the very tick in which the camera clicks, and one evaluated line, showed that our
+  rule asked the wrong question.
+- **It showed what no test had ever touched.** *Tests* with coverage: the red lines were those that we had repaired after complaints. Four tests later 99 of 100 lines of the rules in `Scene` were covered.
+- **It renamed what a search would have broken.** `PARTY` was a kind of group and also a hat.
+- It inspected, built and followed calls, about seventy times through its own MCP server, and every call is [in the repository](docs/intellij-calls.jsonl).
+
+![IntelliJ IDEA's debugger, stopped in the tick in which the camera clicks](docs/debugger.png)
+
+[WORKFLOW.md](WORKFLOW.md#4-an-ide-as-a-second-opinion) tells it in full, also what went wrong.
 
 ## How it is built
 

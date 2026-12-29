@@ -56,6 +56,8 @@ fun staff(game: Game, book: Book, screen: Screen) {
     })
     click("ask-back") { open(null) }
     event.addEventListener("input", { book.event = event.value })
+    // A code has room for so much, and here it can be seen.
+    event.addEventListener("change", { event.value = book.event })
     lock.addEventListener("input", { book.lock = lock.value })
     for (shirt in listOf<Shirt?>(null) + Shirt.entries) {
         val b = document.createElement("button") as HTMLElement

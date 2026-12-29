@@ -54,7 +54,7 @@ function control() {
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 /** Fails if the page doesn't answer. */
-const answer = (p, what, arg) => Promise.race([p.evaluate(what, arg), wait(20000).then(() => { throw new Error('the page hangs') })])
+const answer = (p, what, arg) => Promise.race([p.evaluate(what, arg), wait(60000).then(() => { throw new Error('the page hangs') })])
 const text = (p, id) => answer(p, (id) => document.getElementById(id).textContent, id)
 const same = (is, should, what) => { if (is !== should) throw new Error(`${what}: ${is} instead of ${should}`) }
 const phase = (p) => answer(p, () => phase())
@@ -200,6 +200,15 @@ const checks = {
     same(await answer(p, () => { const q = game().wrong[0]; return q.flaw + (q.x > innerWidth / 2) }), 'photobomb!true', 'the place')
     await answer(p, () => { const q = game().wrong[0]; tap(q.x, q.y); step(15) })
     same(await answer(p, () => game().bomb), 0, 'after a tap')
+    // Another key before the finger comes, and they are somewhere else. Whoever pokes where they were has missed, and nobody gets angry.
+    const [here, there, angry] = await answer(p, () => {
+      step(20); key('KeyA', 'a'); step(20)
+      const a = game().wrong[0]; key('KeyP', 'p'); step(4); tap(a.x, a.y); step(24)
+      const b = game().wrong[0]; const angry = game().wrong.some((w) => w.flaw === 'hey!'); tap(b.x, b.y); step(15)
+      return [a.x < innerWidth / 2 && a.flaw, b.x > innerWidth / 2 && b.flaw, angry]
+    })
+    same(here + there + angry, 'photobomb!photobomb!false', 'from one side to the other')
+    same(await answer(p, () => game().bomb), 0, 'after they were caught')
     // Shortcuts of the browser are nobody's business.
     await answer(p, () => { step(30); window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyR', key: 'r', ctrlKey: true })); step(3) })
     same(await answer(p, () => game().bomb), 0, 'after a shortcut')
@@ -230,7 +239,8 @@ const checks = {
       for (let i = 0; i < 300 && phase() !== 'pose'; i++) step(1)
       step(35)
       tap(2, 2)
-      for (let i = 0; i < 1500 && phase() === 'pose'; i++) { if (game().left === 20) { key('KeyK', 'k'); step(15); const b = game().wrong.find((w) => w.flaw === 'photobomb!'); tap(b.x, b.y) } step(1) }
+      let tries = 0
+      for (let i = 0; i < 1500 && phase() === 'pose'; i++) { if (game().left === 20 && !tries++) { key('KeyK', 'k'); step(15); const b = game().wrong.find((w) => w.flaw === 'photobomb!'); tap(b.x, b.y) } step(1) }
       step(130)
     })
     same(await answer(p, () => lost()) + await text(p, 'friend') + await text(p, 'fast'), '2Your friend: ★ 7★ 2 for your friend!', 'after a friend who was sent away late')
@@ -431,7 +441,7 @@ const checks = {
 
   async 'nobody is far away or covered, on any screen'(open) {
     const screens = [[1280, 720], [1920, 1080], [1024, 768, true], [1080, 1920, true], [768, 1024, true], [844, 390, true], [667, 375, true], [390, 664, true], [360, 780, true]]
-    await Promise.all(screens.map(async ([width, height, touch]) => {
+    const one = async ([width, height, touch]) => {
       const p = await open('', { viewport: { width, height }, hasTouch: touch, isMobile: touch }, true, () => localStorage.setItem('blink.event', 'The Greatest Grand Finals 27'))
       // The headline comes in large, and then it has to fit, too, however long it is.
       const wide = await p.evaluate(() => {
@@ -514,7 +524,9 @@ const checks = {
       // A phone goes straight on.
       if (await phase(p) === 'title') await title('title with the best')
       await p.close()
-    }))
+    }
+    // Nine pages at once are a lot for a small machine.
+    await Promise.all([1, 2, 3, 4].map(async () => { while (screens.length) await one(screens.shift()) }))
   },
 
   async 'somebody else, a closer look and the code to take home'(open) {
@@ -619,7 +631,7 @@ const checks = {
         await p.mouse.click(...at)
         await answer(p, () => step(16))
         same(await answer(p, () => game().bomb), 0, 'after a click on the shirt')
-        same(await text(p, 'friend'), 'Friend? Ruin it!', 'and no friend has come up')
+        same(await text(p, 'friend'), 'Player 2: ruin it!', 'and no friend has come up')
         seen++
         break
       }

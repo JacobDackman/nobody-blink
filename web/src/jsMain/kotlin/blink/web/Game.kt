@@ -53,9 +53,9 @@ class Game(private val book: Book) {
     var before: Group? = null
         private set
 
-    /** Another two pictures may go wrong, and then one, and then none. */
-    var lives = LIVES
-        private set
+    /** The hearts, and what a friend has earned. */
+    private var tally = Tally()
+    val lives get() = tally.lives
     val score get() = total(prints)
 
     /** So many perfect pictures one after the other. */
@@ -74,7 +74,7 @@ class Game(private val book: Book) {
     val theirs get() = (rival?.score ?: 0) + spoils
 
     /** What the friend at the other button has earned in this round. */
-    val spoils get() = ruined * SPOILS + teased * TEASE
+    val spoils get() = tally.spoils
     private var turn = 0
 
     /** For so long everybody on the title has looked good. */
@@ -139,20 +139,11 @@ class Game(private val book: Book) {
     /** Somebody has been fetched from the edge, so that doesn't need to be shown any more. */
     var fetched = false
 
-    /** How many pictures a friend has ruined. */
-    var ruined = 0
-        private set
-
-    /** In how many pictures the friend wasn't there any more at the end, but had cost so much time that it went wrong. */
-    private var teased = 0
-
     /** What the friend gets for the last picture. */
-    var prize = 0
-        private set
+    val prize get() = tally.prize
 
     /** The friend is in the picture. */
-    var sabotaged = false
-        private set
+    val sabotaged get() = tally.sabotaged
     var on: (News) -> Unit = {}
 
     init {
@@ -184,14 +175,12 @@ class Game(private val book: Book) {
         visitors = book.visitors()
         prints.clear()
         number = 0
-        ruined = 0
-        teased = 0
+        tally = Tally()
         refused = -9 * SECOND
         rematch = ""
         tries = 0
         warned = false
         fetched = false
-        lives = LIVES
         before = null
         demo = false
         parade = false
@@ -267,14 +256,8 @@ class Game(private val book: Book) {
 
     private fun shoot(shot: Shot) {
         prints += Print(number, group, shot)
-        sabotaged = shot.bombed && scene.invited
-        if (sabotaged) ruined++
-        val lost = number > 0 && !demo && !print.perfect
-        val late = lost && !sabotaged && scene.teased
-        if (late) teased++
-        prize = if (sabotaged) SPOILS else if (late) TEASE else 0
-        // The first group is for trying things out. A friend in the picture is worth something to the friend, but only faces that aren't right cost a heart.
-        if (print.flaws.any { it != null && !(it == Flaw.BOMB && sabotaged) } && number > 0 && !demo) lives--
+        // The camera that plays by itself costs nobody a heart.
+        if (!demo) tally.count(print, scene)
         to(Phase.REVEAL)
         on(News.CLICK)
     }
@@ -380,13 +363,6 @@ class Game(private val book: Book) {
     }
 
     companion object {
-        const val LIVES = 3
-
-        /** So many stars a friend gets for a ruined picture. */
-        const val SPOILS = 5
-
-        /** And so many if they had been sent away, but time was up because of them. */
-        const val TEASE = 2
         private const val HINT = 210
         private const val PUZZLED = 100
 

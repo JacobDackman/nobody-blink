@@ -32,23 +32,23 @@ normal: 24 pictures (21 to 24, the whole film 99%) in 88 seconds, 380 stars, hal
     spy            2%    0%    0%
     trophy         0%    1%    4%
     wallflowers    0%    0%    0%
-slow: 20 pictures (13 to 24, the whole film 19%) in 90 seconds, 243 stars, half of them between 204 and 288, best 352
-  missed 0% 0% 0% 0% 0% 0% 2% 2% 2% 1% 14% 15% 12% 26% 24% 39% 22% 32% 50% 37% 27% 43% 39% 56%
+slow: 20 pictures (13 to 24, the whole film 19%) in 90 seconds, 244 stars, half of them between 206 and 288, best 352
+  missed 0% 0% 0% 0% 0% 0% 0% 2% 2% 1% 14% 14% 12% 27% 24% 39% 22% 32% 51% 36% 28% 44% 39% 55%
     cheese         0%     -     -
-    finale          -     -   56%
-    freeze         1%   12%   20%
-    hide           1%   26%   80%
+    finale          -     -   55%
+    freeze         0%   12%   21%
+    hide           0%   25%   81%
     jump           0%   36%  100%
     nap            0%    9%   26%
     nursery        0%    3%    3%
-    park           2%   32%   35%
+    park           2%   31%   36%
     pies           0%   47%  100%
-    reunion        0%   27%   40%
-    serious        1%   10%   20%
-    silly          0%    7%   25%
+    reunion        0%   25%   38%
+    serious        0%   10%   20%
+    silly          0%    7%   26%
     spy            2%    1%    2%
-    trophy         3%    3%    6%
-    wallflowers    0%    5%    8%
+    trophy         3%    3%    5%
+    wallflowers    0%    6%    9%
 blind: 5 pictures (4 to 10, the whole film 0%) in 36 seconds, 20 stars, half of them between 8 and 29, best 97
   missed 0% 99% 65% 66% 64% 79% 72% 50% - - - - - - - - - - - - - - - -
     cheese        32%     -     -
@@ -65,15 +65,21 @@ blind: 5 pictures (4 to 10, the whole film 0%) in 36 seconds, 20 stars, half of 
     spy           73%     -     -
     trophy          -     -     -
     wallflowers  100%     -     -
-quick against a friend who comes at once: 24 pictures, 0.075 ruined and 0.36 delayed
-quick against a friend who comes early: 24 pictures, 0.105 ruined and 0.185 delayed
-quick against a friend who comes late: 24 pictures, 0.055 ruined and 0.085 delayed
-quick against a friend who comes last moment: 24 pictures, 0.0 ruined and 0.37 delayed
-normal against a friend who comes at once: 20 pictures, 2.205 ruined and 2.8 delayed
-normal against a friend who comes early: 24 pictures, 2.895 ruined and 0.855 delayed
-normal against a friend who comes late: 24 pictures, 1.25 ruined and 0.64 delayed
-normal against a friend who comes last moment: 24 pictures, 0.345 ruined and 1.025 delayed
-slow against a friend who comes at once: 11 pictures, 1.675 ruined and 2.195 delayed
-slow against a friend who comes early: 12 pictures, 2.895 ruined and 2.33 delayed
-slow against a friend who comes late: 16 pictures, 2.43 ruined and 1.715 delayed
-slow against a friend who comes last moment: 17 pictures, 3.735 ruined and 1.01 delayed
+quick against a friend who comes at once: 24 pictures, 0.11 ruined and 0.285 delayed, 1 stars
+quick against a friend who comes early: 24 pictures, 0.055 ruined and 0.24 delayed, 1 stars
+quick against a friend who comes late: 24 pictures, 0.055 ruined and 0.105 delayed, 0 stars
+quick against a friend who comes last moment: 24 pictures, 0.005 ruined and 0.3 delayed, 1 stars
+quick against a friend who comes early and dodges: 24 pictures, 0.04 ruined and 0.38 delayed, 1 stars
+quick against a friend who comes last moment and dodges: 24 pictures, 0.005 ruined and 0.28 delayed, 1 stars
+normal against a friend who comes at once: 20 pictures, 2.165 ruined and 2.715 delayed, 16 stars
+normal against a friend who comes early: 24 pictures, 2.745 ruined and 0.995 delayed, 16 stars
+normal against a friend who comes late: 24 pictures, 1.37 ruined and 0.65 delayed, 8 stars
+normal against a friend who comes last moment: 24 pictures, 0.34 ruined and 0.975 delayed, 4 stars
+normal against a friend who comes early and dodges: 23 pictures, 2.75 ruined and 1.525 delayed, 17 stars
+normal against a friend who comes last moment and dodges: 23 pictures, 4.515 ruined and 1.405 delayed, 25 stars
+slow against a friend who comes at once: 10 pictures, 1.99 ruined and 2.285 delayed, 15 stars
+slow against a friend who comes early: 10 pictures, 2.93 ruined and 2.435 delayed, 20 stars
+slow against a friend who comes late: 15 pictures, 3.035 ruined and 1.85 delayed, 19 stars
+slow against a friend who comes last moment: 17 pictures, 3.885 ruined and 0.995 delayed, 21 stars
+slow against a friend who comes early and dodges: 12 pictures, 2.49 ruined and 2.675 delayed, 18 stars
+slow against a friend who comes last moment and dodges: 17 pictures, 9.56 ruined and 1.03 delayed, 50 stars

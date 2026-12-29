@@ -328,6 +328,42 @@ class SceneTest {
     }
 
     @Test
+    fun aFriendCanGoSomewhereElseBeforeAFingerComes() {
+        val scene = Scene(cast(3, 1), alone = false)
+        repeat(ARRIVAL) { scene.step() }
+        assertTrue(scene.bomb(1))
+        // Not before anybody could have seen them.
+        assertFalse(scene.bomb(3))
+        repeat(SIGHT) { scene.step() }
+        assertTrue(scene.bomb(3))
+        assertEquals(3, scene.shot.place)
+        assertEquals(1, scene.bombs)
+        repeat(SIGHT) { scene.step() }
+        // The same key again is as good as any other, and it's the last time.
+        assertTrue(scene.bomb(3))
+        assertEquals(1, scene.shot.place)
+        repeat(SIGHT) { scene.step() }
+        assertFalse(scene.nerve)
+        assertFalse(scene.bomb(0))
+        // There was no time to hold on to anything.
+        assertEquals(Touch.BONK, scene.touch(Bomber))
+    }
+
+    @Test
+    fun whoeverGoesSomewhereElseInTheLastMomentCanStillBeCaught() {
+        for (wait in SIGHT until TRAP - 1) {
+            val scene = Scene(cast(3, 1), alone = false)
+            while (!scene.sure) { scene.help(); assertNull(scene.step()) }
+            assertTrue(scene.bomb(0))
+            repeat(wait) { assertNull(scene.step()) }
+            assertTrue(scene.bomb(4))
+            val shot = scene.play { }
+            assertTrue(shot.bombed)
+            assertTrue(shot.bomb >= CATCH, "after $wait: ${shot.bomb}")
+        }
+    }
+
+    @Test
     fun aFriendIsOnlyToBlameForAShortTime() {
         val scene = Scene(cast(3, 1), alone = false)
         repeat(ARRIVAL) { scene.step() }

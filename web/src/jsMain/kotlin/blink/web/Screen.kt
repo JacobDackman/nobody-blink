@@ -19,6 +19,9 @@ fun find(id: String) = document.getElementById(id) as HTMLElement
 /** Where the page lives, for links from phones. */
 const val HOME = "https://jacobdackman.github.io/nobody-blink/"
 
+/** So long, in ticks, a photobomber who goes somewhere else can still be seen going. */
+private const val SINK = 14
+
 class Screen(private val game: Game, private val book: Book, private val sound: Sound) {
     private val view = find("view") as HTMLCanvasElement
     private val pen = view.pen()
@@ -64,7 +67,14 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
                 heard = 0
                 if (!game.demo) sound.shutter()
             }
-            News.BOMB -> sound.giggle(look(game.group.bomber))
+            News.BOMB -> {
+                sound.giggle(look(game.group.bomber))
+                if (game.scene.dodged) {
+                    fled = lurked
+                    left = last
+                    words += Word("Catch me!", lurked.x, lurked.y - lurked.r * 0.6, time)
+                }
+            }
             News.NEXT -> {
                 arrival = time
                 val call = find("call")
@@ -174,7 +184,11 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
         else for (w in scene.wings) pen.pigeon(w, game.group, scene.tick, now, faces)
         focus(scene, shot)
         if (game.phase == Phase.POSE && game.group.special == Special.REUNION) tag()
+        // Whoever goes somewhere else goes down first.
+        val down = ((time - fled.at) * SECOND).toInt() + BOMB - SINK
+        left?.takeIf { down in 0 until BOMB }?.let { pen.bomber(game.group, it.copy(at = it.at - it.bomb + down, bomb = down), width, height, now, dark) }
         pen.bomber(game.group, shot, width, height, now, dark)
+        last = shot
         if (shot.bombed) intruder(scene, shot)
         // With two rows it would point at somebody's face, and the key itself has to do.
         if (keys && chosen in now.indices && picks && now.maxOf { it.y } - now.minOf { it.y } < 40 * now[0].scale) now.first { it.key == chosen + 1 }.let { p -> spot(game.group, p, faces[p.guest]).let { (x, y, r) -> pen.arrow(x, max(y - r * 1.5, roof(x, r) + 50 * p.scale), p.scale) } }
@@ -182,16 +196,19 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
         pows.removeAll { time - it.at > 0.3 }
         guide(scene, shot)
         if (game.phase == Phase.POSE) remarks(scene, shot)
-        for (w in words) if (time - w.at < w.lasts) (time - w.at).let { t -> pen.words(w.text, w.x, max(w.y - 60 * t * min(width, height) / 720, roof(w.x, 50.0) + 40 * min(width, height) / 720), 44 * ease(t, 0.0, 0.1) * min(width, height) / 720, RED, "#ffffff", -0.12) }
+        for (w in words) if (time - w.at < w.lasts) (time - w.at).let { t -> pen.words(w.text, within(w), max(w.y - 60 * t * min(width, height) / 720, roof(w.x, 50.0) + 40 * min(width, height) / 720), 44 * ease(t, 0.0, 0.1) * min(width, height) / 720, RED, "#ffffff", -0.12) }
         words.removeAll { time - it.at > it.lasts }
     }
+
+    /** Whoever stands at the edge has their words in the picture all the same. */
+    private fun within(w: Word) = (w.text.length * 13 * min(width, height) / 720).let { w.x.coerceIn(it, max(it, width - it)) }
 
     /** What there is to say about whoever is in the way. */
     private fun intruder(scene: Scene, shot: Shot) {
         val (x, y, r) = spot(game.group, bombPlace(game.group, shot, width, height, now), bombFace(shot))
         lurked = Lurk(x, y, r, time)
         // A friend who has been sent away before doesn't let go at once.
-        if (scene.grip > 0 && scene.invited && scene.bombs < BOMBS - 1) label("${scene.grip} more!".takeIf { scene.grip < GRIP } ?: "$GRIP pokes!", x, y - r * 1.5, r * 0.5, "#ff8a1f", -0.06)
+        if (scene.grip > 0 && scene.invited && !scene.dodged && scene.bombs < BOMBS - 1) label("${scene.grip} more!".takeIf { scene.grip < GRIP } ?: "$GRIP pokes!", x, y - r * 1.5, r * 0.5, "#ff8a1f", -0.06)
         // Nobody has touched a key, so it has to be said who this is.
         // On their own shirt, because the faces around are what everybody looks at.
         if (!scene.invited) label("stranger!", x.coerceIn(r * 1.4, width - r * 1.4), min(y + r * 1.6, floor(r * 0.5)), r * 0.5, RED, -0.06)
@@ -455,7 +472,7 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
         val (x, y, r) = spot(game.group, p, faces[p.guest])
         // It comes closer and waits, then it pokes, and once it is gone everybody can see what it did.
         val off = if (ahead) 2.2 * (1 - ease(t, 0.0, 0.5)) + 0.1 + 0.1 * sin(t * 7) else 2.6 * ease(t, 0.08, 0.4)
-        // Below the face, because that's what there is to see, and on the title above the words that say how to start.
+        // Below the face, because that's what there is to see, and on the title higher, where only the tip meets the words that say how to start.
         val title = game.phase == Phase.TITLE
         val low = min(y + r * if (title) 0.5 else 0.75, p.y - 20 * p.scale)
         if (!ahead && t < 0.3) pen.pow(x, low, min(width, height) / 720, t)
@@ -466,6 +483,13 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
     private class Lurk(val x: Double, val y: Double, val r: Double, val at: Double)
 
     private var lurked = Lurk(0.0, 0.0, 0.0, -9.0)
+
+    /** And where they were before they went somewhere else. */
+    private var fled = lurked
+    private var left: Shot? = null
+
+    /** What there was to see a moment ago. */
+    private var last: Shot? = null
 
     /** A hand shows something, and nothing may cover it. */
     private var pointing = false
@@ -499,6 +523,8 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
             if (near(x - bx, y - by, r * 1.35) && !closer) return Pigeon(w.guest)
         }
         // Nobody can hit what can't be seen yet, so a finger that was quicker than that meant somebody else.
+        // They were quicker, and whoever stands behind wasn't meant.
+        if (time - fled.at < 0.5 && abs(x - fled.x) < fled.r * 1.35 && y > fled.y - fled.r * 1.4) return null
         if (shot.bombed && bomber == null) someone(x, y)?.let { return it }
         if (shot.bombed) {
             val (bx, by, r) = bomber ?: spot(game.group, bombPlace(game.group, shot, width, height, now), bombFace(shot))
@@ -717,7 +743,7 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
         find("bomb").classList.toggle("aside", game.scene.bomb > 0 && game.scene.shot.side > 0.4)
         find("bomb").classList.toggle("back", pointing && game.phase == Phase.POSE)
         document.body!!.classList.toggle("eager", game.eager)
-        for (k in 0 until Game.LIVES) document.getElementById("heart$k")!!.classList.toggle("lost", k >= game.lives)
+        for (k in 0 until LIVES) document.getElementById("heart$k")!!.classList.toggle("lost", k >= game.lives)
         say("roll", "${game.number + 1}/$FILM")
         find("hearts").classList.toggle("ouch", game.phase == Phase.REVEAL && !game.print.perfect && game.number > 0)
         // A star counts once it is on the picture.
@@ -731,10 +757,11 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
         say("friend", when {
             game.eager -> "Wait for the next one!"
             game.phase == Phase.POSE && game.since - game.refused < 45 -> if (game.scene.bombs == 0) "No more this time!" else "Not yet!"
+            game.phase == Phase.POSE && game.scene.bomb > 0 && game.scene.nerve -> "Again: dodge!"
             game.spoils > 0 -> "Your friend: ★ ${game.spoils}"
             game.tries > 1 || game.tries > 0 && touches -> "Two left? Press!"
             game.tries > 0 -> if (game.fingers && pads < 2) "Keys pick the spot" else "Two left? Press!"
-            else -> "Friend? Ruin it!"
+            else -> "Player 2: ruin it!"
         })
         // Nobody there to press it.
         find("bomb").classList.toggle("nobody", game.tries == 0 && game.number > 5)

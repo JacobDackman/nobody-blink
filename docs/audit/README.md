@@ -1,7 +1,7 @@
 # What the auditors said
 
 A fresh AI agent each time, of the same family as the one that built the game, with the code, the built page and the contest's criteria. The order was to find what is wrong and what isn't
-true. The first gave 3.6 out of 5. Its report wasn't kept, only what came of it, in [WORKFLOW.md](../../WORKFLOW.md). The second gave 3.8, the third 3.9 and the fourth 4.0, if there is a good film. Their reports ([second](report-2.md), [third](report-3.md), [fourth](report-4.md)) are here as they were written, without their guesses at the chances of winning and
+true. The first gave 3.6 out of 5. Its report wasn't kept, only what came of it, in [WORKFLOW.md](../../WORKFLOW.md). The second gave 3.8, the third 3.9, the fourth and the fifth 4.0, if there is a good film. Their reports ([second](report-2.md), [third](report-3.md), [fourth](report-4.md), [fifth](report-5.md)) are here as they were written, without their guesses at the chances of winning and
 without the paths of our folders. From the third, two passages with the scores of our other entry are missing, too.
 
 ## What became of the second report
@@ -43,7 +43,7 @@ without the paths of our folders. From the third, two passages with the scores o
 | Point | Now |
 |---|---|
 | A1, the browser checks fail on a busy machine | They ask for a hundred frames at a time, and the README says how long they take |
-| A2, the friend plays for almost nothing | Two stars for a picture that failed because the friend cost too much time. The camera waits for the friend from the first key on. `lab` plays 2,400 rounds of three hands against four friends, see [hands.txt](../hands.txt): against an ordinary hand a friend ruins up to 2.9 pictures in a round and is paid for up to 2.8 more |
+| A2, the friend plays for almost nothing | Two stars for a picture that failed because the friend cost too much time. The camera waits for the friend from the first key on. `lab` plays three hands against four friends, 200 rounds each (by now it is six friends, see [hands.txt](../hands.txt)): against an ordinary hand a friend ruins up to 2.9 pictures in a round and is paid for up to 2.8 more |
 | A3 and A4, a broken line in the result, *stranger!* behind the clock | Shorter lines, and a word that stays clear of the clock. Both are in the checks |
 | A5, a wrong hint for a player with a keyboard | Gone there |
 | A6, everybody's picture comes too late | Second in the rotation of the title |
@@ -52,5 +52,20 @@ without the paths of our folders. From the third, two passages with the scores o
 | `live()` with 85 lines, `hold()` without a word of explanation, a test without its indentation | Four functions, a comment, and in line again |
 | Found on the way | One browser check failed once in twelve times. Beside a pie, a poke in the photobomber's face counted for the pie. Now it counts for whoever's face is closer |
 | Orange corners are never explained | They still aren't, but it's written down [here](../players) |
+
+## What became of the fifth report
+
+It found no bug that stops or spoils a round.
+
+| Point | Now |
+|---|---|
+| README, "two of them laugh" and three do | There are three, and a friend in front of one of them |
+| An old line of the result in [players](../players) | The one that stands there now |
+| The JetBrains tool gets half a sentence in the README | It has a part of its own |
+| The scores of the auditors in the first sentence of WORKFLOW.md | Where they are told, and not before |
+| Hearts and the friend's stars are rules, and no test reaches them | They are in `core`, in [Tally.kt](../../core/src/commonMain/kotlin/blink/Tally.kt), with six tests. The page and the simulated people count with the same lines |
+| A long name of the event is cut without a word | The field shows what is left of it |
+| Two comments that weren't true | Corrected |
+| `lab` waits as long as the page by numbers that were copied | They still are |
 
 **Not done:** nobody but AI has played it. There is no build on GitHub's servers. Some lines are still long.

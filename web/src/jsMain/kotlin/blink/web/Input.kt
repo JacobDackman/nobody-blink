@@ -49,7 +49,8 @@ class Input(private val game: Game, private val screen: Screen, private val next
         window.addEventListener("pointerdown", { down(it as PointerEvent) })
         window.addEventListener("pointermove", { it as PointerEvent; screen.drag(it.pointerId, it.clientX.toDouble(), it.clientY.toDouble()).forEach(game::poke) })
         for (end in listOf("pointerup", "pointercancel")) window.addEventListener(end, { it as PointerEvent; screen.drop(it.pointerId)?.let(game::poke) })
-        find("bomb").addEventListener("pointerdown", { game.bomb() })
+        // Not on the right, because there they would cover the button, and it is needed again.
+        find("bomb").addEventListener("pointerdown", { game.bomb(Random.nextInt(PLACES - 2)) })
         // A button that was clicked would swallow the space bar from then on.
         find("bomb").addEventListener("mousedown", { it.preventDefault() })
         window.addEventListener("contextmenu", { it.preventDefault() })
