@@ -78,10 +78,19 @@ class Game(private val book: Book) {
     var friend = false
         private set
 
+    /** How often a friend has come up. */
+    var tries = 0
+        private set
+
+    /** The first poke for nothing of a game is forgiven. */
+    private var warned = false
+
     /** How many pictures a friend has ruined. */
     var ruined = 0
         private set
-    val sabotaged get() = meddled && print.shot.bombed
+
+    /** Whoever had to look at a friend instead of the others missed something, and that's the friend's doing, too. */
+    val sabotaged get() = meddled && !print.perfect
     var on: (News) -> Unit = {}
 
     init {
@@ -89,7 +98,7 @@ class Game(private val book: Book) {
     }
 
     private fun enter(next: Group) {
-        scene = Scene(next, patient = number == 0, alone = !friend)
+        scene = Scene(next, patient = number == 0, alone = !friend, gentle = !warned)
         meddled = false
         shown = -1
         aimed = -1
@@ -102,6 +111,8 @@ class Game(private val book: Book) {
         prints.clear()
         number = 0
         ruined = 0
+        tries = 0
+        warned = false
         friend = false
         lives = LIVES
         before = null
@@ -122,6 +133,7 @@ class Game(private val book: Book) {
         if (demo || number == 0 || phase != Phase.POSE || !scene.bomb(place)) return
         meddled = true
         friend = true
+        tries++
         on(News.BOMB)
     }
 
@@ -146,6 +158,7 @@ class Game(private val book: Book) {
         aimed = -1
         touchedAt = since
         touch = scene.touch(what)
+        if (touch == Touch.WARN) warned = true
         on(News.TOUCH)
     }
 
@@ -245,7 +258,7 @@ class Game(private val book: Book) {
 
         /** Whoever has seen a few perfect pictures wants the next group. */
         const val QUICK = 90
-        const val FLAWED = 185
+        const val FLAWED = 165
 
         /** Whoever does nothing for so long has left the booth. */
         const val AWAY = 60 * SECOND

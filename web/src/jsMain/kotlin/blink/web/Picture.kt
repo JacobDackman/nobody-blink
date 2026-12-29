@@ -45,17 +45,29 @@ class Photo(val print: Print, val width: Double, val height: Double, seen: Boole
         pen.translate(-ax, -ay)
     }
 
+    /** A picture of people with nobody in it. */
+    val empty = print.flaws.all { it == Flaw.LATE }
+
     /** Red ink around a face, done up to [part]. */
     fun mark(pen: Pen, guest: Int, part: Double) {
         val flaw = print.flaws[guest] ?: return
         if (part <= 0) return
-        val (x, y, r) = spot(guest)
+        if (empty) {
+            val size = min(width, height) * 0.2
+            if (guest > 0) return
+            pen.ring(width / 2, height * 0.45, size, part, 0.0, RED)
+            return if (part > 0.7) pen.words("nobody!", width / 2, height * 0.45 + size * 0.2, size * 0.5, RED, "#ffffff", -0.08) else Unit
+        }
+        val (at, y, r) = spot(guest)
+        // Whoever never came in stands half outside.
+        val x = if (flaw == Flaw.LATE) within(at, r * 1.2, width - r * 1.2) else at
         pen.ring(x, y, r, part, guest * 1.7, RED)
-        if (part <= 0.7) return
+        // One word is enough for all who stand there together.
+        if (part <= 0.7 || flaw == Flaw.LATE && (0 until guest).any { print.flaws[it] == flaw && abs(spot(it).first - at) < r * 2.5 }) return
         val size = r * minOf(0.62, 4.6 / flaw.word.length)
         val half = flaw.word.length * size * 0.28
-        // Above whoever stands behind somebody, whose own word goes below.
-        val behind = print.group.guests.getOrNull(guest)?.behind != null
+        // Above whoever stands behind somebody, whose own word goes below. Under the photobomber there is no room.
+        val behind = flaw == Flaw.BOMB || print.group.guests.getOrNull(guest)?.behind != null
         val line = if (behind) max(y - r * 1.12, size) else min(y + r * 1.5, height - size * 0.25)
         pen.words(flaw.word, if (half * 2 < width) x.coerceIn(half, width - half) else width / 2, line, size, RED, "#ffffff", -0.08)
     }

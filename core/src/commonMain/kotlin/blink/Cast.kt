@@ -29,7 +29,7 @@ private val GIGGLER = Slot(null, 0.03, 0.12, 2.2, Call.SERIOUS)
 private val DANCER = Slot(null, 0.02, 0.08, 2.3, Call.FREEZE)
 
 /** The more of them, the higher they have to jump to meet in the air. */
-private fun jumpers(n: Int) = Slot(null, 0.02, 0.0, 0.45 + 0.3 * n, Call.JUMP).let { one -> List(n) { one } }
+private fun jumpers(n: Int) = Slot(null, 0.02, 0.0, 0.6 + 0.35 * n, Call.JUMP).let { one -> List(n) { one } }
 
 /** All kinds of trouble, in no order. */
 private val TROUBLE = listOf(SLEEPY, SLOW, SNEEZER, CHEWER, PICKER, YAWNER, DREAMER, TALKER, TEASER, RUNNER)
@@ -122,12 +122,12 @@ private fun twist(seed: Int, n: Int, special: Special?): Twist? {
     return if (n < 3 || special != null) null else deal(Twist.entries.filter { it != Twist.GHOST }, seed * 5 + 1, ordinary(n) - 1)
 }
 
-/** How much time there is for so many people who need [pokes], in ticks. */
+/** How much time there is for so many people who need [pokes], in ticks. It gets less and less, so that every round ends. */
 private fun time(n: Int, people: Int, pokes: Int): Int =
-    ((2.0 + 0.22 * people + 0.62 * pokes) * maxOf(0.48, 1.5 - 0.085 * n) * SECOND).toInt()
+    ((2.0 + 0.22 * people + 0.62 * pokes) * maxOf(0.48, 1.5 - 0.085 * n) * (1 - 0.015 * (n - 16).coerceIn(0, 35)) * SECOND).toInt()
 
 /** How much of their patience everybody has left. */
-private fun nerves(n: Int) = maxOf(0.8, 2.3 - 0.09 * n)
+private fun nerves(n: Int) = maxOf(0.9, 2.9 - 0.13 * n)
 
 /** The group for picture [n] of a round. Some of them are made of [visitors]. */
 fun cast(seed: Int, n: Int, visitors: List<Int> = emptyList()): Group {

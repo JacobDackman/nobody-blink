@@ -18,6 +18,9 @@ private const val TWICE = 16
 /** Nobody can see something and stop their finger any faster. */
 private const val SIGHT = 14
 
+/** Whoever has just chased a pigeon off a face didn't mean the face. */
+private const val SLIP = 30
+
 /** Something that a finger can hit. */
 sealed interface Target
 data class Someone(val guest: Int) : Target
@@ -25,7 +28,7 @@ data class Pigeon(val guest: Int) : Target
 data object Bomber : Target
 
 /** What a finger did. */
-enum class Touch { NOTHING, POKE, NUDGE, CROSS, SHOO, WIPE, BONK }
+enum class Touch { NOTHING, POKE, NUDGE, WARN, CROSS, SHOO, WIPE, BONK }
 
 /** So often a face with a pie in it has to be wiped. */
 const val WIPES = 4
@@ -35,9 +38,10 @@ class Wings(val guest: Int, val near: Double, val side: Int)
 
 /**
  * Everything that happens in front of the camera until it takes its picture, which it does as soon as everybody looks good.
- * Whoever plays [alone] sometimes meets a stranger. With a friend, that's what the friend is for.
+ * Whoever plays [alone] sometimes meets a stranger. With a friend, that's what the friend is for. In a [gentle] scene the first
+ * poke for nothing is only a warning.
  */
-class Scene(val group: Group, private val patient: Boolean = false, private val alone: Boolean = true) {
+class Scene(val group: Group, private val patient: Boolean = false, private val alone: Boolean = true, private var gentle: Boolean = false) {
     /** Since the group came in. */
     var tick = 0
         private set
@@ -57,6 +61,7 @@ class Scene(val group: Group, private val patient: Boolean = false, private val 
     private val landings = group.landings
     private val shooed = IntArray(landings.size) { NONE }
     private val wiped = IntArray(landings.size)
+    private val cleared = IntArray(size) { NONE }
     private var bombAt = NONE
     private var place = 0
     private var gone = NONE
@@ -105,7 +110,7 @@ class Scene(val group: Group, private val patient: Boolean = false, private val 
             val n = landings.indices.firstOrNull { landings[it].guest == target.guest && shooed[it] == NONE && tick > landings[it].at + FLIGHT / 2 }
             if (n == null) Touch.NOTHING
             else if (group.messy && ++wiped[n] < WIPES) Touch.WIPE
-            else Touch.SHOO.also { shooed[n] = tick }
+            else Touch.SHOO.also { shooed[n] = tick; cleared[target.guest] = tick }
         }
         // Down again, faster than they came.
         Bomber -> if (bomb in SIGHT..BOMB - FALL) Touch.BONK.also { falling = true; bombAt = tick - BOMB + FALL; gone = tick + FALL } else Touch.NOTHING
@@ -142,7 +147,8 @@ class Scene(val group: Group, private val patient: Boolean = false, private val 
             // The first group is for trying things out.
             if (patient) return Touch.NUDGE
             // In the air nobody can be helped, and a finger that hits twice, or before it could see what the first time did, means no harm.
-            if (group.call == Call.JUMP || before != NONE && tick - before < TWICE || poked[g] != NONE && tick - poked[g] < way + SIGHT) return Touch.NUDGE
+            if (group.call == Call.JUMP || before != NONE && tick - before < TWICE || poked[g] != NONE && tick - poked[g] < way + SIGHT || tick - cleared[g] < SLIP) return Touch.NUDGE
+            if (gentle) return Touch.WARN.also { gentle = false }
             cross += g
             poked[g] = tick
             return Touch.CROSS

@@ -189,4 +189,27 @@ class SceneTest {
         val shot = (1..20).firstNotNullOf { scene.step() }
         assertTrue(scene.group.fine(shot))
     }
+
+    @Test
+    fun theFirstPokeForNothingIsOnlyAWarning() {
+        val scene = Scene(cast(3, 0), gentle = true)
+        repeat(60) { scene.step() }
+        scene.touch(Someone(0))
+        repeat(35) { scene.step() }
+        assertEquals(Touch.WARN, scene.touch(Someone(0)))
+        assertNull(scene.group.flaw(0, scene.shot))
+        repeat(35) { scene.step() }
+        assertEquals(Touch.CROSS, scene.touch(Someone(0)))
+    }
+
+    @Test
+    fun whoeverHitsAPigeonTwiceMeansNoHarm() {
+        val scene = Scene((4..8).map { cast(3, it) }.first { it.flock })
+        repeat(120) { scene.step() }
+        scene.touch(Pigeon(0))
+        repeat(8) { scene.step() }
+        assertEquals(Touch.NUDGE, scene.touch(Someone(0)))
+        repeat(40) { scene.step() }
+        assertEquals(Touch.CROSS, scene.touch(Someone(0)))
+    }
 }

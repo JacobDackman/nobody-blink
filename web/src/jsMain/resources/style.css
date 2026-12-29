@@ -19,7 +19,7 @@ h1{top:calc(var(--u)*3);font-size:calc(var(--u)*10.5);line-height:.9;-webkit-tex
 #frame i:nth-child(2){right:3vmin;top:3vmin;border-left:0;border-bottom:0}
 #frame i:nth-child(3){left:3vmin;bottom:3vmin;border-right:0;border-top:0}
 #frame i:nth-child(4){right:3vmin;bottom:3vmin;border-left:0;border-top:0}
-#top{position:fixed;top:4.2vmin;left:0;right:0;display:flex;justify-content:space-between;padding:0 5vmin;font-size:calc(var(--u)*3.8);-webkit-text-stroke-width:calc(var(--u)*.8)}
+#top{position:fixed;top:calc(3vmin + var(--u)*1.3);left:0;right:0;display:flex;justify-content:space-between;padding:0 calc(3vmin + var(--u)*1.7);font-size:calc(var(--u)*3.8);-webkit-text-stroke-width:calc(var(--u)*.8)}
 #film{color:var(--red)}#lost{color:#6d648c}#hearts{display:block;transform-origin:100% 0}#hearts.ouch{animation:ouch .9s}
 @keyframes ouch{0%,100%{scale:1;rotate:0deg}25%{scale:1.8;rotate:-6deg}45%{scale:1.6;rotate:6deg}65%{scale:1.7;rotate:-4deg}}
 #call{top:calc(var(--u)*1.5);font-size:calc(var(--u)*4.6)}
@@ -81,7 +81,7 @@ aside canvas{height:calc(var(--u)*23);width:auto;min-height:0;flex-shrink:1}
 #pips{font-style:normal;font-size:.7em;letter-spacing:.1em;vertical-align:.12em}
 #bomb{position:fixed;right:calc(var(--u)*2);bottom:calc(var(--u)*1.6);font-size:calc(var(--u)*2.1);background:#8f86f2;color:#fff;padding:.5em .8em;transition:opacity .2s;touch-action:none}
 #bomb b{display:inline-grid;place-items:center;min-width:1.5em;height:1.5em;padding:0 .3em;border-radius:.35em;background:#fff;color:var(--ink);font-weight:400;margin-right:.3em}
-#bomb.tired{opacity:.35}
+#bomb.tired{opacity:.35}#bomb.aside{opacity:0}
 #bomb small{display:block;font:700 .72em Figtree}
 #bomb{line-height:1.05;display:flex;align-items:center;text-align:left}
 @media(hover:none){#bomb b{display:none}}

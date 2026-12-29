@@ -127,14 +127,16 @@ const checks = {
   },
 
   async 'poking without looking gets nowhere'(open) {
-    await Promise.all([1, 2, 3].map(async () => {
+    // Once in a while somebody is lucky, so the middle one of five games counts. It was 6 in 65 games, and never more than 10.
+    const far = await Promise.all([1, 2, 3, 4, 5].map(async () => {
       const p = await open()
       await well(p, 1)
       for (let i = 0; i < 400 && await phase(p) !== 'album'; i++) await answer(p, (i) => { for (let k = 0; k < 8; k++) { tap(innerWidth * (0.2 + 0.1 * ((i * 8 + k) % 7)), innerHeight * 0.5); step(15) } }, i)
       const n = await answer(p, () => game().number)
-      if (n > 9) throw new Error(`${n} groups without looking`)
       await p.close()
+      return n
     }))
+    if (far.sort((a, b) => a - b)[2] > 8 || far[4] > 14) throw new Error(`${far} groups without looking`)
   },
 
   async 'a round with nothing but a keyboard'(open) {
@@ -211,6 +213,38 @@ const checks = {
       await answer(p, () => { const q = game().wrong[0]; finger('pointerdown', q.x, q.y); step(3); finger('pointermove', q.to, q.y); step(3); finger('pointerup', q.to, q.y); step(30) })
       same(await missing(), all - 1, 'after they were fetched')
       await p.close()
+    }
+  },
+
+  async 'one stroke makes a whole row jump, and sends a whole flock away'(open) {
+    for (const device of [undefined, devices['iPhone 13']]) {
+      // Along one row and back along the next, in as few steps as a fast hand leaves.
+      const stroke = (p) => answer(p, () => {
+        const rows = []
+        for (const q of game().faces.sort((a, b) => a.y - b.y)) rows.at(-1) && q.y - rows.at(-1)[0].y < q.r * 2 ? rows.at(-1).push(q) : rows.push([q])
+        const way = rows.flatMap((row, n) => row.sort((a, b) => (a.x - b.x) * (n % 2 ? -1 : 1)))
+        finger('pointerdown', way[0].x, way[0].y)
+        for (const q of way) { finger('pointermove', q.x, q.y); step(3) }
+        finger('pointerup', way.at(-1).x, way.at(-1).y)
+        for (let i = 0; i < 60 && phase() === 'pose'; i++) step(1)
+        return phase()
+      })
+      for (const what of ['jump', 'PARK']) {
+        for (let game = 0; ; game++) {
+          if (game > 8) throw new Error('no ' + what)
+          const p = await open('', device)
+          let there = false
+          for (let n = 2; n < 14 && !there; n++) if (await well(p, n) === 'album') break
+          else there = await answer(p, (what) => what === 'jump' ? document.getElementById('call').textContent.startsWith('Jump') : game().special === what, what)
+          if (there) {
+            await answer(p, (n) => step(n), what === 'jump' ? 30 : 130)
+            same(await stroke(p), 'reveal', 'after a stroke, ' + what)
+            await p.close()
+            break
+          }
+          await p.close()
+        }
+      }
     }
   },
 
