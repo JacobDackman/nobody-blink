@@ -12,8 +12,11 @@ const val SURE = 18
 /** With a friend around it looks twice as long, and that's the moment the friend waits for. */
 const val HEED = 36
 
-/** When only the photobomber is in the way, the camera waits no longer than this. Whoever jumps can't wait at all. */
+/** When only the photobomber is in the way, the camera waits no longer than this. */
 const val TRAP = 60
+
+/** However late somebody comes up, there is still so much time to see them and to do something about it. */
+const val CHANCE = 75
 
 /** Two pokes as fast as this were meant as one. */
 private const val TWICE = 16
@@ -40,7 +43,8 @@ const val WIPES = 4
 class Wings(val guest: Int, val near: Double, val side: Int)
 
 /**
- * Everything that happens in front of the camera until it takes its picture, which it does as soon as everybody looks good.
+ * Everything that happens in front of the camera until it takes its picture, which it does as soon as everybody looks good:
+ * from that moment on nobody gets any worse by themselves, and only a friend or a finger can still spoil it.
  * Whoever plays [alone] sometimes meets a stranger. With a friend, that's what the friend is for. In a [gentle] scene the first
  * poke for nothing is only a warning.
  */
@@ -74,6 +78,13 @@ class Scene(val group: Group, private val patient: Boolean = false, private val 
     /** The photobomber was sent away and is on the way down. */
     private var falling = false
 
+    /** It is a friend who has come up, and not a stranger. */
+    var invited = false
+        private set
+
+    /** Everybody has looked good at the same time, and they keep it up until the camera has clicked. */
+    val sure get() = good > 0
+
     /** A finger hit the photobomber before anybody could have seen them. */
     private var early = false
 
@@ -95,8 +106,10 @@ class Scene(val group: Group, private val patient: Boolean = false, private val 
     /** All pigeons in the air or on somebody. */
     val wings get() = landings.withIndex().mapNotNull { (n, l) ->
         val side = if ((n + group.shift) % 2 == 0) -1 else 1
+        // Whoever hasn't sat down yet goes back to where they came from.
+        val back = if (shooed[n] < l.at + FLIGHT) side else -side
         if (shooed[n] == NONE) ease((tick - l.at).toDouble(), 0.0, FLIGHT.toDouble()).takeIf { it > 0 }?.let { Wings(l.guest, it, side) }
-        else ease((tick - shooed[n]).toDouble(), 0.0, FLIGHT.toDouble()).takeIf { it < 1 }?.let { Wings(l.guest, 1 - it, -side) }
+        else ease((tick - shooed[n]).toDouble(), 0.0, FLIGHT.toDouble()).takeIf { it < 1 }?.let { Wings(l.guest, 1 - it, back) }
     }
 
     /** How much of the pie is left in the face of [guest], from 1 to 0. */
@@ -116,10 +129,15 @@ class Scene(val group: Group, private val patient: Boolean = false, private val 
             val n = landings.indices.firstOrNull { landings[it].guest == target.guest && shooed[it] == NONE && tick > landings[it].at + FLIGHT / 2 }
             if (n == null) Touch.NOTHING
             else if (group.messy && ++wiped[n] < WIPES) Touch.WIPE
-            else Touch.SHOO.also { shooed[n] = tick; cleared[target.guest] = tick }
+            else Touch.SHOO.also { shoo(n); cleared[target.guest] = tick }
         }
         // Down again, faster than they came.
         Bomber -> if (bomb in SIGHT..BOMB - FALL) Touch.BONK.also { bonk() } else Touch.NOTHING.also { if (bomb in 1 until SIGHT) early = true }
+    }
+
+    /** One that is still on its way turns around where it is. */
+    private fun shoo(n: Int) {
+        shooed[n] = minOf(tick, tick - (landings[n].at + FLIGHT - tick))
     }
 
     private fun bonk() {
@@ -186,17 +204,32 @@ class Scene(val group: Group, private val patient: Boolean = false, private val 
         bombs--
         bombAt = tick
         falling = false
+        invited = true
         place = at
         gone = tick + BOMB
+        linger()
         return true
+    }
+
+    private fun linger() {
+        if (due != Int.MAX_VALUE) due = maxOf(due, tick + CHANCE)
+    }
+
+    /** All of them hold their breath, except those who have been poked for nothing. */
+    private fun hold() {
+        for (g in poked.indices) if (g !in cross && group.flaw(g, shot) != null) poked[g]++
+        for (n in landings.indices) if (shooed[n] == NONE && tick >= landings[n].at) shoo(n)
     }
 
     /** The next tick. Gives back the picture, once there is one. */
     fun step(): Shot? {
         tick++
-        if (alone && tick in group.entrances && bomb == 0) {
+        if (sure) hold()
+        if (alone && !sure && tick in group.entrances && bomb == 0) {
             bombAt = tick
             falling = false
+            invited = false
+            linger()
             // On one of the sides, where nobody is hidden for long.
             place = if ((group.shift + tick) % 2 == 0) 0 else PLACES - 1
         }
@@ -207,7 +240,7 @@ class Scene(val group: Group, private val patient: Boolean = false, private val 
         trap = if (good > 0 && now.bombed && !falling) trap + 1 else 0
         // What a code can keep.
         if (due == Int.MAX_VALUE && tick > (1 shl Round.TICK_BITS) / 2) tick = 0
-        return if (good >= (if (alone || group.call == Call.JUMP) SURE else HEED) && now.bomb == 0 || trap >= if (group.call == Call.JUMP) SURE else TRAP) now else if (tick >= due && !falling) group.shoot(now) else null
+        return if (good >= (if (alone) SURE else HEED) && now.bomb == 0 || trap >= TRAP) now else if (tick >= due && !falling) group.shoot(now) else null
     }
 
     private companion object {

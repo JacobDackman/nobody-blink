@@ -14,6 +14,10 @@ private const val MOST_TICKS = 5.0
 
 /** After so many frames in a row that went wrong, the page goes back to its title. */
 private const val MOST_TROUBLE = 30
+
+/** A panel for the staff closes by itself after so many milliseconds. */
+private const val MOST_WAIT = 60_000
+private val PANELS = setOf("staff", "ask")
 private val KEYS = setOf("Space", "Enter")
 private val ARROWS = mapOf("ArrowLeft" to -1, "ArrowRight" to 1)
 
@@ -49,27 +53,33 @@ fun main() {
     }
     fun click(id: String, then: () -> Unit) = find(id).addEventListener("click", { then() })
     // A finger that is still busy with the last picture means none of these.
-    fun next() = if (screen.swaps) game.swap() else game.home()
+    fun next() = if (screen.album.swaps) game.swap() else game.home()
     click("again") { if (game.since > Game.READY) next() }
-    click("another") { if (game.since > Game.READY) { game.another(); screen.become() } }
+    click("another") { if (game.since > Game.READY) { game.another(); screen.album.become() } }
     click("large") { document.body!!.removeAttribute("data-page") }
     click("mute") { sound.muted = !sound.muted; document.body!!.classList.toggle("muted", sound.muted) }
     document.body!!.classList.toggle("muted", sound.muted)
     click("save") {
         if (game.since > Game.READY) {
-            keep(screen.mine(), "nobody-blink.png", "I had one job: nobody blinks. $HOME")
+            keep(screen.album.mine(), "nobody-blink.png", "I had one job: nobody blinks. $HOME")
             screen.say("save", "Here you are!")
             window.setTimeout({ screen.say("save", "Save pictures") }, 2500)
         }
     }
     staff(game, book, screen)
-    Round.decode(window.location.hash.drop(1))?.let { screen.theirs(it) }
-    fun open() = document.body!!.hasAttribute("data-page")
+    Round.decode(window.location.hash.drop(1))?.let(screen.album::theirs)
+    fun page() = document.body!!.getAttribute("data-page")
+    fun open() = page() != null
+
+    // Whatever anybody does, somebody is there.
+    var busy = 0.0
+    for (what in listOf("pointerdown", "keydown")) window.addEventListener(what, { game.stir(); busy = window.performance.now() }, true)
 
     // Fingers and mice poke directly. Everybody has a key, too, and arrows and gamepads go from one to the next.
     fun onButton(target: Any?) = (target as? Element)?.closest("button") != null
     window.addEventListener("keydown", {
         it as KeyboardEvent
+        if (it.code == "Escape" && page() == "large") document.body!!.removeAttribute("data-page")
         if (it.repeat || open()) return@addEventListener
         if (it.code == BOMB_KEY) return@addEventListener game.bomb(if (game.fingers) PLACE.getValue(BOMB_KEY) else Random.nextInt(PLACES))
         // Whoever began with a finger goes on with it, and every key is the friend's. Combined with others, keys mean something else.
@@ -133,8 +143,12 @@ fun main() {
             val bomb = pressed(1)
             if (bomb && !other && !open()) leaning(1).let { if (it == 0) game.bomb() else game.bomb(2 + 2 * it) }
             other = bomb
+            // The staff has left.
+            if (page() in PANELS && now - busy > MOST_WAIT) document.body!!.removeAttribute("data-page")
             while (owed >= 1) {
                 owed--
+                // Behind a page that covers everything, nothing goes on.
+                if (open() && page() != "large") continue
                 game.tick()
                 if (!game.demo && game.phase == Phase.POSE) {
                     val tick = game.scene.tick

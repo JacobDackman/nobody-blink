@@ -42,9 +42,9 @@ fun total(prints: List<Print>): Int {
 class Round(
     val seed: Int,
     val visitors: List<Int>,
-    /** One star for every good face, two in a perfect picture. */
+    /** All stars, with those for fast pictures and for several in a row. */
     val score: Int,
-    /** The last perfect ones, by number. */
+    /** The best of the perfect ones, by number. */
     val kept: List<Pair<Int, Shot>>,
     /** The picture with the worst face of all. None if there was no such thing. */
     val blooper: Pair<Int, Shot>?,
@@ -108,10 +108,13 @@ class Round(
         /** So many perfect pictures go on the last page. */
         const val KEPT = 6
 
+        /** The ones worth looking at: a ghost, something special, and then those with the most stars. */
+        private val BEST = compareBy<Print>({ !it.haunted }, { it.group.special == null }, { -it.stars })
+
         fun of(seed: Int, visitors: List<Int>, prints: List<Print>, me: Int, event: String = "", team: Shirt? = null): Round {
             val good = prints.filter { it.perfect }
             val worst = prints.filter { it.worst != null }.minByOrNull { it.flaws[it.worst!!]!!.ordinal }
-            return Round(seed, visitors, total(prints), good.takeLast(KEPT).map { it.number to it.shot }, worst?.let { it.number to it.shot }, me, short(event), team)
+            return Round(seed, visitors, total(prints), good.sortedWith(BEST).take(KEPT).sortedBy { it.number }.map { it.number to it.shot }, worst?.let { it.number to it.shot }, me, short(event), team)
         }
 
         /** Reads a round back. Null if the text isn't one, or was damaged on the way. */

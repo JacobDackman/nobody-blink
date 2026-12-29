@@ -2,8 +2,10 @@
 //   ./gradlew :web:booth
 // or, for a page in another folder:
 //   node web/check/booth.cjs <folder> [words in the name of a check]
+// Playwright is found next to this project or among the global packages: npm install -g playwright && npx playwright install chromium
 // Every page gets a clock that moves only when told, so a whole round takes a few seconds and a page that hangs is noticed.
-const { chromium, devices } = require('playwright')
+const { execSync } = require('child_process')
+const { chromium, devices } = (() => { try { return require('playwright') } catch { return require(execSync('npm root -g').toString().trim() + '/playwright') } })()
 const { createServer } = require('http')
 const { readFileSync, existsSync } = require('fs')
 const { join, extname } = require('path')
@@ -197,23 +199,30 @@ const checks = {
     same(await answer(p, () => game().bomb), 0, 'after a shortcut')
   },
 
-  async 'a friend who ruins a picture gets the point, and nobody loses a heart'(open) {
+  async 'a friend in the picture gets the point, and only faces that are wrong cost a heart'(open) {
     const p = await open()
     await well(p, 2)
     same(await answer(p, () => lost()), 0, 'hearts lost before')
-    // The player does their best and has touched something, and the friend comes up at the last moment, again and again.
-    same(await answer(p, () => {
-      step(35); const q = game().wrong[0]; tap(q.x, q.y)
-      for (let i = 0; i < 900 && phase() === 'pose'; i++) { if (game().left < 40 && !game().bomb) key('KeyK', 'k'); step(1) }
-      return phase()
-    }), 'reveal', 'time is up')
+    // Everybody is ready, and then the friend comes up and stays.
+    const ready = () => answer(p, () => {
+      step(35)
+      for (let i = 0; i < 90 && phase() === 'pose' && game().wrong.length; i++) { help(); for (let k = 0; k < 6 && game().wrong.length; k++) step(1) }
+      return phase() + game().wrong.length
+    })
+    same(await ready(), 'pose0', 'everybody is ready')
+    same(await answer(p, () => { key('KeyK', 'k'); for (let i = 0; i < 90 && phase() === 'pose'; i++) step(1); return phase() }), 'reveal', 'the camera waits no longer')
     await answer(p, () => step(130))
     same(await text(p, 'verdict'), '★ 5 for your friend!', 'the verdict')
     same(await text(p, 'friend'), 'Ruined: 1 = ★ 5', 'on the button')
     same(await answer(p, () => lost()), 0, 'hearts lost')
-    // Without the friend, the same costs one.
-    await answer(p, () => { for (let i = 0; i < 300 && phase() !== 'pose'; i++) step(1); step(35); const q = game().wrong[0]; if (q) tap(q.x, q.y); for (let i = 0; i < 900 && phase() === 'pose'; i++) step(1); step(5) })
-    same(await answer(p, () => lost()), 1, 'hearts lost without a friend')
+    // One key at the start of a picture helps nobody: whoever does nothing loses a heart, and a friend who has gone gets nothing.
+    const nothing = (when) => answer(p, (when) => { for (let i = 0; i < 300 && phase() !== 'pose'; i++) step(1); step(35); tap(2, innerHeight * 0.4); for (let i = 0; i < 1200 && phase() === 'pose'; i++) { if (when === 'early' ? i === 5 : game().left < 20 && !game().bomb) key('KeyK', 'k'); step(1) } step(130) }, when)
+    await nothing('early')
+    same(await answer(p, () => lost()) + await text(p, 'friend'), '1Ruined: 1 = ★ 5', 'after a friend who came too early')
+    // Whoever is in the picture gets something, but the faces were wrong anyway.
+    await nothing('late')
+    same(await answer(p, () => lost()) + await text(p, 'friend'), '2Ruined: 2 = ★ 10', 'after a friend who came late')
+    same(await text(p, 'fast'), '★ 5 for your friend!', 'the smaller verdict')
   },
 
   async 'whatever a friend hits, the album stays, and then the two swap places'(open) {
@@ -240,7 +249,10 @@ const checks = {
     await answer(p, () => step(5))
     same(await text(p, 'goal'), "You're ahead!", 'later')
     await idle(p)
-    if (!/^You win, \d+ to \d+(, photobombs and all)?!$/.test(await text(p, 'bombs'))) throw new Error('the verdict: ' + await text(p, 'bombs'))
+    same(await text(p, 'score'), 'You win!', 'the verdict')
+    const [mine, theirs] = (await text(p, 'rank')).split(' to ').map(Number)
+    if (!(mine > theirs) || !/^\d+ stars?, and \d+ for photobombs$/.test(await text(p, 'bombs'))) throw new Error('the numbers: ' + await text(p, 'rank') + ', ' + await text(p, 'bombs'))
+    same(await text(p, 'again'), 'Rematch!', 'the button')
     await answer(p, () => step(100))
     await p.locator('#again').click({ noWaitAfter: true })
     await answer(p, () => step(5))
@@ -372,8 +384,13 @@ const checks = {
     // The last page stays for a minute.
     await answer(p, () => { for (let i = 0; i < 50; i++) step(10) })
     same(await phase(p), 'album', 'a few seconds after the end')
-    for (let i = 0; i < 6; i++) await answer(p, () => { for (let i = 0; i < 65; i++) step(10) })
-    same(await phase(p), 'title', 'a minute after the last touch')
+    for (let i = 0; i < 4; i++) await answer(p, () => { for (let i = 0; i < 65; i++) step(10) })
+    // Somebody is still there and looks at a picture, so the minute starts again.
+    await p.locator('#prints figure').first().click({ noWaitAfter: true })
+    for (let i = 0; i < 4; i++) await answer(p, () => { for (let i = 0; i < 65; i++) step(10) })
+    same(await phase(p) + await seen(p, 'large'), 'albumtrue', 'less than a minute after the last touch')
+    for (let i = 0; i < 2; i++) await answer(p, () => { for (let i = 0; i < 65; i++) step(10) })
+    same(await phase(p) + await seen(p, 'large'), 'titlefalse', 'a minute after the last touch, and the picture is gone, too')
     for (let i = 0; i < 6; i++) await answer(p, () => { for (let i = 0; i < 50; i++) step(10) })
     same(await phase(p), 'title', 'and a while later')
   },
@@ -478,7 +495,11 @@ const checks = {
     await well(p, 1)
     await idle(p)
     await answer(p, () => { step(90); document.getElementById('again').click(); step(5) })
+    const hold = async () => { await p.locator('#gear').hover(); await p.mouse.down(); await wait(1200); await p.mouse.up() }
+    // Visitors poke everything.
     await p.locator('#gear').click({ noWaitAfter: true })
+    same(await seen(p, 'staff'), false, 'the panel after a tap')
+    await hold()
     await p.fill('#staff-event', 'Test Finals')
     await p.locator('[data-shirt=GREEN]').click({ noWaitAfter: true })
     await p.fill('#staff-lock', '1234')
@@ -492,11 +513,13 @@ const checks = {
     same(await answer(p, () => localStorage.getItem('blink.team')), 'GREEN', 'the shirts')
     p.on('dialog', (d) => d.accept())
     for (const [word, open] of [['wrong', false], ['1234', true]]) {
-      await p.locator('#gear').click({ noWaitAfter: true })
+      await hold()
       same(await seen(p, 'staff'), false, 'before the password')
       await p.fill('#ask-key', word)
-      await p.locator('#ask-open').click({ noWaitAfter: true })
+      await p.keyboard.press('Enter')
       same(await seen(p, 'staff'), open, 'with ' + word)
+      if (!open) await p.keyboard.press('Escape')
+      same(await seen(p, 'ask'), false, 'the question after ' + word)
     }
     await p.locator('#staff-crowd').click({ noWaitAfter: true })
     same(await seen(p, 'crowd'), true, 'everybody who came')
@@ -504,6 +527,57 @@ const checks = {
     await p.locator('#staff-clear').click({ noWaitAfter: true })
     await wait(100)
     if (!(await text(p, 'staff-count')).startsWith('Today: 0. In all: 0.')) throw new Error(await text(p, 'staff-count'))
+    same(await p.locator('#staff-crowd').isDisabled(), true, 'a picture of nobody')
+    // Somebody has called the staff away.
+    for (let i = 0; i < 8; i++) await answer(p, () => { for (let i = 0; i < 50; i++) step(10) })
+    same(await seen(p, 'staff'), false, 'the panel after a minute')
+  },
+
+  async 'a finger on the shirt of the stranger sends them away, wherever they stand'(open) {
+    for (let game = 0, seen = 0; seen < 2; game++) {
+      if (game > 9) throw new Error('no stranger on the right')
+      const p = await open()
+      for (let n = 3; n < 13 && await well(p, n) !== 'album'; n++) {
+        const at = await answer(p, () => {
+          for (let i = 0; i < 260 && phase() === 'pose' && game().bomb < 24; i++) step(1)
+          const q = game().wrong.find((w) => w.flaw === 'photobomb!')
+          return phase() === 'pose' && q && q.x > innerWidth * 0.7 ? [q.x, innerHeight - 50] : null
+        })
+        if (!at) continue
+        await p.mouse.click(...at)
+        await answer(p, () => step(16))
+        same(await answer(p, () => game().bomb), 0, 'after a click on the shirt')
+        same(await text(p, 'friend'), 'Friend? Ruin it!', 'and no friend has come up')
+        seen++
+        break
+      }
+      await p.close()
+    }
+  },
+
+  async 'a key in every picture saves nobody who never looks'(open) {
+    const all = await Promise.all([1, 2, 3].map(async () => {
+      const p = await open()
+      await well(p, 1)
+      for (let i = 0; i < 400 && await phase(p) !== 'album'; i++) await answer(p, (i) => { for (let k = 0; k < 8; k++) { if (k % 4 === 0) key('KeyG', 'g'); tap(innerWidth * (0.2 + 0.1 * ((i * 8 + k) % 7)), innerHeight * 0.5); step(15) } }, i)
+      const far = await answer(p, () => game().number)
+      await p.close()
+      return far
+    }))
+    if (all.sort((a, b) => a - b)[1] > 15) throw new Error(all + ' groups with one hand on the keyboard')
+  },
+
+  async 'once many have come, the title shows them all'(open) {
+    const p = await open()
+    await well(p, 1)
+    await idle(p)
+    // The same round, taken by a lot of people.
+    await answer(p, () => { step(100); const all = []; for (let i = 0; i < 25; i++) { document.getElementById('another').click(); all.push(localStorage.getItem('blink.book').split('\n').pop()) } localStorage.setItem('blink.book', all.join('\n')); window.dispatchEvent(new StorageEvent('storage', { key: 'blink.book' })); document.getElementById('again').click(); step(5) })
+    const there = () => answer(p, () => document.body.classList.contains('parade'))
+    for (let i = 0; i < 40 && !await there(); i++) await answer(p, () => { for (let i = 0; i < 60 && !document.body.classList.contains('parade'); i++) step(10) })
+    same(await there(), true, 'everybody')
+    await answer(p, () => { tap(600, 300); step(5) })
+    same(await there() + await phase(p), 'falsetitle', 'after a tap')
   },
 
   async 'a browser that keeps nothing and has no sound still plays'(open) {

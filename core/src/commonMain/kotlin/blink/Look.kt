@@ -54,8 +54,7 @@ fun look(seed: Int, size: Size? = null, shirt: Shirt? = null): Look {
     val shape = when (size) {
         Size.SMALL -> Shape.BALL
         Size.TALL -> Shape.BEAN
-        Size.MIDDLE -> rng.pick(listOf(Shape.DROP, Shape.BLOCK, Shape.PEAK))
-        null -> rng.pick(Shape.entries)
+        else -> rng.pick(Shape.entries)
     }
     val height = when (shape) {
         Shape.BALL -> rng.between(138.0, 158.0)

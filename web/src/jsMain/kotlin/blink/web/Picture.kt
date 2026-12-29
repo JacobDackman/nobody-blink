@@ -41,6 +41,9 @@ class Photo(val print: Print, val width: Double, val height: Double, private val
     private var left = 0.0
     private var right = width
 
+    /** Only one face can be seen, so nothing else needs room. */
+    private var close = false
+
     /** Moves the pen so that [aim] fills the picture. */
     fun aim(pen: Pen, aim: Aim, w: Double = width, h: Double = height) {
         val (x, y, r) = spot(aim.guest)
@@ -56,6 +59,7 @@ class Photo(val print: Print, val width: Double, val height: Double, private val
         low = ay + h * 0.54 / big
         left = ax - w / 2 / big
         right = ax + w / 2 / big
+        close = k > 0.5
     }
 
     /** A picture of people with nobody in it. */
@@ -73,17 +77,38 @@ class Photo(val print: Print, val width: Double, val height: Double, private val
         }
         val (at, y, r) = spot(guest)
         // Whoever never came in stands half outside.
-        val x = if (flaw == Flaw.LATE) within(at, r * 1.2, width - r * 1.2) else at
+        val x = if (flaw == Flaw.LATE) within(at, r * 0.55, width - r * 0.55) else at
         pen.ring(x, y, r, part, guest * 1.7, RED)
-        // One word is enough for all who stand there together.
-        if (part <= 0.7 || flaw == Flaw.LATE && (0 until guest).any { print.flaws[it] == flaw && abs(spot(it).first - at) < r * 2.5 }) return
-        val size = r * minOf(0.62, 4.6 / flaw.word.length)
-        val half = flaw.word.length * size * 0.28
-        // Above whoever stands behind somebody, whose own word goes below. Under the photobomber there is no room.
-        val behind = flaw == Flaw.BOMB || print.group.guests.getOrNull(guest)?.behind != null
-        // Through the camera there are words above and below.
-        val line = if (behind) max(y - r * 1.12, high + (low - high) * if (seen) 0.27 else 0.2) else min(y + r * 1.5, low - max(size * 0.4, if (seen) (low - high) * 0.23 else 0.0))
-        pen.words(flaw.word, if (half * 2 < right - left) x.coerceIn(left + half, right - half) else (left + right) / 2, line, size, RED, "#ffffff", -0.08)
+        if (part > 0.7) words(if (close) listOf(guest) else print.flaws.indices.toList())[guest]?.let { pen.words(flaw.word, it.x, it.y, it.size, RED, "#ffffff", -0.08) }
+    }
+
+    private class Word(val x: Double, val y: Double, val half: Double, val size: Double) {
+        fun meets(o: Word) = abs(x - o.x) < half + o.half && abs(y - o.y) < (size + o.size) * 0.48
+    }
+
+    /** Where the words for these [guests] go. The funniest has the first choice, and the others keep out of the way. */
+    private fun words(guests: List<Int>): Map<Int, Word> {
+        val all = mutableMapOf<Int, Word>()
+        // The first one always has room.
+        for (g in guests.filter { print.flaws[it] != null }.sortedBy { print.flaws[it]!!.ordinal }) {
+            val flaw = print.flaws[g]!!
+            val (x, y, r) = spot(g)
+            // One word is enough for all who stand there together.
+            if (flaw == Flaw.LATE && all.keys.any { print.flaws[it] == flaw && abs(spot(it).first - x) < r * 2.5 }) continue
+            val size = min(r * minOf(0.62, 4.6 / flaw.word.length), (right - left) * 0.9 / (flaw.word.length * 0.56))
+            val half = flaw.word.length * size * 0.28
+            // Through the camera there are words above and below.
+            val top = high + (low - high) * if (seen) 0.27 else 0.2
+            val bottom = low - max(size * 0.4, if (seen) (low - high) * 0.23 else 0.0)
+            // Above whoever stands behind somebody, whose own word goes below. Under the photobomber there is no room.
+            val behind = flaw == Flaw.BOMB || print.group.guests.getOrNull(g)?.behind != null
+            val line = if (behind) max(y - r * 1.12, top) else min(y + r * 1.5, bottom)
+            val words = listOf(0.0, 1.0, -1.0, 2.0, -2.0).map { Word(within(x, left + half, right - half), line + it * size, half, size) }
+            // The photobomber makes a face that nothing may cover.
+            val star = print.faces.takeIf { it != g && print.shot.bombed }?.let { b -> spot(b).let { (bx, by, br) -> Word(bx, by + br * 0.35, br * 0.8, br * 1.5) } }
+            words.firstOrNull { w -> w.y in top..bottom + size * 0.1 && all.values.none(w::meets) && star?.let(w::meets) != true }?.let { all[g] = it }
+        }
+        return all
     }
 }
 
@@ -154,13 +179,13 @@ fun hero(round: Round, width: Double, height: Double): HTMLCanvasElement {
     val shape = kotlinx.browser.window.let { it.innerWidth.toDouble() / it.innerHeight }
     val photo = if (near) Photo(print, max(width, height * shape), max(height, width / shape), framed = true) else Photo(print, width, height)
     pen.fill(print.wall) { rect(0.0, 0.0, width, height) }
-    if (near) photo.aim(pen, Aim(worst!!, 1.0, 0.25, 1.0), width, height)
+    if (near) photo.aim(pen, Aim(worst, 1.0, 0.25, 1.0), width, height)
     pen.drawImage(photo.image, 0.0, 0.0)
     if (worst != null) photo.mark(pen, worst, 1.0)
     return c
 }
 
-/** What a player takes home: the worst face of all, large, and the six best pictures. */
+/** What a player takes home: the worst face of all, large, the six best pictures, and themselves. */
 fun poster(round: Round): HTMLCanvasElement {
     val w = 1080.0
     val h = 1350.0
@@ -181,7 +206,10 @@ fun poster(round: Round): HTMLCanvasElement {
         pen.card(Photo(print, 296.0, 166.0), x, y, if (n % 2 == 0) -0.02 else 0.022)
         pen.star(x + 140, y - 76, 24.0, 0.2)
     }
-    pen.words("★ ${round.score}", 70.0, 1312.0, 54.0, GOLD, INK, align = CanvasTextAlign.LEFT)
+    // Whoever took them stands in the corner, and is the reason to keep the picture.
+    val me = look(round.me).copy(number = number(round.me))
+    pen.at(138.0, 1336.0, min(236 / (me.height + 40), 200 / (me.base * 2.4))) { figure(me, act(Manner(null, 0.0, 0.1, 9.0, 0.3), 3.0, 1.0), null) }
+    pen.words("★ ${round.score}", w - 64, 1262.0, 62.0, GOLD, INK, align = CanvasTextAlign.RIGHT)
     val by = "Taken by ${name(round.me)}" + if (round.event.isEmpty()) "" else ", ${round.event}"
     pen.fillStyle = INK
     pen.font = "700 30px Figtree"
@@ -196,20 +224,22 @@ fun crowd(people: List<Int>, event: String, width: Double, height: Double): HTML
     val pen = c.pen()
     pen.room(5, width, height)
     if (people.isEmpty()) return c
-    val aspect = width / (height * 0.72)
-    val rows = max(1, ceil(sqrt(people.size / aspect * 0.72)).toInt())
+    val title = event.ifEmpty { "Everybody today" }
+    val letters = min(height * 0.085, width * 0.88 / (title.length * 0.54))
+    fun size(rows: Int) = min(width * 0.94 / (ceil(people.size.toDouble() / rows) * 142 + 70), (height * 0.85 - letters * 1.7) / (rows * 104.0 + 230))
+    // As many rows as make everybody as large as possible.
+    val rows = (1..people.size).maxBy(::size)
+    val scale = size(rows)
     // The tall ones at the back, and the newest in front.
     val lines = List(rows) { r -> people.sortedBy { look(it).height }.let { it.subList(it.size * r / rows, it.size * (r + 1) / rows) } }
-    val longest = lines.maxOf { it.size }
-    val scale = min(width * 0.94 / (longest * 142.0 + 70), height * 0.76 / (rows * 104.0 + 230))
     for (r in rows - 1 downTo 0) {
         val line = lines[r]
         for ((i, seed) in line.withIndex()) {
             val face = act(Manner(null, 0.2, 0.3, 1.4, Rng(seed).unit()), 5.0, if (Rng(seed + 5).unit() < 0.16) 2.7 else 1.2)
             val x = width / 2 + (i - (line.size - 1) / 2.0 + if (r % 2 == 1) 0.25 else -0.25) * 142 * scale
-            pen.at(x, height * 0.9 - r * 104 * scale, scale) { figure(look(seed), face, null) }
+            pen.at(x, height * 0.88 - r * 104 * scale, scale) { figure(look(seed), face, null) }
         }
     }
-    pen.words(event.ifEmpty { "Everybody today" }, width / 2, height * 0.115, height * 0.085, "#ffffff", INK, -0.015)
+    pen.words(title, width / 2, height * 0.03 + letters, letters, "#ffffff", INK, -0.015)
     return c
 }

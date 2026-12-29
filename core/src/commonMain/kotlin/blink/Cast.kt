@@ -83,22 +83,31 @@ private val PACK = Special.entries - Special.FINALE
 private fun special(seed: Int, n: Int): Special? {
     if (n == FILM - 1) return Special.FINALE
     if (n < 4 || n % 3 == 0) return null
-    val k = before(n)
-    if (k >= PACK.size) return deal(PACK, seed * 7 + 3, k)
     val rng = Rng(seed * 13 + 1)
-    return List(PACK.size) { deal(PACK, seed * 7 + 3, it) }.filter { it != Special.REUNION && it != Special.TROPHY }.toMutableList()
-        .also { it.add(rng.below(2), Special.REUNION); it.add(2 + rng.below(2), Special.TROPHY) }[k]
+    val first = pack(PACK, seed * 7 + 3, 0).filter { it != Special.REUNION && it != Special.TROPHY }.toMutableList()
+    first.add(rng.below(2), Special.REUNION)
+    first.add(2 + rng.below(2), Special.TROPHY)
+    return deal(first, seed * 7 + 3, before(n))
 }
 
 /** How many of them came before this one. */
 private fun before(n: Int) = (n - 4) / 3 * 2 + (n - 4) % 3
 
-/** The [n]th card of a pack that is shuffled again each time all of them have been dealt. */
-private fun <T> deal(pack: List<T>, seed: Int, n: Int): T {
-    val rest = pack.toMutableList()
-    val shuffle = Rng(seed xor (n / pack.size * 7919 + 77))
-    repeat(n % pack.size) { rest -= shuffle.pick(rest) }
-    return shuffle.pick(rest)
+/** All the [cards] in the order they come in for the [round]th time. */
+private fun <T> pack(cards: List<T>, seed: Int, round: Int): List<T> {
+    val rest = cards.toMutableList()
+    val shuffle = Rng(seed xor (round * 7919 + 77))
+    return List(cards.size) { shuffle.pick(rest).also { rest -= it } }
+}
+
+/** The [n]th card. The [first] pack is in order already, and then it is shuffled again each time all of them have been dealt. Nothing comes twice in a row. */
+private fun <T> deal(first: List<T>, seed: Int, n: Int): T {
+    var order = first
+    for (round in 1..n / first.size) {
+        val next = pack(first, seed, round)
+        order = if (next[0] == order.last()) listOf(next[1], next[0]) + next.drop(2) else next
+    }
+    return order[n % first.size]
 }
 
 val Group.giant get() = special == Special.NURSERY
@@ -126,7 +135,7 @@ private fun slots(seed: Int, n: Int, special: Special?): List<Slot> {
     val late = (n - 5).coerceAtLeast(0)
     fun some(slot: Slot) = List(if (n == 1) 3 else minOf(4 + late / 4, 6)) { slot }
     return when (special) {
-        Special.NURSERY -> listOf(deal(LARGE, seed * 3 + 2, before(n) / PACK.size))
+        Special.NURSERY -> listOf(deal(pack(LARGE, seed * 3 + 2, 0), seed * 3 + 2, before(n) / PACK.size))
         Special.WALLFLOWERS -> List(minOf(3 + n / 7, 4)) { SHY }
         Special.PARK -> List(5) { EASY }
         Special.PIES -> List(minOf(3 + n / 8, 4)) { EASY }
@@ -153,11 +162,9 @@ private val PLAIN = setOf(Kind.NAP, Kind.SILLY, Kind.SERIOUS)
 
 /** What the group is about, if it isn't special. The first of them is the second picture, where somebody finds out what the words on top are for. */
 private fun kind(seed: Int, n: Int): Kind {
-    val k = ordinary(n)
-    if (k >= Kind.entries.size) return deal(Kind.entries, seed, k)
-    val order = Kind.entries.indices.map { deal(Kind.entries, seed, it) }
+    val order = pack(Kind.entries, seed, 0)
     val first = order.first { it in PLAIN }
-    return (listOf(first) + (order - first))[k]
+    return deal(listOf(first) + (order - first), seed, ordinary(n))
 }
 
 private val SAME = setOf(Call.SILLY, Call.NAP, Call.SERIOUS, Call.FREEZE, Call.LIFT)
@@ -172,7 +179,8 @@ private fun twist(seed: Int, n: Int, special: Special?): Twist? {
     if (special == Special.REUNION) return if (Rng(seed + n * 53).unit() < 0.5) Twist.GHOST else null
     if (n < 3 || special != null) return null
     val one = ordinary(n) - 1
-    fun plan(k: Int) = deal(TWISTS, seed * 5 + 1, k)
+    val first = pack(TWISTS, seed * 5 + 1, 0)
+    fun plan(k: Int) = deal(first, seed * 5 + 1, k)
     // Nobody finds somebody who hides in the dark, so the light goes out in another group nearby.
     val near = (one / TWISTS.size * TWISTS.size).let { it until it + TWISTS.size }
     fun hides(k: Int) = kind(seed, 3 * k + 3) == Kind.HIDE
@@ -183,19 +191,22 @@ private fun twist(seed: Int, n: Int, special: Special?): Twist? {
 
 /** How much time there is for so many people who need [pokes], in ticks. It gets less and less. */
 private fun time(n: Int, people: Int, pokes: Int) =
-    ((2.0 + 0.22 * people + 0.62 * pokes) * maxOf(0.42, 1.5 - 0.08 * n) * SECOND)
+    ((2.0 + 0.22 * people + 0.62 * pokes) * maxOf(0.36, 1.5 - 0.08 * n) * SECOND)
 
 /**
  * Some kinds of groups are harder than others, as the simulated hands in `lab` found out. These numbers make them alike. Null is for hide and seek.
  * A spy keeps more time than the hands would need: they know at once who it is, and people have to look.
  */
-private val PACE = mapOf(null to 1.25, Call.JUMP to 1.35, Call.NAP to 1.2, Call.FREEZE to 1.1, Call.SERIOUS to 1.1, Call.SILLY to 1.05)
+private val PACE = mapOf(null to 1.4, Call.JUMP to 1.35, Call.NAP to 1.2, Call.FREEZE to 1.1, Call.SERIOUS to 1.1, Call.SILLY to 1.05)
 private val SPECIAL_PACE = mapOf(
     Special.REUNION to 1.05, Special.NURSERY to 0.6, Special.WALLFLOWERS to 1.15, Special.PARK to 0.65,
-    Special.SPY to 0.8, Special.PIES to 1.2, Special.TROPHY to 0.6, Special.FINALE to 1.55,
+    Special.SPY to 0.8, Special.PIES to 1.45, Special.TROPHY to 0.6, Special.FINALE to 1.4,
 )
 
-/** Nobody can look, decide and poke in less, however good they are. */
+/** Nobody can look and decide in less, however good they are, and then every poke takes a moment, and fetching somebody takes longer. */
+private const val LOOK = 1.3 * SECOND
+private const val STROKE = 0.28 * SECOND
+private const val FETCH = 0.6 * SECOND
 private const val LEAST = 2.0 * SECOND
 
 /** The nerves of the first three groups are better than this. */
@@ -219,8 +230,9 @@ fun cast(seed: Int, n: Int, visitors: List<Int> = emptyList(), team: Shirt? = nu
     val pokes = guests.sumOf { if (it.ready) 0 else it.need }
     // Whoever has to be fetched or wiped takes longer.
     val work = when (special) { Special.PARK -> guests.size; Special.PIES -> guests.size * 2; Special.SPY -> 3; else -> pokes }
-    val pace = if (special == null) (PACE[people.last().let { if (people.any { g -> g.behind != null }) null else it.who.call }] ?: 1.0).let { it * (1 + 0.045 * (n - 10).coerceIn(0, 10)) } else SPECIAL_PACE.getValue(special)
-    val time = maxOf(LEAST, time(n, guests.size, work) * if (n < 4) maxOf(1.0, pace) else pace).toInt()
+    val pace = if (special == null) (PACE[people.last().let { if (people.any { g -> g.behind != null }) null else it.who.call }] ?: 1.0) else SPECIAL_PACE.getValue(special)
+    val hands = LOOK + when (special) { Special.WALLFLOWERS -> pokes * FETCH; Special.PIES -> guests.size * WIPES * STROKE / 2; else -> work * STROKE }
+    val time = maxOf(LEAST, hands, time(n, guests.size, work) * if (n < 4) maxOf(1.0, pace) else pace).toInt()
     // One and the same friend spoils the whole round.
     return Group(guests, time, Rng(seed).below(SEEDS), twist(seed, n, special), rng.below(1000), special)
 }

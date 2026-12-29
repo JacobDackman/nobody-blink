@@ -8,8 +8,8 @@ was meant to be lazy: win without reading or looking. Grades go from 1 to 5.
 What was wrong was repaired before the next round, and nobody played twice. **They are AI.** Every look cost them half a second, apart from that the clock stood still while
 they were thinking, and they heard nothing, so this says whether the game is clear, and little about whether it is hectic or loud.
 
-From the first eight rounds, all on December 29, we kept their grades and their complaints, but not their full reports. From round 9 on the reports are here, word for word, only without a folder's path: [computer](round-9/computer.md), [phone](round-9/phone.md),
-[two friends](round-9/friends.md). The pictures they name aren't kept. The players before that,
+From the first eight rounds, all on December 29, we kept their grades and their complaints, but not their full reports. From round 9 on the reports are here, word for word, only without a folder's path. Round 9: [computer](round-9/computer.md), [phone](round-9/phone.md),
+[two friends](round-9/friends.md). Round 10: [computer](round-10/computer.md), [phone](round-10/phone.md), [two friends](round-10/friends.md). The pictures they name aren't kept. The players before that,
 who saw earlier rules, gave the first minute 3.2 to 4.2.
 
 | Round | Clear: computer / phone / mouse | First minute is fun: computer / phone / mouse / friend | Last game is fun: the same | Would show it to somebody: computer / phone / friend |
@@ -23,9 +23,10 @@ who saw earlier rules, gave the first minute 3.2 to 4.2.
 | 7 | 4.2 / 4.2 / 4.1 | 4.0 / 4.3 / 3.8 / 4.3 | 2.6 / 2.7 / 2.7 / 2.4 | 3.4 / 2.8 / 3.6 |
 | 8 | 4.2 / 3.8 / 4.2 | 4.3 / 4.0 / 3.4 / 2.4 | 2.8 / 2.7 / 3.0 / 3.7 | 3.6 / 2.9 / 4.1 |
 | 9, after the first audit | 4.0 / 4.0 / 4.2 | 3.5 / 4.0 / 3.9 / 3.4 | 4.0 / 4.4 / 3.6 / 3.2 | 4.0 / 4.3 / 3.8 |
+| 10 | 4.0 / 4.5 / 3.9 | 3.5 / 4.5 / 4.1 / 4.2 | 4.0 / 4.0 / 3.3 / 3.7 | 4.0 / 4.5 / 4.1 |
 
-A dash is a grade we didn't keep. Laziness never paid: for each of the ten who tried it alone, that game was the worst of the four (15 to
-82 stars, and 62 to 245 for the others).
+A dash is a grade we didn't keep. Laziness never paid: for each of the twelve who tried it alone, that game was the worst of the four (15 to
+82 stars, and 62 to 355 for the others).
 
 ## What they said, and what came of it
 
@@ -58,6 +59,21 @@ A dash is a grade we didn't keep. Laziness never paid: for each of the ten who t
 | 9 | *again!* and *stranger!* are hidden behind the words on top | No word goes up there any more |
 | 9 | Photobombed by a stranger in the middle of a jump | Strangers stay away from jumpers |
 | 9 | The first two pictures are dull, and always the same | The second one wants something else |
+| 9 | *Find the spy!* came twice in a row | Nothing special comes twice in a row |
+| 10 | All frames are white, no photo, and then it's lost | Once everybody looks good, nobody slips by themselves any more |
+| 10 | A stranger walks in at the last moment | Whoever comes up late leaves a second and a quarter to be sent away, and no stranger comes once all look good |
+| 10 | A photobomb protects the player it should hurt | Only a friend who is in the picture saves the heart. Anything else costs one |
+| 10 | *5 for your friend!* although I had sent him away | The friend has to be in the picture when it goes wrong |
+| 10 | I tap somebody and nothing happens | *hmm...* above whoever is slow, and the stranger can be tapped on the shirt, too |
+| 10 | *4 more!* is hidden behind the ring | It stands beside the ring |
+| 10 | After the match it says *Next, please!* and nobody has won | *You win!* or *Your friend wins!* in large letters, and *Rematch!* |
+| 10 | Not a word about how far I got | *Picture 19 of 24* |
+| 10 | Any visitor can open the staff's page | The sun has to be held for a second |
+| 10 | Words lie on faces and on other words | They keep away from each other and from the photobomber's face |
+| 10 | Pigeons land on people in the middle of a jump | They stay away from jumpers |
+| 10 | Too little time for five pigeons or four shy ones | More time for every poke that is needed |
 
-In the first eight rounds, whoever played alone liked the first minute better than the last game, every time at the computer and seven times on the phone. In round 9 it was the other way round, for both. The friend still likes it least: one button is a joke
-that wears off, and what came of round 9 is meant for them. The friend's grades have always swung the most, from 1.8 to 4.3 for the first minute.
+Left as it is after round 10: there is a flash after each picture, though a softer one, because it's a camera. Everybody who plays gets a new name, because at a booth somebody
+else comes next (a phone keeps the name). After two games one has seen every kind of group. And *Freeze!* leaves a smear in the picture, because that is what the picture shows.
+
+In the first eight rounds, whoever played alone liked the first minute better than the last game, every time at the computer and seven times on the phone. In rounds 9 and 10 it was the other way round for three of those four. Two friends still like the beginning better, with either hand. The friend's grades have always swung the most, from 1.8 to 4.3 for the first minute.

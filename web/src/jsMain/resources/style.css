@@ -54,7 +54,7 @@ body:not([data-phase=title]) #go{display:none}
 @media(max-aspect-ratio:1/1){#clock{bottom:3.4vh;height:calc(var(--u)*4.4)}}
 body:not([data-phase=album]){cursor:pointer}
 
-[data-phase=title] #bomb,[data-phase=reveal] #bomb,[data-phase=album] #bomb,.first:not(.eager) #bomb,[data-phase=title]:not(.demo) #call,[data-phase=title] :is(#frame,#top),[data-phase=reveal]:not(.x) :is(#frame,#clock,#call),[data-phase=title] #clock,.demo #best,[data-phase=album] :is(#frame,#top,#clock,h1,#best,#event,#call,#verdict),body:not([data-phase=title]) :is(h1,#best,#event),.demo #event,body:not([data-phase=album]) #album{display:none!important}
+[data-phase=title] #bomb,[data-phase=reveal] #bomb,[data-phase=album] #bomb,.first:not(.eager) #bomb,[data-phase=title]:not(.demo) #call,[data-phase=title] :is(#frame,#top),[data-phase=reveal]:not(.x) :is(#frame,#clock,#call),[data-phase=title] #clock,.demo #best,[data-phase=album] :is(#frame,#top,#clock,h1,#best,#event,#call,#verdict),body:not([data-phase=title]) :is(h1,#best,#event),.demo #event,.parade :is(h1,#best,#event),body:not([data-phase=album]) #album{display:none!important}
 
 button{border:var(--rim) solid var(--ink);border-radius:1em;background:var(--gold);color:var(--ink);font-size:calc(var(--u)*3.6);padding:.35em 1.2em;box-shadow:0 calc(var(--u)*.7) 0 var(--ink);cursor:pointer}
 button:active{transform:translateY(calc(var(--u)*.6));box-shadow:none}
@@ -90,13 +90,16 @@ aside canvas{height:calc(var(--u)*17);width:auto;min-height:0;flex-shrink:1}
 [data-phase=title]:not([data-page]) :is(#mute,#gear){display:block}
 #gear{right:auto;left:calc(var(--u)*1.2);opacity:.55}
 #mute svg,#gear svg{width:100%;height:100%;fill:var(--ink);stroke:var(--ink);stroke-width:2;stroke-linecap:round}
+#hint{position:fixed;left:calc(var(--u)*6.4);bottom:calc(var(--u)*2.2);font:800 calc(var(--u)*1.9) Figtree;opacity:0;transition:opacity .2s;pointer-events:none;background:#fff;border-radius:1em;padding:.2em .7em}
+#hint.on{opacity:1}[data-phase=title]:not([data-page]) #hint{display:block}body:not([data-phase=title]) #hint,[data-page] #hint{display:none}
+button:disabled{opacity:.4;cursor:default}
 #mute .wave,#gear .wave{fill:none}#mute .cross{display:none}
 .muted #mute .wave{display:none}.muted #mute .cross{display:block}
 
 #pips{font-style:normal;font-size:.7em;letter-spacing:.1em;vertical-align:.12em}
 #bomb{position:fixed;right:calc(var(--u)*2);bottom:calc(var(--u)*1.6);font-size:calc(var(--u)*2.1);background:#8f86f2;color:#fff;padding:.5em .8em;transition:opacity .2s;touch-action:none}
 #bomb b{display:inline-grid;place-items:center;min-width:1.5em;height:1.5em;padding:0 .3em;border-radius:.35em;background:#fff;color:var(--ink);font-weight:400;margin-right:.3em}
-#bomb.nobody{opacity:.5}#bomb.tired{opacity:.6}#bomb.aside{opacity:0}#bomb.back{opacity:.25}
+#bomb.nobody{opacity:.5}#bomb.tired{opacity:.6}#bomb.aside{opacity:0}#bomb.back{opacity:.25}#bomb:is(.aside,.back){pointer-events:none}
 #bomb small{display:block;font:800 .86em Figtree}
 #bomb{line-height:1.05;display:flex;align-items:center;text-align:left}
 @media(hover:none){#bomb b{display:none}}
@@ -105,9 +108,9 @@ aside canvas{height:calc(var(--u)*17);width:auto;min-height:0;flex-shrink:1}
 @media(max-aspect-ratio:1/1){#bomb b{display:none}#bomb{right:calc(var(--u)*3);bottom:6.6vh;width:calc(var(--u)*11);height:calc(var(--u)*11);border-radius:50%;padding:0;font-size:calc(var(--u)*2.7);line-height:1}#bomb span{display:block;width:min-content;margin:auto;text-align:center}#bomb small{position:absolute;left:-1.5em;right:-1.5em;top:112%;font-size:.72em;color:var(--ink);text-align:center}}
 #bombs{font:calc(var(--u)*2.4) 'Lilita One';color:#7065dd}#rank{white-space:nowrap}
 /* Until a finger has stopped poking. */
-body:not(.ready) #album button{opacity:.35;box-shadow:none}#album button{transition:opacity .15s}
+body:not(.ready) #album button{opacity:.55;box-shadow:none}#album button{transition:opacity .15s}
 #save{display:none}
-@media(min-aspect-ratio:1/1){#shots{grid-template:minmax(0,1fr)/minmax(0,1fr) calc(var(--u)*23)}#prints{grid-template:repeat(3,minmax(0,1fr))/repeat(2,minmax(0,1fr));align-content:stretch;min-height:0;gap:calc(var(--u)*.6)}#prints figure{display:flex;flex-direction:column;min-height:0;max-height:calc(var(--u)*11)}#prints canvas{flex:1;height:0;min-height:0;object-fit:cover}#prints figcaption{line-height:1.3}}
+@media(min-aspect-ratio:1/1){#album{grid-template:auto minmax(0,1fr) auto/minmax(0,1fr) calc(var(--u)*28);row-gap:calc(var(--u)*2)}#album header{grid-area:1/1;padding-right:calc(var(--u)*30);min-height:calc(var(--u)*7);align-content:center;row-gap:0}#shots{grid-area:2/1/4/2;grid-template:minmax(0,1fr)/minmax(0,1fr) calc(var(--u)*24)}#again{grid-area:1/1;justify-self:end}#prints{grid-template:repeat(3,minmax(0,1fr))/repeat(2,minmax(0,1fr));align-content:stretch;min-height:0;gap:calc(var(--u)*.6)}#prints figure{display:flex;flex-direction:column;min-height:0}#prints canvas{flex:1;height:0;min-height:0;object-fit:cover}#prints figcaption{line-height:1.3}}
 @media(max-aspect-ratio:1/1){
 #album{grid-template:auto minmax(0,1fr) auto auto/1fr auto;gap:1.8vh 4vw;padding:2.5vh 5vw}
 #album header{grid-column:1/3;flex-wrap:wrap;gap:0 calc(var(--u)*2)}
@@ -139,8 +142,8 @@ aside .small{margin:.6vh 0}
 #crowd canvas{width:100%;height:100%;object-fit:contain}
 #crowd .row{position:fixed;right:2vmin;bottom:2vmin}
 :is(#staff,#ask){background:rgba(33,26,56,.6);align-items:center;justify-content:center}
-:is(#staff,#ask)>div{background:#fff8ea;border:4px solid var(--ink);border-radius:20px;padding:24px 28px;display:flex;flex-direction:column;gap:14px;width:min(560px,94vw);font-size:17px}
-#staff-shirts{display:flex;gap:8px;margin-top:4px}#staff #staff-shirts button{width:48px;height:42px;padding:0;font-size:16px;background:#fff}#staff #staff-shirts .on{outline:5px solid var(--gold);outline-offset:1px}
+:is(#staff>div,#ask>form){background:#fff8ea;border:4px solid var(--ink);border-radius:20px;padding:24px 28px;display:flex;flex-direction:column;gap:14px;width:min(560px,94vw);font-size:17px}
+#staff-shirts{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}#staff #staff-shirts button{width:48px;height:42px;padding:0;font-size:16px;background:#fff}#staff #staff-shirts .on{outline:5px solid var(--gold);outline-offset:1px}
 :is(#staff,#ask) h2{font-size:30px}:is(#staff,#ask) button{font-size:19px;border-width:3px;box-shadow:0 4px 0 var(--ink)}#staff #staff-close{font-size:24px;align-self:center}
 :is(#staff,#ask) :is(label,.label){display:grid;gap:4px;font-weight:700}
 input{font:600 18px Figtree;padding:9px 12px;border:3px solid var(--ink);border-radius:10px;background:#fff;color:var(--ink);user-select:auto;-webkit-user-select:auto;touch-action:auto}
@@ -148,3 +151,5 @@ input{font:600 18px Figtree;padding:9px 12px;border:3px solid var(--ink);border-
 @media(max-aspect-ratio:1/1){#verdict{font-size:calc(var(--u)*6);bottom:14vh}#fast{bottom:calc(14vh + var(--u)*8)}}
 /* A tall screen at a booth: the bar makes room for the friend's button. */
 @media(max-aspect-ratio:1/1) and (min-width:701px){#clock{left:calc(var(--u)*4);margin:0;width:calc(var(--u)*29)}}
+/* Somebody has asked their device for less motion. */
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}

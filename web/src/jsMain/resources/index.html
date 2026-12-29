@@ -54,11 +54,12 @@
   <div class="row"><button id="staff-crowd" class="small">Everybody today</button><button id="staff-table" class="small">Save as a table</button><button id="staff-clear" class="small">Delete all</button></div>
   <button id="staff-close">Done</button>
 </div></section>
-<section id="ask"><div>
+<section id="ask"><form id="ask-form">
   <h2>For the staff</h2>
   <label>Password <input id="ask-key" type="password" maxlength="20"></label>
-  <button id="ask-open">Open</button>
-</div></section>
+  <div class="row"><button id="ask-open">Open</button><button id="ask-back" type="button">Back</button></div>
+</form></section>
+<p id="hint">Staff: hold this for a second</p>
 <button id="gear" aria-label="For the staff"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" class="wave"/><path class="wave" d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.2 2.2M16.2 16.2l2.2 2.2M5.6 18.4l2.2-2.2M16.2 7.8l2.2-2.2"/></svg></button>
 <button id="mute" aria-label="Sound"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9z"/><path class="wave" d="M15 8.5a5 5 0 0 1 0 7M17.5 6a8.5 8.5 0 0 1 0 12"/><path class="cross" d="M15.5 9.5l5 5m0-5l-5 5"/></svg></button>
 <script type="module" src="nobody-blink-web.mjs"></script>

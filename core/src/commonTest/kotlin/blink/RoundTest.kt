@@ -56,4 +56,17 @@ class RoundTest {
         // Whoever played last can be seen by everybody.
         for (seed in 1..60) assertNotNull((4..5).map { n -> cast(seed, n, List(CROWD) { Rng(seed * 9 + it).below(SEEDS) }) }.first { it.special == Special.REUNION }.guests.firstOrNull { it.seed == Rng(seed * 9).below(SEEDS) && it.behind == null }, "$seed")
     }
+
+    /** Links live on in people's phones. If this fails after the game has been given away, `VERSION` has to go up, so that old links open a game and not somebody else's pictures. */
+    @Test
+    fun anOldLinkStillShowsTheSamePictures() {
+        val round = assertNotNull(Round.decode(OLD))
+        assertEquals(OLD, round.encode())
+        assertEquals("1 NAP null Silky Beetle 96/Sneaky Beetle 97/Fancy Truffle 31, 3 JUMP null Gentle Beetle 45/Clumsy Taco 33/Wobbly Biscuit 93, 4 CHEESE PARK Silky Lemon 18/Tiny Noodle 5/Grumpy Pretzel 65/Shy Sardine 7/Jolly Walnut 81, 6 CHEESE null Cheeky Crumpet 41/Witty Truffle 40/Speedy Bagel 58/Fancy Onion 86, 7 LIFT TROPHY Frosty Pudding 41/Wobbly Onion 98/Sunny Turnip 69/Rowdy Biscuit 38, 8 CHEESE SPY Fuzzy Cookie 45/Sleepy Crumpet 90/Clumsy Taco 31/Tiny Crumpet 18/Zesty Bagel 42", round.prints.joinToString { p -> "${p.number} ${p.group.call} ${p.group.special} " + p.group.guests.joinToString("/") { it.name } })
+        assertEquals("5 [HIDDEN, GLUM, NOSE, TONGUE, AWAY, BLINK]", round.worst!!.let { p -> "${p.number} ${p.flaws}" })
+    }
+
+    private companion object {
+        const val OLD = "XZ48F1:W27W1000YA4AG2V00I0EF67L102VNN:B530ONU:30-13O00E:1V7CX70200:40YKALFOPF0L7CS40WQ7OV99V01FO*A0NCF7MJJL1PU9/O0TQU:30*137MJG0058CNL83**J6:1JJKV::LH6186H71V8CFW"
+    }
 }

@@ -35,7 +35,7 @@ class SceneTest {
             val scene = Scene(cast(3, n))
             val shot = scene.play {}
             assertFalse(scene.group.fine(shot))
-            assertTrue(shot.at in scene.group.time + ARRIVAL..scene.group.time + ARRIVAL + KIND)
+            assertTrue(shot.at in scene.group.time + ARRIVAL..scene.group.time + ARRIVAL + CHANCE + KIND)
         }
     }
 
@@ -212,5 +212,102 @@ class SceneTest {
         assertEquals(Touch.NUDGE, scene.touch(Someone(0)))
         repeat(40) { scene.step() }
         assertEquals(Touch.CROSS, scene.touch(Someone(0)))
+    }
+
+    @Test
+    fun onceEverybodyLooksGoodNothingButAFriendCanSpoilIt() {
+        for (seed in 1..12) for (n in 1..20) {
+            val scene = Scene(cast(seed, n))
+            var sure = false
+            // Slow hands, so that some are about to give up when the last one is ready.
+            val shot = scene.play { if (tick % 9 == 0 && !sure) help(); sure = sure || this.sure }
+            if (sure) assertTrue(scene.group.fine(shot), "$seed $n ${scene.group.call} ${scene.group.twist}")
+        }
+    }
+
+    @Test
+    fun whoeverComesUpLateLeavesTimeToSendThemAway() {
+        for (left in 1..80) {
+            val scene = Scene(cast(3, 1), alone = false)
+            while (scene.left > left) assertNull(scene.step())
+            assertTrue(scene.bomb())
+            repeat(CHANCE - 1) { assertNull(scene.step(), "$left") }
+        }
+    }
+
+    @Test
+    fun aFriendWhoComesTooSoonDoesNotMakeAnybodyGiveUp() {
+        val scene = Scene(cast(3, 1), alone = false)
+        while (!scene.sure) { scene.help(); assertNull(scene.step()) }
+assertTrue(scene.bomb())
+        assertTrue(scene.invited)
+        repeat(TRAP - 5) { assertNull(scene.step()) }
+        assertEquals(Touch.BONK, scene.touch(Bomber))
+        assertTrue(scene.group.fine((1..HEED).firstNotNullOf { scene.step() }))
+    }
+
+    // The coverage of the IDE had these lines in red.
+
+    @Test
+    fun aPigeonThatIsSentAwayHalfwayTurnsAroundWhereItIs() {
+        val group = (1..60).flatMap { seed -> (3..12).map { cast(seed, it) } }.first { it.twist == Twist.BIRD && it.landings.isNotEmpty() }
+        val landing = group.landings[0]
+        for (after in FLIGHT / 2 + 1..FLIGHT + 6) {
+            val scene = Scene(group)
+            while (scene.tick < landing.at + after) assertNull(scene.step())
+            var last = scene.wings.first { it.guest == landing.guest }
+            assertEquals(Touch.SHOO, scene.touch(Pigeon(landing.guest)))
+            repeat(FLIGHT) {
+                val next = scene.wings.firstOrNull { it.guest == landing.guest } ?: return@repeat
+                assertTrue(last.near - next.near in -0.001..0.09, "no jump after $after: ${last.near} to ${next.near}")
+                if (after < FLIGHT) assertEquals(last.side, next.side, "back to where it came from")
+                last = next
+                scene.step()
+            }
+            assertTrue(scene.wings.none { it.guest == landing.guest }, "gone after $after")
+        }
+    }
+
+    @Test
+    fun aPokeForTheOneInFrontHelpsTheOneBehind() {
+        val scene = Scene((1..40).flatMap { seed -> (3..9).map { cast(seed, it) } }.first { g -> g.guests.any { it.behind != null && !it.ready } && g.twist == null })
+        val back = scene.group.guests.indexOfFirst { it.behind != null }
+        val front = scene.group.guests[back].behind!!
+        repeat(ARRIVAL) { scene.step() }
+        if (scene.group.flaw(front, scene.shot) != null) scene.touch(Someone(front))
+        repeat(50) { scene.step() }
+        assertEquals(Flaw.HIDDEN, scene.group.flaw(back, scene.shot))
+        assertEquals(Touch.POKE, scene.touch(Someone(front)))
+        repeat(20) { scene.step() }
+        assertNull(scene.group.flaw(back, scene.shot))
+    }
+
+    @Test
+    fun whoeverNeedsMorePokesSaysHowMany() {
+        val baby = Scene((1..20).flatMap { seed -> (4..12).map { cast(seed, it) } }.first { it.giant })
+        repeat(ARRIVAL) { baby.step() }
+        for (left in 5 downTo 1) {
+            assertEquals(left, baby.lacks(0))
+            assertEquals(1 - left / 5.0, baby.part(0), 1e-9)
+            assertEquals(if (left > 1) Touch.NUDGE else Touch.POKE, baby.touch(Someone(0)))
+        }
+        val pies = Scene((4..15).map { cast(3, it) }.first { it.messy })
+        repeat(ARRIVAL) { pies.step() }
+        for (n in 0 until WIPES) {
+            assertEquals(1 - n / WIPES.toDouble(), pies.mess(0), 1e-9)
+            pies.touch(Pigeon(0))
+        }
+        assertEquals(0.0, pies.mess(0))
+    }
+
+    @Test
+    fun whatTheHandOnTheTitleShowsDoesNotStartTheClock() {
+        val scene = Scene(cast(3, 0), patient = true)
+        repeat(30) { scene.step() }
+        scene.show(0)
+        repeat(12) { scene.step() }
+        assertNull(scene.group.flaw(0, scene.shot))
+        assertEquals(scene.group.time, scene.left)
+        repeat(3000) { assertNull(scene.step()) }
     }
 }

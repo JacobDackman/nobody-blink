@@ -31,7 +31,8 @@ data class Landing(val guest: Int, val at: Int)
 val Group.landings: List<Landing> get() {
     val rng = Rng(shift * 31)
     if (flock || messy) return guests.indices.map { Landing(it, -FLIGHT) }
-    if (twist != Twist.BIRD) return emptyList()
+    // In the air nobody can be helped.
+    if (twist != Twist.BIRD || call == Call.JUMP) return emptyList()
     val places = guests.indices.filter { g -> guests[g].behind == null && guests[g].who.habit != Habit.RUN }.toMutableList()
     // Later there are two.
     return List(if (guests.size > 4) 2 else 1) { n ->

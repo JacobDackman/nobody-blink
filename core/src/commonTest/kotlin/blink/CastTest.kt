@@ -119,4 +119,14 @@ class CastTest {
         assertEquals(Flaw.BOMB, bad.flaws[bad.worst!!])
         assertEquals(1, Print(0, group, good.copy(birds = setOf(1))).stars)
     }
+
+    @Test
+    fun nothingSpecialComesTwiceInARow() {
+        for (seed in 1..200) {
+            val round = List(FILM) { cast(seed, it) }
+            assertTrue(round.mapNotNull { it.special }.zipWithNext().all { (a, b) -> a != b }, "$seed")
+            val usual = round.filter { it.special == null }.drop(1).map { g -> if (g.guests.any { it.behind != null }) null else g.call }
+            assertTrue(usual.zipWithNext().all { (a, b) -> a != b }, "$seed $usual")
+        }
+    }
 }

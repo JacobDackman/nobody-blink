@@ -14,6 +14,10 @@ private val SHOW = listOf(null, Special.TROPHY, Special.SPY, Special.PARK, null,
 /** On the title, so long without a visitor until the camera plays by itself. */
 private const val ALONE = 11 * SECOND
 
+/** So many have to have been here before all of them are shown, and for so long. */
+private const val MANY = 10
+private const val PARADE = 9 * SECOND
+
 /** A round: one group after the other, until three pictures went wrong or the film is full. */
 class Game(private val book: Book) {
     var phase = Phase.TITLE
@@ -36,6 +40,10 @@ class Game(private val book: Book) {
     var demo = false
         private set
     private var clumsy = false
+
+    /** Everybody who came today is on the screen. */
+    var parade = false
+        private set
     val prints = mutableListOf<Print>()
 
     /** The group before this one. */
@@ -93,9 +101,6 @@ class Game(private val book: Book) {
     /** When a finger last came down. */
     private var touchedAt = 0
 
-    /** Whether a friend had a hand in this picture. */
-    private var meddled = false
-
     /** Whether there is a friend at all. Somebody alone tries a key once, and then never again. */
     val friend get() = tries > 1 || ruined > 0
 
@@ -117,7 +122,7 @@ class Game(private val book: Book) {
     var ruined = 0
         private set
 
-    /** The friend was there, and the picture went wrong. Whoever does nothing can't blame a friend. */
+    /** The friend is in the picture. */
     var sabotaged = false
         private set
     var on: (News) -> Unit = {}
@@ -128,7 +133,6 @@ class Game(private val book: Book) {
 
     private fun enter(next: Group) {
         scene = Scene(next, patient = number == 0, alone = !friend, gentle = !warned)
-        meddled = false
         shown = -1
         aimed = -1
     }
@@ -159,6 +163,7 @@ class Game(private val book: Book) {
         lives = LIVES
         before = null
         demo = false
+        parade = false
         enter(cast(seed, 0, visitors, book.team))
         to(Phase.TITLE)
         on(News.HOME)
@@ -176,15 +181,19 @@ class Game(private val book: Book) {
         quiet = 0
         if (number == 0) pressed = since
         if (demo || number == 0 || phase != Phase.POSE || !scene.bomb(place)) return
-        meddled = true
         tries++
         on(News.BOMB)
+    }
+
+    /** Somebody is there, whatever it is they touch. */
+    fun stir() {
+        quiet = 0
     }
 
     /** A finger comes down on somebody, or on nobody. */
     fun poke(on: Target?) {
         quiet = 0
-        if (demo) return home()
+        if (demo || parade) return home()
         when (phase) {
             Phase.TITLE -> if (on is Someone) {
                 // What the finger has shown doesn't count.
@@ -209,10 +218,10 @@ class Game(private val book: Book) {
 
     private fun shoot(shot: Shot) {
         prints += Print(number, group, shot)
-        sabotaged = meddled && !print.perfect && touchedAt > 0
+        sabotaged = shot.bombed && scene.invited
         if (sabotaged) ruined++
-        // The first group is for trying things out, and what a friend has spoiled is worth something to the friend, but costs nobody a heart.
-        if (!print.perfect && number > 0 && !demo && !sabotaged) lives--
+        // The first group is for trying things out. A friend in the picture is worth something to the friend, but only faces that aren't right cost a heart.
+        if (print.flaws.any { it != null && !(it == Flaw.BOMB && sabotaged) } && number > 0 && !demo) lives--
         to(Phase.REVEAL)
         on(News.CLICK)
     }
@@ -259,17 +268,21 @@ class Game(private val book: Book) {
         // Whoever tapped once and went on, or was called away in the middle of a round.
         if (!demo && quiet > LEFT && (phase == Phase.POSE || phase == Phase.REVEAL)) return home()
         when (phase) {
-            Phase.TITLE -> {
+            Phase.TITLE -> if (parade) { if (since > PARADE) home() } else {
                 scene.step()
                 // A finger shows what fingers are for: first whom, then what.
                 if (since % HINT == HINT / 6) aim()
                 if (since % HINT == HINT / 2 && aimed >= 0) show(aimed)
-                if (since > ALONE) {
+                if (since > ALONE && turn % (SHOW.size + 1) == SHOW.size) {
+                    turn++
+                    if (book.crowd().size >= MANY) { parade = true; to(Phase.TITLE) }
+                } else if (since > ALONE) {
                     demo = true
                     clumsy = false
-                    val what = SHOW[turn++ % SHOW.size]
+                    val next = turn++ % (SHOW.size + 1)
+                    val what = SHOW[next]
                     if (what == null) {
-                        clumsy = turn > SHOW.size / 2
+                        clumsy = next > 0
                         enter(group)
                     } else {
                         // Some game has such a group early on.
@@ -292,7 +305,7 @@ class Game(private val book: Book) {
                 if (shot != null) shoot(shot) else if ((number > 0 || scene.left < group.time) && scene.left % SECOND == 0) on(News.BEEP)
             }
             Phase.REVEAL -> if (since > if (!print.perfect) FLAWED else if (number < 3) PERFECT else QUICK) proceed()
-            Phase.ALBUM -> if (since > AWAY) home()
+            Phase.ALBUM -> if (minOf(since, quiet) > AWAY) home()
         }
     }
 

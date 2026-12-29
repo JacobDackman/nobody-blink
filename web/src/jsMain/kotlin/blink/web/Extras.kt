@@ -210,9 +210,9 @@ fun Pen.finger(x: Double, y: Double, size: Double) = at(x, y, size) {
     inked("#ff3b4e", 6.0) { corners(-10.0, 134.0, 64.0, 134.0, 66.0, 168.0, -12.0, 168.0) }
 }
 
-/** The key for somebody, at their feet. */
-fun Pen.key(p: Place, hidden: Boolean) = at(p.x + if (hidden) 52 * p.scale else 0.0, p.y + 4 * p.scale, p.scale) {
-    inked("#fffdf6", 5.0) { box(-19.0, -19.0, 38.0, 38.0, 9.0) }
+/** The key for somebody: at their feet, or on the head of those [behind], whose feet nobody sees. The [chosen] one is who the next press will hit. */
+fun Pen.key(p: Place, x: Double, y: Double, r: Double, hidden: Boolean, behind: Boolean, chosen: Boolean) = at((if (behind) x else p.x) + if (hidden) 52 * p.scale else 0.0, if (behind) y - r * 1.05 else p.y + 4 * p.scale, p.scale * if (chosen) 1.5 else 1.0) {
+    inked(if (chosen) GOLD else "#fffdf6", 5.0) { box(-19.0, -19.0, 38.0, 38.0, 9.0) }
     fillStyle = INK
     font = "30px 'Lilita One'"
     textAlign = org.w3c.dom.CanvasTextAlign.CENTER
@@ -220,6 +220,6 @@ fun Pen.key(p: Place, hidden: Boolean) = at(p.x + if (hidden) 52 * p.scale else 
 }
 
 /** Points at the one whom the next press will hit. */
-fun Pen.arrow(p: Place, spot: Triple<Double, Double, Double>) = at(spot.first, spot.second - spot.third * 1.5, p.scale) {
+fun Pen.arrow(x: Double, y: Double, size: Double) = at(x, y, size) {
     inked("#ffd23f", 6.0) { corners(-26.0, -40.0, 26.0, -40.0, 0.0, 0.0) }
 }

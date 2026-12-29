@@ -88,7 +88,7 @@ fun bombFace(shot: Shot): Face {
     }
 }
 
-/** Everybody's face, with a head turned after whoever has just come up. */
+/** The face of a guest at the moment of a picture. */
 fun Group.face(guest: Int, shot: Shot): Face {
     val poked = shot.pokes[guest]
     return act(guests[guest].who, shot.at / SECOND.toDouble(), if (poked == NEVER) null else poked / SECOND.toDouble(), guest in shot.cross)

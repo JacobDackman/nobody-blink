@@ -4,7 +4,7 @@ import kotlin.math.abs
 import kotlin.math.min
 
 /**
- * A QR code (ISO/IEC 18004), so that a run can leave the booth on a phone without any network.
+ * A QR code (ISO/IEC 18004), so that a round can leave the booth on a phone, and the booth itself needs no network.
  * Text is cut into stretches of plain bytes and stretches of the denser capital-letter alphabet.
  */
 class QrCode private constructor(val version: Int, private val level: Level, data: ByteArray) {
