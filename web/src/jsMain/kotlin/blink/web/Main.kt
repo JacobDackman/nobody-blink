@@ -91,7 +91,7 @@ fun main() {
             if (!screen.grab(it.pointerId, on, it.clientX.toDouble(), it.clientY.toDouble())) game.poke(on)
         }
     })
-    window.addEventListener("pointermove", { it as PointerEvent; screen.drag(it.pointerId, it.clientX.toDouble(), it.clientY.toDouble()) })
+    window.addEventListener("pointermove", { it as PointerEvent; screen.drag(it.pointerId, it.clientX.toDouble(), it.clientY.toDouble())?.let(game::poke) })
     for (end in listOf("pointerup", "pointercancel")) window.addEventListener(end, { it as PointerEvent; screen.drop(it.pointerId)?.let(game::poke) })
     find("bomb").addEventListener("pointerdown", { game.bomb() })
     // A button that was clicked would swallow the space bar from then on.

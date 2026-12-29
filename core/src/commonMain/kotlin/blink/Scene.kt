@@ -25,7 +25,10 @@ data class Pigeon(val guest: Int) : Target
 data object Bomber : Target
 
 /** What a finger did. */
-enum class Touch { NOTHING, POKE, NUDGE, CROSS, SHOO, BONK }
+enum class Touch { NOTHING, POKE, NUDGE, CROSS, SHOO, WIPE, BONK }
+
+/** So often a face with a pie in it has to be wiped. */
+const val WIPES = 4
 
 /** Where a pigeon is on its way: [near] is 1 on the face of [guest]. */
 class Wings(val guest: Int, val near: Double, val side: Int)
@@ -53,11 +56,15 @@ class Scene(val group: Group, private val patient: Boolean = false, private val 
     val felt = IntArray(size) { NONE }
     private val landings = group.landings
     private val shooed = IntArray(landings.size) { NONE }
+    private val wiped = IntArray(landings.size)
     private var bombAt = NONE
     private var place = 0
     private var gone = NONE
     private var good = 0
     private var trap = 0
+
+    /** The photobomber was sent away and is on the way down. */
+    private var falling = false
 
     /** How long the photobomber has been there, or 0. */
     val bomb get() = if (bombAt == NONE) 0 else (tick - bombAt + 1).let { if (it in 1..BOMB) it else 0 }
@@ -70,7 +77,7 @@ class Scene(val group: Group, private val patient: Boolean = false, private val 
     private fun sits(n: Int) = tick >= landings[n].at + FLIGHT && shooed[n] == NONE
 
     val shot get() = Shot(
-        tick, poked.map { if (it == NONE) NEVER else minOf(tick - it, NEVER) }, cross.toSet(), bomb,
+        tick, poked.map { if (it == NONE) NEVER else minOf(tick - it, NEVER - 1) }, cross.toSet(), bomb,
         landings.indices.filter(::sits).map { landings[it].guest }.toSet(), place,
     )
 
@@ -79,6 +86,12 @@ class Scene(val group: Group, private val patient: Boolean = false, private val 
         val side = if ((n + group.shift) % 2 == 0) -1 else 1
         if (shooed[n] == NONE) ease((tick - l.at).toDouble(), 0.0, FLIGHT.toDouble()).takeIf { it > 0 }?.let { Wings(l.guest, it, side) }
         else ease((tick - shooed[n]).toDouble(), 0.0, FLIGHT.toDouble()).takeIf { it < 1 }?.let { Wings(l.guest, 1 - it, -side) }
+    }
+
+    /** How much of the pie is left in the face of [guest], from 1 to 0. */
+    fun mess(guest: Int): Double {
+        val n = landings.indexOfFirst { it.guest == guest }
+        return if (!group.messy || n < 0 || shooed[n] != NONE) 0.0 else 1 - wiped[n].toDouble() / WIPES
     }
 
     private fun start() {
@@ -90,10 +103,12 @@ class Scene(val group: Group, private val patient: Boolean = false, private val 
         is Pigeon -> {
             // One that is still on its way can be shooed, too.
             val n = landings.indices.firstOrNull { landings[it].guest == target.guest && shooed[it] == NONE && tick > landings[it].at + FLIGHT / 2 }
-            if (n == null) Touch.NOTHING else Touch.SHOO.also { shooed[n] = tick }
+            if (n == null) Touch.NOTHING
+            else if (group.messy && ++wiped[n] < WIPES) Touch.WIPE
+            else Touch.SHOO.also { shooed[n] = tick }
         }
         // Down again, faster than they came.
-        Bomber -> if (bomb in SIGHT..BOMB - FALL) Touch.BONK.also { bombAt = tick - BOMB + FALL; gone = tick + FALL } else Touch.NOTHING
+        Bomber -> if (bomb in SIGHT..BOMB - FALL) Touch.BONK.also { falling = true; bombAt = tick - BOMB + FALL; gone = tick + FALL } else Touch.NOTHING
     }
 
     /** How much of what [guest] needs they have had: 0 before the first poke, 1 with the last. */
@@ -118,6 +133,8 @@ class Scene(val group: Group, private val patient: Boolean = false, private val 
             if (!over) return Touch.POKE
             poked[g] = NONE
         }
+        // A spy who was found runs and doesn't turn back, and the next tap in the same place means nobody else.
+        if (group.guests.indices.any { group.guests[it].who.habit == Habit.SPY && poked[it] != NONE } && g !in cross) return Touch.NUDGE
         // How long the last poke takes to show.
         val who = group.guests[g].who
         val way = maxOf(TWICE, ((who.hears + who.warms) * SECOND).toInt() + 6)
@@ -142,6 +159,7 @@ class Scene(val group: Group, private val patient: Boolean = false, private val 
         if (!nerve) return false
         bombs--
         bombAt = tick
+        falling = false
         place = at
         gone = tick + BOMB
         return true
@@ -152,14 +170,17 @@ class Scene(val group: Group, private val patient: Boolean = false, private val 
         tick++
         if (alone && tick in group.entrances && bomb == 0) {
             bombAt = tick
-            place = (group.shift + tick) % PLACES
+            falling = false
+            // On one of the sides, where nobody is hidden for long.
+            place = if ((group.shift + tick) % 2 == 0) 0 else PLACES - 1
         }
         val now = shot
         good = if (due != Int.MAX_VALUE && group.pretty(now)) good + 1 else 0
-        trap = if (good > 0 && now.bombed) trap + 1 else 0
+        if (bomb == 0) falling = false
+        trap = if (good > 0 && now.bombed && !falling) trap + 1 else 0
         // What a code can keep.
         if (due == Int.MAX_VALUE && tick > (1 shl Round.TICK_BITS) / 2) tick = 0
-        return if (good >= SURE && now.bomb == 0 || trap >= if (group.call == Call.JUMP) SURE else TRAP) now else if (tick >= due) group.shoot(now) else null
+        return if (good >= SURE && now.bomb == 0 || trap >= if (group.call == Call.JUMP) SURE else TRAP) now else if (tick >= due && !falling) group.shoot(now) else null
     }
 
     private companion object {

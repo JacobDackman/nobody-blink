@@ -38,6 +38,8 @@ data class Look(
     val number: Int,
     val teeth: Teeth,
     val glasses: Boolean,
+    /** A moustache that fools nobody. */
+    val disguise: Boolean = false,
 )
 
 private val TRIMS = listOf("#2f6df0", "#f2405d", "#ffd23f", "#17a673", "#7a45d6", "#f4801f", "#fff5e0", "#ff8fc0")

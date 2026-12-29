@@ -5,6 +5,7 @@ import kotlinx.browser.document
 import kotlinx.browser.window
 import org.w3c.dom.HTMLCanvasElement
 import org.w3c.dom.HTMLElement
+import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
@@ -86,7 +87,8 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
                 val g = (game.target as Someone).guest
                 now.firstOrNull { it.guest == g }?.let { p -> spot(game.group, p, faces[g]).let { (x, y, r) -> words += Pow(x + r * 0.9, y - r * 0.9, time) } }
             }
-            Touch.SHOO -> sound.wings()
+            Touch.SHOO -> if (game.group.messy) sound.focus(4) else sound.wings()
+            Touch.WIPE -> sound.squeak()
             Touch.BONK -> sound.bonk()
             Touch.NOTHING -> Unit
         }
@@ -134,14 +136,15 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
         pen.save()
         if (game.number > 0 && late > 0) pen.translate(width * late * late, 0.0)
         // Where somebody is missing.
-        if (game.phase == Phase.POSE) for (p in places) if (game.group.away(p.guest, shot) > 0.5) pen.gap(p, game.group.guests[p.guest].look.base * 0.9)
+        if (game.phase == Phase.POSE) for (p in places) if (game.group.missing(p.guest, shot)) pen.gap(p, game.group.guests[p.guest].look.base * 0.9)
         pen.group(game.group, now, faces, dark, numbers = !keys)
         for (p in now) if (scene.group.guests[p.guest].who.habit == Habit.BLINK && scene.tick >= ARRIVAL && faces[p.guest][Dial.LID_L] > 0.8) spot(game.group, p, faces[p.guest]).let { (x, y, r) ->
             pen.zzz(x, y, r, if (game.group.baby) 3 else maxOf(1, game.group.guests[p.guest].need - (scene.part(p.guest) * game.group.guests[p.guest].need + 0.5).toInt()), time)
         }
         if (keys && !dark) for (p in now) pen.key(p, hidden(p))
         pen.restore()
-        for (w in scene.wings) pen.pigeon(w, game.group, scene.tick, now, faces)
+        if (game.group.messy) for (p in now) scene.mess(p.guest).let { left -> if (left > 0) spot(game.group, p, faces[p.guest]).let { (x, y, r) -> pen.pie(x, y, r, left, p.guest) } }
+        else for (w in scene.wings) pen.pigeon(w, game.group, scene.tick, now, faces)
         focus(scene, shot)
         if (game.phase == Phase.POSE && game.group.special == Special.REUNION) tag()
         pen.bomber(game.group, shot, width, height, now, dark)
@@ -164,6 +167,11 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
             val k = ease((time * 0.9).mod(1.0), 0.1, 0.75)
             pen.finger(p.x + (home.x - p.x) * k, y + r * 0.4, r / 78)
         }
+        else if (game.group.messy && game.phase == Phase.POSE && scene.tick > ARRIVAL + 15 && places.all { scene.mess(it.guest) > 0.8 }) {
+            // Left and right, and left again.
+            val (x, y, r) = spot(game.group, now[0], faces[now[0].guest])
+            pen.finger(x + r * 0.6 * sin(time * 9), y + r * 0.2, r / 78)
+        }
         for (w in words) if (time - w.at < 0.8) (time - w.at).let { t -> pen.words("hey!", w.x, w.y - 60 * t * min(width, height) / 720, 44 * ease(t, 0.0, 0.1) * min(width, height) / 720, RED, "#ffffff", -0.12) }
         words.removeAll { time - it.at > 0.8 }
     }
@@ -182,13 +190,19 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
         }
         if (scene.tick < ARRIVAL) return
         val all = game.group.fine(shot)
+        // Frames would tell who the spy is.
+        if (game.group.special == Special.SPY && !all) return
         for (p in now) {
             val g = p.guest
             val (x, y, r) = spot(game.group, p, faces[g])
             if (game.group.flaw(g, shot) == null) {
                 val since = found.getOrPut(g) { time.also { if (game.phase == Phase.POSE && !game.demo) sound.focus(found.size) } }
                 val tired = !game.group.content(g, shot)
-                if (tired && !all) pen.sweat(x, y, r, time)
+                if (tired && !all) {
+                    pen.sweat(x, y, r, time)
+                    // Whoever has seen it a few times knows.
+                    if (game.phase == Phase.POSE && game.number < 4) pen.words("again!", x, y - r * 1.2, r * 0.5, "#ff8a1f", "#ffffff", -0.06)
+                }
                 pen.focus(x, y, r, 1 - ease(time - since, 0.0, 0.14), if (game.group.flock || game.phase == Phase.TITLE) 0.2 else game.group.rest(g, shot), tired, all, time)
             } else {
                 found -= g
@@ -224,8 +238,9 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
 
     /** Takes hold of somebody who is shy. False if there is nobody to be held there. */
     fun grab(finger: Int, on: Target?, px: Double, py: Double): Boolean {
+        rubs[finger] = Rub(px * width / window.innerWidth, py * height / window.innerHeight)
         val g = (on as? Someone)?.guest ?: return false
-        if (game.phase != Phase.POSE || g in held || game.group.away(g, game.scene.shot) < 0.5) return false
+        if (game.phase != Phase.POSE || g in held || !game.group.missing(g, game.scene.shot)) return false
         val p = now.first { it.guest == g }
         val x = px * width / window.innerWidth
         val y = py * height / window.innerHeight
@@ -235,14 +250,35 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
         return true
     }
 
-    fun drag(finger: Int, px: Double, py: Double) {
-        val h = held[fingers[finger] ?: return] ?: return
-        h.x = px * width / window.innerWidth
-        h.y = py * height / window.innerHeight
+    /** A finger moves, and takes along whom it holds. If it rubs a pie, that's what comes back. */
+    fun drag(finger: Int, px: Double, py: Double): Target? {
+        val x = px * width / window.innerWidth
+        val y = py * height / window.innerHeight
+        held[fingers[finger] ?: -1]?.let {
+            it.x = x
+            it.y = y
+            return null
+        }
+        val rub = rubs[finger] ?: return null
+        // It is the way that counts, back and forth.
+        rub.way += hypot(x - rub.x, y - rub.y)
+        rub.x = x
+        rub.y = y
+        if (!game.group.messy || game.phase != Phase.POSE) return null
+        val p = now.firstOrNull { p -> game.scene.mess(p.guest) > 0 && spot(game.group, p, faces[p.guest]).let { (gx, gy, r) -> near(x - gx, y - gy, r * 1.3) } } ?: return null
+        if (rub.way < spot(game.group, p, faces[p.guest]).third * 0.8) return null
+        rub.way = 0.0
+        return Pigeon(p.guest)
     }
+
+    /** Where a finger that is down has been last, and how far it has come since it wiped something. */
+    private class Rub(var x: Double, var y: Double, var way: Double = 0.0)
+
+    private val rubs = mutableMapOf<Int, Rub>()
 
     /** Lets go. Whoever is most of the way stays, the others run back. */
     fun drop(finger: Int): Target? {
+        rubs -= finger
         val g = fingers.remove(finger) ?: return null
         val h = held.remove(g) ?: return null
         val home = places.first { it.guest == g }
@@ -319,7 +355,7 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
             if (kotlin.math.abs(x - p.x) < look.base * 1.12 * p.scale && y in top - high * p.scale..p.y + 14 * p.scale) return Someone(p.guest)
         }
         // Or where somebody should be.
-        places.firstOrNull { p -> !game.group.shy && game.group.away(p.guest, shot) > 0.5 && kotlin.math.abs(x - p.x) < 70 * p.scale && y in p.y - 200 * p.scale..p.y + 30 * p.scale }?.let { return Someone(it.guest) }
+        places.firstOrNull { p -> !game.group.shy && game.group.missing(p.guest, shot) && kotlin.math.abs(x - p.x) < 70 * p.scale && y in p.y - 200 * p.scale..p.y + 30 * p.scale }?.let { return Someone(it.guest) }
         return now.minByOrNull { val (gx, gy, _) = spot(game.group, it, faces[it.guest]); (gx - x) * (gx - x) + (gy - y) * (gy - y) }
             ?.takeIf { val (gx, gy, r) = spot(game.group, it, faces[it.guest]); near(x - gx, y - gy, r * 1.9) }?.let { Someone(it.guest) }
     }
@@ -480,6 +516,8 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
             Special.NURSERY -> when (game.group.guests[0].who.habit) { Habit.BLINK -> "Wake up!"; Habit.GUM -> "Pop it!"; else -> "Cheer up!" }
             Special.WALLFLOWERS -> "Closer!"
             Special.PARK -> "Shoo!"
+            Special.SPY -> "Find the spy!"
+            Special.PIES -> "Wipe them clean!"
             else -> when (call) { Call.CHEESE -> "Say cheese!"; Call.JUMP -> "Jump!"; Call.SILLY -> "Silly faces!"; Call.NAP -> "Everybody blink!"; Call.SERIOUS -> "Don't laugh!"; Call.FREEZE -> "Stop dancing!" }
         })
         // The seconds, and how much of the whole time is left.
@@ -503,7 +541,7 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
             !open -> ""
             game.print.perfect -> "Perfect! ★ ${game.print.stars - game.print.bonus}"
             game.number == 0 -> "Once more!"
-            game.sabotaged -> "Point for ${name(game.group.bomber)}!"
+            game.sabotaged -> "Point for your friend!"
             game.print.good == game.print.faces -> "Photobombed!"
             else -> "Time's up! ${game.print.good} of ${game.print.faces}"
         })
@@ -538,7 +576,7 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
         val rank = book.best().indexOfLast { it.me == game.round.me && it.score == score } + 1
         say("rank", if (book.today.size < 2) "" else if (rank == 1) "Best today!" else "Number $rank today")
         val bombs = game.ruined
-        say("bombs", if (bombs == 0) "" else "${name(game.group.bomber)} ruined $bombs picture${if (bombs == 1) "" else "s"}")
+        say("bombs", if (bombs == 0) "" else "Your friend ruined $bombs picture${if (bombs == 1) "" else "s"}")
         // The large one gets the room that the others leave, so the page has to be there to measure it.
         document.body!!.setAttribute("data-phase", "album")
         val dense = min(window.devicePixelRatio, 2.0)

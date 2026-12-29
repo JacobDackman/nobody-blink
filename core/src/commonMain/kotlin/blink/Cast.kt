@@ -21,6 +21,8 @@ private val SHY = Slot(Habit.RUN, 0.0, 0.1, 5.0)
 
 /** Very large, and it takes many pokes. */
 private val LARGE = listOf(Habit.CRY, Habit.BLINK, Habit.GUM).map { Slot(it, 0.0, 0.15, 5.0, need = 6) }
+/** Doesn't belong here, and has to go. */
+private val SPY = Slot(Habit.SPY, 0.0, 0.1, 99.0)
 private val CLOWN = Slot(null, 0.03, 0.12, 2.3, Call.SILLY)
 private val SLEEPER = Slot(null, 0.03, 0.12, 2.1, Call.NAP)
 private val GIGGLER = Slot(null, 0.03, 0.12, 2.2, Call.SERIOUS)
@@ -51,6 +53,12 @@ enum class Special {
 
     /** A flock of pigeons, and somebody behind them. */
     PARK,
+
+    /** Somebody in the picture isn't one of them. */
+    SPY,
+
+    /** Everybody has a pie in the face. */
+    PIES,
 }
 
 /** Two of these, then an ordinary group. Each game has them in an order of its own, and all of them before one comes again. */
@@ -67,6 +75,7 @@ private fun <T> deal(pack: List<T>, seed: Int, n: Int): T {
 val Group.baby get() = special == Special.NURSERY
 val Group.shy get() = special == Special.WALLFLOWERS
 val Group.flock get() = special == Special.PARK
+val Group.messy get() = special == Special.PIES
 
 /** The kinds of groups there are after the first two. */
 private enum class Kind { JUMP, HIDE, SILLY, NAP, SERIOUS, FREEZE }
@@ -88,6 +97,9 @@ private fun slots(seed: Int, n: Int, special: Special?): List<Slot> {
         Special.NURSERY -> listOf(deal(LARGE, seed * 3 + 2, (n - 4) / 6))
         Special.WALLFLOWERS -> List(minOf(3 + n / 7, 5)) { SHY }
         Special.PARK -> List(5) { EASY }
+        Special.PIES -> List(minOf(3 + n / 8, 4)) { EASY }
+        // Anywhere among them.
+        Special.SPY -> List(minOf(5 + late / 5, MOST)) { EASY }.toMutableList().also { it[Rng(seed * 17 + n).below(it.size)] = SPY }
         // Six people of whom anything can be expected.
         Special.REUNION -> listOf(HIDER, EASY, ANY, ANY, ANY, ANY)
         null -> when (deal(Kind.entries, seed, ordinary(n))) {
@@ -121,17 +133,27 @@ private fun nerves(n: Int) = maxOf(0.8, 2.3 - 0.09 * n)
 fun cast(seed: Int, n: Int, visitors: List<Int> = emptyList()): Group {
     val rng = Rng(seed * 131 + n)
     val special = special(seed, n)
-    val flock = special == Special.PARK
-    val people = fill(slots(seed, n, special), rng, visitors.takeIf { special == Special.REUNION }, nerves(n), n > 0)
-    // At least two need somebody. Under a pigeon, everybody keeps smiling.
+    // Under a pigeon or a pie, everybody keeps smiling. With a spy around, too.
+    val calm = special in setOf(Special.PARK, Special.PIES, Special.SPY)
+    val people = fill(slots(seed, n, special), rng, visitors.takeIf { special == Special.REUNION }, nerves(n), n > 0, n < 9)
+    // At least two need somebody.
     val busy = people.indices.filter { !people[it].ready }.ifEmpty { listOf(0) }.let { if (it.size < 2) it + (people.indices - it.toSet()).take(1) else it }
-    val guests = people.mapIndexed { i, g -> if (flock) g.copy(ready = true, who = g.who.copy(holds = 9.0)) else g.copy(ready = i !in busy) }
-    val time = if (special == Special.NURSERY) maxOf(3 * SECOND, 7 * SECOND - 8 * n) else time(n, guests.size, if (flock) guests.size else guests.sumOf { if (it.ready) 0 else it.need })
+    val guests = people.mapIndexed { i, g -> if (calm) g.copy(ready = g.who.habit != Habit.SPY, who = g.who.copy(holds = 99.0)) else g.copy(ready = i !in busy) }
+    val pokes = guests.sumOf { if (it.ready) 0 else it.need }
+    val time = when (special) {
+        Special.NURSERY -> maxOf(3 * SECOND, 7 * SECOND - 8 * n)
+        Special.PARK -> time(n, guests.size, guests.size)
+        // Whoever has to be fetched or wiped takes longer.
+        Special.WALLFLOWERS -> time(n, guests.size, pokes) * 5 / 4
+        Special.PIES -> time(n, guests.size, guests.size * 2)
+        Special.SPY -> time(n, guests.size, 3)
+        else -> time(n, guests.size, pokes)
+    }
     // One and the same friend spoils the whole round.
     return Group(guests, time, Rng(seed).below(SEEDS), twist(seed, n, special), rng.below(1000), special)
 }
 
-private fun fill(slots: List<Slot>, rng: Rng, visitors: List<Int>?, nerves: Double, some: Boolean): List<Guest> {
+private fun fill(slots: List<Slot>, rng: Rng, visitors: List<Int>?, nerves: Double, some: Boolean, plain: Boolean): List<Guest> {
     val shirt = if (visitors == null) rng.pick(Shirt.entries) else null
     val guests = mutableListOf<Guest>()
     val trouble = TROUBLE.filter { it !in slots }.toMutableList()
@@ -140,6 +162,8 @@ private fun fill(slots: List<Slot>, rng: Rng, visitors: List<Int>?, nerves: Doub
     slots.forEachIndexed { i, planned ->
         val slot = if (planned === ANY) rng.pick(trouble).also { trouble -= it } else planned
         val size = if (slot === HIDER || slot in LARGE) Size.SMALL else if (i > 0 && slots[i - 1] === HIDER) Size.TALL else null
+        // Another team, and later only the moustache gives them away.
+        val wears = if (slot === SPY && plain) rng.pick(Shirt.entries - shirt!!) else shirt
         // A hat would hide those behind it.
         fun fits(look: Look) = size == null || size(look.shape) == size && (size == Size.SMALL || look.top in FLAT)
         val visitor = waiting.firstOrNull { fits(look(it)) }?.also { waiting -= it }
@@ -150,8 +174,8 @@ private fun fill(slots: List<Slot>, rng: Rng, visitors: List<Int>?, nerves: Doub
             look = look(visitor)
         } else {
             // Two alike would be hard to tell apart.
-            do seed = rng.below(SEEDS) while (look(seed, size, shirt).let { l -> !fits(l) || guests.any { it.look.skin == l.skin || it.look.top == l.top } })
-            look = look(seed, size, shirt)
+            do seed = rng.below(SEEDS) while (look(seed, size, wears).let { l -> !fits(l) || guests.any { it.look.skin == l.skin || it.look.top == l.top } })
+            look = look(seed, size, wears).copy(disguise = slot === SPY)
         }
         guests += Guest(
             seed, look,
@@ -161,7 +185,7 @@ private fun fill(slots: List<Slot>, rng: Rng, visitors: List<Int>?, nerves: Doub
                 if (slot.call == Call.JUMP) slot.holds else slot.holds * nerves * rng.between(0.88, 1.12), rng.unit(), slot.call, trick + i,
             ),
             if (slot === HIDER) i + 1 else null, slot.need,
-            some && slot !== HIDER && slot.habit != Habit.RUN && slot.need == 1 && slot.call != Call.JUMP && rng.unit() < 0.42,
+            some && slot !== HIDER && slot.habit != Habit.RUN && slot !== SPY && slot.need == 1 && slot.call != Call.JUMP && rng.unit() < 0.42,
         )
     }
     return guests

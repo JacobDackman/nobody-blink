@@ -134,6 +134,7 @@ private fun Pen.features(look: Look, face: Face) {
     for (side in sides) eye(look, face, side)
     tears(look, face)
     if (look.glasses) glasses(look, face)
+    if (look.disguise) moustache(look, face)
     nose(look, face)
     for (side in sides) brow(look, face, side)
     bubble(look, face)
@@ -231,6 +232,26 @@ private fun Pen.nose(look: Look, face: Face) {
             quadraticCurveTo(r * 0.08, r * 0.2, 0.0, r * 0.24)
             quadraticCurveTo(-r * 0.08, r * 0.2, -r * 0.2 * flat, -r * 0.1)
         }
+    }
+    restore()
+}
+
+/** It was glued on in a hurry. */
+private fun Pen.moustache(look: Look, face: Face) {
+    val r = look.head
+    val at = Spot(look, face, 0.0, -0.34)
+    save()
+    translate(at.x * 1.15, at.y)
+    rotate(0.09)
+    scale(at.wide, 1.0)
+    inked("#3a2418", LINE) {
+        moveTo(0.0, -r * 0.1)
+        for (side in listOf(1, -1)) {
+            if (side < 0) moveTo(0.0, -r * 0.1)
+            bezierCurveTo(side * r * 0.3, -r * 0.24, side * r * 0.52, r * 0.02, side * r * 0.74, -r * 0.2)
+            bezierCurveTo(side * r * 0.72, r * 0.2, side * r * 0.3, r * 0.26, 0.0, r * 0.08)
+        }
+        closePath()
     }
     restore()
 }

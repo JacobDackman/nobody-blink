@@ -30,7 +30,7 @@ data class Landing(val guest: Int, val at: Int)
 /** Everything that wants to land. A whole flock is there already. */
 val Group.landings: List<Landing> get() {
     val rng = Rng(shift * 31)
-    if (flock) return guests.indices.map { Landing(it, -FLIGHT) }
+    if (flock || messy) return guests.indices.map { Landing(it, -FLIGHT) }
     if (twist != Twist.BIRD) return emptyList()
     val places = guests.indices.filter { g -> guests[g].behind == null && guests[g].who.habit != Habit.RUN }.toMutableList()
     // Later there are two.

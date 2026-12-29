@@ -21,13 +21,14 @@ class CastTest {
             assertEquals(good.size, good.last() - good.first() + 1, "one stretch without a gap: ${guest.who}")
             assertTrue(good.first() <= 45, "${guest.who} takes ${good.first()}")
             assertTrue(good.size >= 48, "${guest.who} lasts ${good.size}")
-            assertTrue(group.flock || good.last() < NEVER - 20, "${guest.who} ${good.last()}")
+            assertTrue(guest.who.holds > 9 || good.last() < NEVER - 20, "${guest.who} ${good.last()}")
         }
     }
 
     @Test
     fun whoeverGivesUpShowsItBefore() {
         for (group in groups) if (group.call != Call.JUMP) for ((i, guest) in group.guests.withIndex()) {
+            if (guest.who.holds > 9) continue
             val end = (guest.who.hears + guest.who.warms + guest.who.holds) * SECOND
             val shown = group.face(i, group.poked((end - 6).toInt()))
             assertTrue(shown[Dial.WORRY] > 0.7, "${guest.who}")
@@ -43,12 +44,12 @@ class CastTest {
     fun everythingNewComesEarly() {
         for (round in rounds) {
             assertEquals(Call.entries.size, round.map { it.call }.toSet().size)
-            assertEquals(Special.entries.toSet(), round.take(9).mapNotNull { it.special }.toSet())
+            assertEquals(Special.entries.toSet(), round.take(12).mapNotNull { it.special }.toSet())
             assertTrue(round.take(3).all { it.twist == null }, "first things first")
             assertEquals(3, round.take(10).mapNotNull { it.twist }.filter { it != Twist.GHOST }.toSet().size)
         }
         assertTrue(rounds.map { r -> r.take(6).map { it.call } }.toSet().size > 4, "the order changes from game to game")
-        assertEquals(Special.entries.toSet(), rounds.mapNotNull { it[4].special }.toSet(), "nobody knows what comes next")
+        assertEquals(Special.entries.toSet(), (1..60).map { cast(it, 4).special }.toSet(), "nobody knows what comes next")
     }
 
     @Test
@@ -56,7 +57,7 @@ class CastTest {
 
     @Test
     fun aPokeInTheLastMomentStillCounts() {
-        for (group in groups) for (i in group.guests.indices) if (!group.baby && group.guests[i].who.hears < 0.1 && group.guests[i].who.habit != Habit.RUN) {
+        for (group in groups) for (i in group.guests.indices) if (!group.baby && group.guests[i].who.hears < 0.1 && group.guests[i].who.habit !in setOf(Habit.RUN, Habit.SPY)) {
             val shot = group.shoot(Shot(group.time, List(group.guests.size) { if (it == i) 6 else NEVER }))
             assertNull(group.flaw(i, shot), "${group.guests[i].who}")
         }
@@ -69,7 +70,7 @@ class CastTest {
 
     @Test
     fun thereIsAlwaysSomethingToDo() {
-        for (group in groups) assertTrue(group.flock || group.baby || group.guests.count { !it.ready } >= 2)
+        for (group in groups) assertTrue(group.special in setOf(Special.PARK, Special.PIES, Special.SPY, Special.NURSERY) || group.guests.count { !it.ready } >= 2)
         assertTrue(groups.count { g -> g.guests.any { it.ready } } > groups.size / 3)
         for (round in rounds) assertFalse(round[0].guests.any { it.ready })
     }

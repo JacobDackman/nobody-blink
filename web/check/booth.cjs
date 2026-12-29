@@ -35,7 +35,7 @@ function control() {
   /** Pokes one of those who need it, or fetches them, and gives everybody time to react. */
   window.help = () => {
     const { wrong, number } = game()
-    const q = wrong.find((w) => w.flaw !== 'hey!' && (game().special === 'NURSERY' || ['zzz', 'pigeon!', 'photobomb!'].includes(w.flaw) || !(now - hit.get(number + '/' + w.guest) < 900)))
+    const q = wrong.find((w) => w.flaw !== 'hey!' && (['NURSERY', 'PIES'].includes(game().special) || ['zzz', 'pigeon!', 'photobomb!'].includes(w.flaw) || !(now - hit.get(number + '/' + w.guest) < 900)))
     if (!q) return
     hit.set(number + '/' + q.guest, now)
     finger('pointerdown', q.x, q.y)
@@ -198,7 +198,7 @@ const checks = {
   async 'whoever is shy has to be fetched'(open) {
     for (const device of [undefined, devices['iPhone 13']]) {
       const p = await open('', device)
-      // They come somewhere in the first nine groups.
+      // They come somewhere in the first dozen groups.
       for (let n = 4; await answer(p, () => game().special) !== 'WALLFLOWERS'; n++) await well(p, n)
       const missing = () => answer(p, () => game().wrong.filter((w) => w.flaw === 'wait!').length)
       await answer(p, () => step(40))
@@ -211,6 +211,29 @@ const checks = {
       await answer(p, () => { const q = game().wrong[0]; finger('pointerdown', q.x, q.y); step(3); finger('pointermove', q.to, q.y); step(3); finger('pointerup', q.to, q.y); step(30) })
       same(await missing(), all - 1, 'after they were fetched')
       await p.close()
+    }
+  },
+
+  async 'a pie is rubbed off, and a spy is found'(open) {
+    for (const device of [undefined, devices['iPhone 13']]) {
+      const p = await open('', device)
+      const until = async (special) => { for (let n = 4; await answer(p, () => game().special) !== special; n++) { if (await phase(p) === 'album') throw new Error('no ' + special); await well(p, n) } }
+      await until('PIES')
+      const yuck = () => answer(p, () => game().wrong.filter((w) => w.flaw === 'yuck!').length)
+      await answer(p, () => step(40))
+      const all = await yuck()
+      // One finger, down once, left and right.
+      await answer(p, () => { const q = game().wrong[0]; finger('pointerdown', q.x, q.y); for (let i = 1; i < 40; i++) { finger('pointermove', q.x + 30 * Math.sin(i / 2), q.y); step(1) } finger('pointerup', q.x, q.y); step(3) })
+      const left = await yuck()
+      if (left >= all) throw new Error(`${left} of ${all} pies are left`)
+      await p.close()
+      const o = await open('', device)
+      for (let n = 4; await answer(o, () => game().special) !== 'SPY'; n++) await well(o, n)
+      await answer(o, () => step(40))
+      same(await answer(o, () => game().wrong.map((w) => w.flaw).join()), 'a spy!', 'who is wrong')
+      await answer(o, () => { const q = game().wrong[0]; tap(q.x, q.y); step(20); tap(q.x, q.y) })
+      same(await answer(o, () => { for (let i = 0; i < 80 && phase() !== 'reveal'; i++) step(1); return phase() }), 'reveal', 'after the spy was found')
+      await o.close()
     }
   },
 

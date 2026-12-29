@@ -66,7 +66,7 @@ aside{grid-row:1/3;grid-column:2;background:#bfe8df;border:var(--rim) solid var(
 aside h3{font-size:calc(var(--u)*2.8)}
 aside canvas{height:calc(var(--u)*23);width:auto;min-height:0;flex-shrink:1}
 #name{font-size:calc(var(--u)*3)}
-aside p{font-weight:700;font-size:calc(var(--u)*1.7)}
+#another{margin:calc(var(--u)*.7) 0}aside p{font-weight:700;font-size:calc(var(--u)*1.7)}
 #take{grid-column:2;display:flex;align-items:center;gap:calc(var(--u)*1.2);font:calc(var(--u)*2.2) 'Lilita One'}
 #take canvas{width:calc(var(--u)*10.5);height:auto;border-radius:calc(var(--u)*.6)}
 #again{grid-row:3;grid-column:1;justify-self:center;align-self:center}

@@ -14,7 +14,7 @@ fun List<Place>.at(group: Group, shot: Shot, width: Double): List<Place> = map {
         val right = p.x >= width / 2
         // Where everybody is shy, nobody hides behind the others.
         val before = if (group.shy) count { it.y == p.y && (it.x >= width / 2) == right && if (right) it.x > p.x else it.x < p.x } else 0
-        val edge = (6 + before * 84.0).let { if (right) width - it * p.scale else it * p.scale }
+        val edge = (if (group.guests[p.guest].who.habit == Habit.SPY) -170.0 else 6 + before * 84.0).let { if (right) width - it * p.scale else it * p.scale }
         Place(p.guest, p.x + (edge - p.x) * away, p.y, p.scale, p.lift, p.key)
     }
 }
@@ -58,6 +58,38 @@ fun Pen.pigeon(flight: Wings, group: Group, tick: Int, places: List<Place>, face
             line(INK, 4.0) { moveTo(-24.0, 24.0); quadraticCurveTo(0.0, 26.0, 14.0, 10.0) }
         }
     }
+}
+
+/** Cream in a face, and [left] says how much of it. */
+fun Pen.pie(x: Double, y: Double, r: Double, left: Double, turn: Int) = at(x, y, r / 70 * (0.62 + 0.38 * left)) {
+    val rng = Rng(turn * 71 + 5)
+    val spikes = List(11) { rng.between(0.82, 1.22) }
+    fun Pen.splat(size: Double) {
+        for (k in 0..11) {
+            val a = k * 2 * PI / 11
+            val q = 84 * size * spikes[k % 11]
+            val px = kotlin.math.cos(a) * q
+            val py = sin(a) * q
+            if (k == 0) moveTo(px, py) else {
+                val b = a - PI / 11
+                quadraticCurveTo(kotlin.math.cos(b) * 58 * size, sin(b) * 58 * size, px, py)
+            }
+        }
+        closePath()
+    }
+    inked("#fff4d6", 6.0) { splat(1.0) }
+    // It runs down.
+    for (k in 0..2) inked("#fff4d6", 6.0) { val px = -38.0 + k * 38; moveTo(px - 11, 34.0); lineTo(px - 11, 74.0 + spikes[k] * 22); quadraticCurveTo(px, 92.0 + spikes[k] * 24, px + 11, 74.0 + spikes[k] * 22); lineTo(px + 11, 34.0) }
+    fill("#fff4d6") { splat(0.88) }
+    fill("#ffe0a3") { oval(-8.0, 8.0, 44.0, 30.0) }
+    fill("#fff4d6") { oval(-2.0, 0.0, 38.0, 25.0) }
+    // Where the finger has been.
+    if (left < 0.9) for (side in listOf(-1, 1)) {
+        inked("#fffdf6", 5.0) { oval(side * 23.0, -14.0, 17.0 * (1.1 - left * 0.5)) }
+        fill(INK) { oval(side * 23.0, -13.0, 7.0) }
+    }
+    inked("#f2405d", 5.0) { oval(26.0, -52.0, 13.0) }
+    line(INK, 4.0) { moveTo(29.0, -64.0); quadraticCurveTo(32.0, -82.0, 46.0, -86.0) }
 }
 
 /** Whoever stood behind them all the time. [part] is how much of it there is already. */

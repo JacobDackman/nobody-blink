@@ -41,11 +41,12 @@ fun play(group: Group, hand: Hand, rng: Rng): Shot {
             continue
         }
         if (then.bombed && scene.bomb > 0) { scene.touch(Bomber); continue }
-        val wrong = group.guests.indices.filter { g -> (group.guests[g].need > 1 && then.pokes[g] == NEVER || scene.tick - hit[g] > hand.late + 14) && group.flaw(g, then).let { it != null && it != Flaw.CROSS } }
+        val wrong = group.guests.indices.filter { g -> (group.guests[g].need > 1 && then.pokes[g] == NEVER || group.messy || scene.tick - hit[g] > hand.late + 14) && group.flaw(g, then).let { it != null && it != Flaw.CROSS } }
         if (wrong.isEmpty()) { next = scene.tick + 3; continue }
         val g = rng.pick(wrong)
         // Somebody who takes several pokes gets them quickly.
         if (group.guests[g].need > 1) next = scene.tick + hand.every * 2 / 3
+        if (group.messy) next = scene.tick + hand.every * 2 / 3
         if (group.shy) next = scene.tick + hand.every * 3 / 2
         hit[g] = scene.tick
         scene.touch(if (g in then.birds) Pigeon(g) else Someone(g))

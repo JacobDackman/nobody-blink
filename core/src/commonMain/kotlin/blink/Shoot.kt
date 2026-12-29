@@ -21,7 +21,7 @@ data class Group(val guests: List<Guest>, val time: Int, val bomber: Int, val tw
 
 /** What is wrong with a face in a picture, the funniest first. */
 enum class Flaw(val word: String) {
-    BOMB("photobomb!"), BIRD("pigeon!"), CRY("waaah!"), CROSS("hey!"), GUM("gum!"), SNEEZE("achoo"), TONGUE("bleh"), NOSE("nose!"), YAWN("yawn"), GIGGLE("haha!"), BLUR("blurry!"), BLINK("zzz"), GROUND("jump!"), PEEK("peek!"),
+    BOMB("photobomb!"), SPY("a spy!"), PIE("yuck!"), BIRD("pigeon!"), CRY("waaah!"), CROSS("hey!"), GUM("gum!"), SNEEZE("achoo"), TONGUE("bleh"), NOSE("nose!"), YAWN("yawn"), GIGGLE("haha!"), BLUR("blurry!"), BLINK("zzz"), GROUND("jump!"), PEEK("peek!"),
     BORING("boring!"), AWAY("hello?"), GLUM("smile!"), HIDDEN("hiding!"), LATE("wait!")
 }
 
@@ -99,10 +99,14 @@ fun Group.away(guest: Int, shot: Shot) = away(guests[guest].who, shot.pokes[gues
 private const val GONE = 0.12
 
 fun Group.flaw(guest: Int, shot: Shot): Flaw? = when {
-    guest in shot.birds -> Flaw.BIRD
+    guest in shot.birds -> if (messy) Flaw.PIE else Flaw.BIRD
+    guests[guest].who.habit == Habit.SPY -> if (away(guest, shot) > 0.9) null else Flaw.SPY
     away(guest, shot) > GONE -> Flaw.LATE
     else -> flaw(guests[guest], face(guest, shot))
 }
+
+/** Whether somebody stands at the edge who should be in the picture. */
+fun Group.missing(guest: Int, shot: Shot) = guests[guest].who.habit != Habit.SPY && away(guest, shot) > 0.5
 
 /** What is wrong with everybody in a picture. */
 fun Group.flaws(shot: Shot) = guests.indices.map { flaw(it, shot) }

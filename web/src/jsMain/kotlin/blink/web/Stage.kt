@@ -157,7 +157,7 @@ fun Pen.group(group: Group, places: List<Place>, faces: List<Face>, dark: Boolea
             continue
         }
         at(p.x, p.y, p.scale) {
-            figure(look, faces[p.guest], if (g.who.call in HANDS_UP || g.who.habit == Habit.RUN) Habit.HOP else g.who.habit, p.lift, dark)
+            figure(look, faces[p.guest], if (g.who.call in HANDS_UP || g.who.habit == Habit.RUN || g.who.habit == Habit.SPY) Habit.HOP else g.who.habit, p.lift, dark)
         }
     }
 }

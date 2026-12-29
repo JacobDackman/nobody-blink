@@ -84,7 +84,7 @@ class SceneTest {
     @Test
     fun pokingEverybodyIsNoPlan() {
         // Not counting the baby and the flock, where everything has to be quick.
-        val groups = (1..40).flatMap { seed -> (1..9).map { cast(seed, it) } }.filter { g -> !g.baby && !g.flock && g.call != Call.JUMP }
+        val groups = (1..40).flatMap { seed -> (1..9).map { cast(seed, it) } }.filter { g -> !g.baby && !g.flock && !g.messy && g.call != Call.JUMP }
         val fine = groups.count(::mash)
         assertTrue(fine < groups.size * 0.2, "$fine of ${groups.size}")
     }
@@ -137,6 +137,46 @@ class SceneTest {
             repeat(NERVE + 2) { scene.step() }
         }
         assertFalse(scene.bomb(1))
+    }
+
+    @Test
+    fun aSpyHasToGoAndEverybodyElseStays() {
+        for (seed in 1..20) {
+            val group = (4..11).map { cast(seed, it) }.first { it.special == Special.SPY }
+            val scene = Scene(group)
+            repeat(40) { assertNull(scene.step()) }
+            val spy = scene.wrong().single()
+            assertEquals(Habit.SPY, group.guests[spy].who.habit)
+            assertEquals(Touch.CROSS, scene.touch(Someone((spy + 1) % group.guests.size)))
+            repeat(30) { scene.step() }
+            scene.touch(Someone((spy + 1) % group.guests.size))
+            assertEquals(Touch.POKE, scene.touch(Someone(spy)))
+            repeat(20) { scene.step() }
+            assertEquals(Touch.NUDGE, scene.touch(Someone(spy)), "nobody turns back")
+            assertTrue(group.fine((1..40).firstNotNullOf { scene.step() }))
+        }
+    }
+
+    @Test
+    fun aPieTakesMoreThanOneWipe() {
+        val scene = Scene((4..11).map { cast(3, it) }.first { it.messy })
+        repeat(40) { scene.step() }
+        repeat(WIPES - 1) { assertEquals(Touch.WIPE, scene.touch(Pigeon(0))) }
+        assertEquals(Flaw.PIE, scene.group.flaw(0, scene.shot))
+        assertEquals(Touch.SHOO, scene.touch(Pigeon(0)))
+        assertNull(scene.group.flaw(0, scene.shot))
+    }
+
+    @Test
+    fun whoeverIsSentAwayInTimeIsNotInThePicture() {
+        for (late in 15..TRAP - 1) {
+            val scene = Scene(cast(3, 0))
+            scene.touch(Someone(0)); scene.touch(Someone(1))
+            scene.bomb()
+            repeat(late) { assertNull(scene.step()) }
+            assertEquals(Touch.BONK, scene.touch(Bomber))
+            assertFalse((1..60).firstNotNullOf { scene.step() }.bombed, "after $late")
+        }
     }
 
     @Test

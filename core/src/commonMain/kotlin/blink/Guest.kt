@@ -9,7 +9,7 @@ import kotlin.math.sin
 const val SECOND = 60
 
 /** What somebody can't help doing. */
-enum class Habit { BLINK, SLOW, SNEEZE, HOP, GUM, YAWN, NOSE, DREAM, TALK, TONGUE, RUN, CRY }
+enum class Habit { BLINK, SLOW, SNEEZE, HOP, GUM, YAWN, NOSE, DREAM, TALK, TONGUE, RUN, CRY, SPY }
 
 /** What the photographer wants to see. */
 enum class Call { CHEESE, JUMP, SILLY, NAP, SERIOUS, FREEZE }
@@ -61,7 +61,7 @@ fun act(who: Manner, t: Double, poked: Double?, cross: Boolean = false): Face {
         face[ARM_L] = 0.5 + 0.5 * k
         face[ARM_R] = 0.5 + 0.5 * k
     }
-    if (who.habit == Habit.RUN) hurry(face, t, away(who, poked))
+    if (who.habit == Habit.RUN || who.habit == Habit.SPY) hurry(face, t, away(who, poked))
     if (who.call != Call.JUMP) strain(face, who, since, k)
     if (poked != null) ouch(face, poked)
     return face
@@ -83,8 +83,9 @@ private fun glare(face: Face, who: Manner, t: Double) {
     ouch(face, t)
 }
 
-/** How far off somebody is who keeps running away: 0 in their place, 1 at the edge of the picture. */
+/** How far off somebody is who keeps running away: 0 in their place, 1 at the edge of the picture. A spy who was found is gone for good. */
 fun away(who: Manner, poked: Double?): Double {
+    if (who.habit == Habit.SPY) return if (poked == null) 0.0 else ease(poked, 0.1, 0.6)
     if (who.habit != Habit.RUN) return 0.0
     val since = if (poked == null) return 1.0 else poked - who.hears
     val end = who.warms + who.holds
@@ -252,6 +253,12 @@ private fun habit(face: Face, who: Manner, t: Double, on: Double) {
     val b = who.beat
     when (who.habit) {
         null, Habit.SLOW, Habit.HOP, Habit.RUN -> Unit
+        // Looks left, looks right, and smiles as if nothing was the matter.
+        Habit.SPY -> {
+            val shifty = ease(sin(t * 2.6 + b * 9), -0.35, 0.35) * 2 - 1
+            for ((dial, to) in listOf(YAW to shifty * 0.16, PITCH to 0.0, LOOK_X to shifty, LOOK_Y to 0.0, SMILE to 0.7, WIDTH to 0.75, OPEN to 0.18, TEETH to 1.0, SKEW to 0.0, LID_L to 0.2, LID_R to 0.2)) face.pull(dial, to, on)
+            face[BROW] = 0.5 * abs(sin(t * 5)) * on
+        }
         Habit.CRY -> {
             val sob = 0.75 + 0.25 * sin(t * 9)
             for ((dial, to) in listOf(YAW to 0.0, LOOK_X to 0.0, LID_L to 1.0, LID_R to 1.0, SQUINT to 1.0, WORRY to 1.0, BROW to 0.6, SMILE to -0.7, WIDTH to 1.0, TONGUE to 0.0, TEARS to 1.0)) face.pull(dial, to, on)
@@ -383,7 +390,7 @@ fun noises(who: Manner, from: Double, to: Double): List<Noise> {
 
 /** What somebody says when they get poked. */
 val Manner.answer get() = when (call) {
-    Call.CHEESE -> Noise.CHEESE
+    Call.CHEESE -> if (habit == Habit.SPY) Noise.AAH else Noise.CHEESE
     Call.JUMP -> Noise.BOING
     Call.SILLY -> if (trick % 2 == 0) Noise.BLEH else Noise.AAH
     Call.NAP -> Noise.SNORE
