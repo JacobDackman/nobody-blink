@@ -5,10 +5,7 @@ import kotlin.random.Random
 
 enum class Phase { TITLE, POSE, HOLD, REVEAL, ALBUM }
 
-enum class News { HOLD, TAP, CLICK, DROP, NEXT, AGAIN, ALBUM, HOME }
-
-/** Nobody can say "cheese" for longer than this. */
-private const val BREATH = 8 * SECOND - 1
+enum class News { HOLD, BOMB, TAP, CLICK, DROP, NEXT, AGAIN, ALBUM, HOME }
 
 /** On the title, so long without a visitor until the camera plays by itself. */
 private const val ALONE = 7 * SECOND
@@ -53,8 +50,24 @@ class Game(private val book: Book) {
     var tapped = false
         private set
 
-    /** Whoever has let go at the right moment once needs no more help, until something else is called for. */
-    val learned get() = !demo && prints.any { it.group.call == group.call && (it.perfect || it.number < number) }
+    /** The first group comes with help, and so does every other after a picture that went wrong. */
+    val learned get() = !demo && number > 0 && tries == 0
+
+    /** When the photobomber last came up. */
+    private var bombAt = -NERVE
+
+    /** How long the photobomber has been there, or 0. */
+    val bomb get() = (tick - bombAt + 1).let { if (it in 1..BOMB) it else 0 }
+    val nerve get() = tick - bombAt >= NERVE
+
+    /** A friend has the other button: up comes somebody who has no business in the picture. */
+    fun bomb() {
+        if (demo || number == 0 || !nerve || phase != Phase.POSE && phase != Phase.HOLD) return
+        bombAt = tick
+        on(News.BOMB)
+    }
+    /** Would it still be perfect after the time a finger needs to obey? Only then "Let go!" is good advice. */
+    val now get() = ripe && (3..REACT step 3).all { ahead -> group.flaws(Shot(from, tick + ahead)).all { it == null } }
     var on: (News) -> Unit = {}
 
     init {
@@ -69,6 +82,7 @@ class Game(private val book: Book) {
         prints.clear()
         number = 0
         tick = SECOND
+        bombAt = -NERVE
         demo = false
         to(Phase.TITLE)
         on(News.HOME)
@@ -116,7 +130,7 @@ class Game(private val book: Book) {
     }
 
     private fun shoot() {
-        prints += Print(number, group, group.shoot(from, tick))
+        prints += Print(number, group, group.shoot(from, tick, bomb))
         ripe = false
         to(Phase.REVEAL)
         on(News.CLICK)
@@ -144,6 +158,7 @@ class Game(private val book: Book) {
         }
         number++
         tick = SECOND
+        bombAt = -NERVE
         to(Phase.POSE)
         on(News.NEXT)
     }
@@ -165,7 +180,7 @@ class Game(private val book: Book) {
                 hold()
             }
             Phase.HOLD -> {
-                ripe = group.flaws(Shot(from, tick)).all { it == null }
+                ripe = bomb == 0 && group.flaws(Shot(from, tick)).all { it == null }
                 if (demo && (ripe && lateness-- < 0 || !ripe && since > 200) || since >= BREATH) shoot()
             }
             Phase.REVEAL -> if (since > if (print.perfect) PERFECT else FLAWED) proceed()
@@ -175,11 +190,15 @@ class Game(private val book: Book) {
     }
 
     companion object {
+        /** Nobody can say "cheese" for longer than this. */
+        const val BREATH = 8 * SECOND - 1
+
         /** A group needs so long to come in, and a finger so long to stop skipping. */
         const val ARRIVAL = 26
 
         /** Anything shorter isn't a hold. */
         const val TAP = 20
+        private const val REACT = 12
         const val SKIP = 80
         const val PERFECT = 165
         const val FLAWED = 235

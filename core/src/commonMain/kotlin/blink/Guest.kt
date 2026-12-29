@@ -115,7 +115,7 @@ private fun crack(face: Face, who: Manner, t: Double) {
 }
 
 /** The part of a jump that is spent in the air. */
-private const val AIR = 0.7
+private const val AIR = 0.74
 
 /** Up and down, as high as they can, until their legs give in. */
 private fun jump(face: Face, who: Manner, since: Double) {
@@ -179,7 +179,8 @@ private fun habit(face: Face, who: Manner, t: Double, since: Double, smile: Doub
         Habit.SNEEZE -> sneeze(face, (t + b * 5) % 4.6)
         Habit.HOP -> {
             val x = (t + b) % 0.85
-            val up = if (x < 0.55) sin(x / 0.55 * PI) else 0.0
+            // First of all, a good look at everybody: here I am.
+            val up = maxOf(if (x < 0.55) sin(x / 0.55 * PI) else 0.0, 0.92 * (1 - ease(t, 2.0, 2.3)))
             face[HOP] = up
             face[STRETCH] += if (x < 0.55) 0.12 * (1 - 2 * abs(x / 0.55 - 0.5)) else -0.22 * bump(x, 0.55, 0.62, 0.66, 0.85)
             face[ARM_L] = 0.5 + 0.5 * up

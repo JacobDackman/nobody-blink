@@ -15,6 +15,9 @@ private const val MOST_TICKS = 5.0
 private const val MOST_TROUBLE = 30
 private val KEYS = setOf("Space", "Enter")
 
+/** The other button, for a friend. */
+private const val BOMB_KEY = "KeyB"
+
 fun main() {
     val book = Book()
     val sound = Sound()
@@ -40,12 +43,17 @@ fun main() {
     fun onButton(target: Any?) = (target as? Element)?.closest("button") != null
     window.addEventListener("keydown", {
         it as KeyboardEvent
+        if (it.code == BOMB_KEY && !it.repeat && !open()) game.bomb()
         if (it.code !in KEYS || open() || onButton(it.target)) return@addEventListener
         it.preventDefault()
         if (!it.repeat) if (game.phase == Phase.ALBUM) { if (game.since > Game.SKIP) game.home() } else game.press()
     })
     window.addEventListener("keyup", { if ((it as KeyboardEvent).code in KEYS) game.release() })
     window.addEventListener("pointerdown", { if ((it as PointerEvent).isPrimary && !open() && !onButton(it.target)) game.press() })
+    // With another finger, while the first one holds.
+    find("bomb").addEventListener("pointerdown", { game.bomb() })
+    // A button that was clicked would swallow the space bar from then on.
+    find("bomb").addEventListener("mousedown", { it.preventDefault() })
     window.addEventListener("pointerup", { if ((it as PointerEvent).isPrimary) game.release() })
     window.addEventListener("pointercancel", { game.drop() })
     window.addEventListener("blur", { game.drop() })
@@ -53,6 +61,7 @@ fun main() {
     (document.activeElement as? HTMLButtonElement)?.blur()
 
     var pad = false
+    var other = false
     var last = window.performance.now()
     var owed = 0.0
     var trouble = 0
@@ -62,10 +71,14 @@ fun main() {
         owed = minOf(owed + (now - last) * SECOND / 1000, MOST_TICKS)
         last = now
         try {
-            val down = pressed() && !open()
+            val down = pressed(0) && !open()
             if (down && !pad) if (game.phase == Phase.ALBUM) { if (game.since > Game.SKIP) game.home() } else game.press()
             if (!down && pad) game.release()
             pad = down
+            // The second gamepad belongs to the friend.
+            val bomb = pressed(1)
+            if (bomb && !other && !open()) game.bomb()
+            other = bomb
             while (owed >= 1) {
                 owed--
                 game.tick()
@@ -86,9 +99,9 @@ fun main() {
     window.requestAnimationFrame(::loop)
 }
 
-/** Whether any face button of any gamepad is down. */
-private fun pressed(): Boolean {
+/** Whether a face button is down on the [n]th gamepad. */
+private fun pressed(n: Int): Boolean {
     val pads = window.navigator.asDynamic().getGamepads
     if (pads == undefined) return false
-    return js("Array.from(navigator.getGamepads()).some(function (p) { return p && p.buttons.slice(0, 4).some(function (b) { return b.pressed }) })") as Boolean
+    return js("(function (n) { var p = Array.from(navigator.getGamepads()).filter(Boolean)[n]; return !!p && p.buttons.slice(0, 4).some(function (b) { return b.pressed }) })")(n) as Boolean
 }

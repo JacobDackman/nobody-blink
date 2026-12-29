@@ -54,6 +54,7 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
                 if (!game.demo) sound.shutter()
             }
             News.DROP -> sound.drop()
+            News.BOMB -> sound.giggle(game.group.bomber)
             News.TAP -> sound.drop()
             News.NEXT -> {
                 arrival = time
@@ -84,6 +85,7 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
         }
         document.body!!.setAttribute("data-phase", if (game.demo) "title" else game.phase.name.lowercase())
         document.body!!.classList.toggle("demo", game.demo)
+        document.body!!.classList.toggle("first", game.number == 0)
         when (game.phase) {
             Phase.TITLE, Phase.POSE -> live(null)
             Phase.HOLD -> live(game.from)
@@ -102,6 +104,7 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
         if (game.number > 0 && late > 0) pen.translate(width * late * late, 0.0)
         pen.group(game.group, places, faces)
         pen.restore()
+        pen.bomber(game.group, Shot(from ?: 0, game.tick, game.bomb), width, height, places)
     }
 
     /** Sounds that belong to a moment of the reveal, each only once. */
@@ -123,7 +126,7 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
         once(1, worst != null && t > 0.66) { sound.squeak() }
         once(2, worst == null && t > 0.75) { sound.hooray(print.group) }
         once(3, card > 0.05) { sound.slide() }
-        pen.fill(INK) { rect(0.0, 0.0, width, height) }
+        pen.fill(wall(print.number)) { rect(0.0, 0.0, width, height) }
         if (card > 0) pen.room(print.number, width, height)
         pen.save()
         pen.translate(width / 2, height * (0.5 - 0.03 * card))
@@ -185,7 +188,7 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
         val hold = game.phase == Phase.HOLD
         val call = game.group.call
         say("call", when (call) { Call.CHEESE -> "Say cheese!"; Call.JUMP -> "Jump!"; Call.SILLY -> "Silly faces!" })
-        val help = hold && game.ripe && !game.learned
+        val help = hold && !game.learned && game.now
         say("shutter-text", when {
             help -> "Let go!"
             hold -> ""
@@ -193,12 +196,15 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
             else -> "Hold"
         })
         find("shutter").classList.toggle("down", hold)
+        // Nobody has breath for ever: the ring runs out.
+        find("shutter").style.setProperty("--left", if (hold) "${100 - 100 * game.since / Game.BREATH}%" else "100%")
+        find("bomb").classList.toggle("tired", !game.nerve)
         find("shutter").classList.toggle("ripe", help)
         find("shutter").classList.toggle("tapped", game.tapped)
         // The word grows on both sides of the button, where it hides nobody.
         val (start, sound) = when (call) { Call.CHEESE -> "Ch" to "e"; Call.JUMP -> "Ju" to "u"; Call.SILLY -> "Bl" to "e" }
         say("start", if (hold && !help) start else "")
-        say("cheese", if (hold && !help) sound.repeat(min(1 + game.since / 9, if (width > height) 7 else 5)) else "")
+        say("cheese", if (hold && !help) sound.repeat(min(1 + game.since / 9, if (width > height) 5 else 7)) else "")
         say("film", "●".repeat((game.group.tries - game.tries).coerceAtLeast(0)))
         say("count", "${game.number + 1}/${game.groups.size}")
         val t = game.since / SECOND.toDouble()
@@ -206,7 +212,7 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
         say("verdict", when {
             !open -> ""
             game.print.perfect -> "Perfect!"
-            else -> "${game.print.good} of ${game.print.flaws.size}"
+            else -> "${game.print.good} of ${game.print.faces}"
         })
     }
 
@@ -228,7 +234,7 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
             figure.appendChild(small.image)
             for (g in print.flaws.indices) small.mark(small.image.pen(), g, 1.0)
             val note = document.createElement("figcaption")
-            note.textContent = if (print.perfect) "★ Perfect" else "${print.good} of ${print.flaws.size}"
+            note.textContent = if (print.perfect) "★ Perfect" else if (print.shot.bombed) "Photobombed!" else "${print.good} of ${print.faces}"
             figure.appendChild(note)
             figure.addEventListener("click", { enlarge(print) })
             box.appendChild(figure)
@@ -236,6 +242,8 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
         say("score", "${game.round.good} of ${game.round.faces} faces")
         val rank = book.best().indexOfFirst { it.me == game.round.me } + 1
         say("rank", if (book.today.size < 2) "" else if (rank == 1) "Best today!" else "Number $rank today")
+        val bombs = game.prints.count { it.shot.bombed }
+        say("bombs", if (bombs == 0) "" else if (bombs == 1) "1 photobomb" else "$bombs photobombs")
         become()
     }
 

@@ -5,7 +5,7 @@ import kotlin.test.*
 class RoundTest {
     private fun played(seed: Int): Round {
         val visitors = List(8) { Rng(seed + it).below(SEEDS) }
-        val prints = cast(seed, visitors).flatMapIndexed { n, g -> List(1 + n % 3) { Print(n, g, Shot(100 + 300 * it, 190 + 310 * it)) } }
+        val prints = cast(seed, visitors).flatMapIndexed { n, g -> List(1 + n % 3) { Print(n, g, Shot(100 + 300 * it, 190 + 310 * it, it * 9)) } }
         return Round.of(seed, visitors, prints, 4711)
     }
 

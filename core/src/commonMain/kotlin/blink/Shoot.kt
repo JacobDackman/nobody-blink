@@ -9,13 +9,13 @@ data class Guest(val seed: Int, val look: Look, val who: Manner, val behind: Int
 }
 
 /** People who want their picture taken. */
-data class Group(val name: String, val guests: List<Guest>, val tries: Int) {
+data class Group(val name: String, val guests: List<Guest>, val tries: Int, /** Who comes along when a friend can't resist. */ val bomber: Look) {
     val call get() = guests.first().who.call
 }
 
 /** What is wrong with a face in a picture, the funniest first. */
 enum class Flaw(val word: String) {
-    GUM("gum!"), SNEEZE("achoo"), TONGUE("bleh"), NOSE("nose!"), YAWN("yawn"), BLINK("blink"), HIDDEN("who?"), GROUND("jump!"), BORING("boring!"), AWAY("hello?"), GLUM("smile!")
+    BOMB("photobomb!"), GUM("gum!"), SNEEZE("achoo"), TONGUE("bleh"), NOSE("nose!"), YAWN("yawn"), BLINK("blink"), HIDDEN("who?"), GROUND("jump!"), BORING("boring!"), AWAY("hello?"), GLUM("smile!")
 }
 
 /** Looks at a face the way everybody looks at a picture: at what can be seen, not at what it was meant to be. */
@@ -34,8 +34,29 @@ fun flaw(guest: Guest, face: Face): Flaw? = when {
     else -> null
 }
 
-/** One picture: when the photographer began to say "cheese" and when the shutter closed, in ticks. */
-data class Shot(val from: Int, val at: Int)
+/**
+ * One picture: when the photographer began to say "cheese" and when the shutter closed, in ticks. [bomb] is how long the
+ * photobomber had been there, 0 if nobody was.
+ */
+data class Shot(val from: Int, val at: Int, val bomb: Int = 0) {
+    /** -1 if the photobomber comes from the left, 1 if from the right. */
+    val side get() = if ((at - bomb) % 2 == 0) -1 else 1
+    val bombed get() = bomb > 0 && bombFace(this)[HOP] > 0.35
+}
+
+/** So long somebody stays who has no business in the picture, and so long until they dare again. */
+const val BOMB = 54
+const val NERVE = 150
+
+/** The face of the photobomber: up from below, the silliest there is, and gone. */
+fun bombFace(shot: Shot): Face {
+    val t = shot.bomb / SECOND.toDouble()
+    val trick = (shot.at - shot.bomb) / 7
+    return act(Manner(Habit.HOP, 0.0, 2.6, 9.0, 0.0, Call.SILLY, trick), t, t + 0.3).also {
+        it[HOP] = bump(t, 0.0, 0.13, 0.66, BOMB / SECOND.toDouble())
+        it[LEAN] -= 0.18 * shot.side
+    }
+}
 
 /** The face of a guest at a tick, if the photographer says "cheese" since [from]. */
 fun Guest.face(tick: Int, from: Int?): Face =
@@ -45,11 +66,12 @@ fun Guest.face(tick: Int, from: Int?): Face =
 fun Group.flaws(shot: Shot) = guests.map { flaw(it, it.face(shot.at, shot.from)) }
 
 /** A finger is always a bit late. So the camera keeps the best of the last moments, as real ones do. */
-const val KIND = 9
+const val KIND = 12
 
 /** The picture somebody gets who lets go at [at]. */
-fun Group.shoot(from: Int, at: Int): Shot =
-    (maxOf(from, at - KIND)..at).map { Shot(from, it) }.maxWith(compareBy({ s -> flaws(s).count { it == null } }, { it.at }))
+fun Group.shoot(from: Int, at: Int, bomb: Int = 0): Shot =
+    (maxOf(from, at - KIND)..at).map { Shot(from, it, (bomb - at + it).coerceAtLeast(0)) }
+        .maxWith(compareBy({ s -> flaws(s).count { it == null } - if (s.bombed) 1 else 0 }, { it.at }))
 
 /** For somebody who starts to say "cheese" at [from]: the longest time in ticks in which the picture would be perfect. */
 fun Group.window(from: Int, most: Int = 4 * SECOND): Int {

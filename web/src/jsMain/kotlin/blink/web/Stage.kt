@@ -82,6 +82,9 @@ fun arrange(group: Group, width: Double, height: Double, print: Boolean = false)
     return places
 }
 
+/** The color of the wall behind the paper. */
+fun wall(n: Int) = ROOMS[n % ROOMS.size].second
+
 private val ROOMS = listOf("#ffd9a0" to "#ff9f6b", "#bfe8df" to "#5cc9b2", "#ffe39a" to "#f7bd3a", "#d9d3ff" to "#9d93f5", "#ffd0df" to "#ff8fb5", "#c4e4fb" to "#62b9f5")
 
 /** A paper wall that rolls onto the floor, and lamps. */
@@ -114,6 +117,20 @@ fun Pen.room(n: Int, w: Double, h: Double, floor: Double = 0.93) {
 /** The room of the camera, where the button needs its place. */
 fun Pen.studio(n: Int, w: Double, h: Double) = room(n, w, h, frame(w, h, false).floor + 0.015)
 
+/** Where the photobomber comes up: on one side, in front of everybody, and partly out of the picture. */
+fun bombPlace(group: Group, shot: Shot, width: Double, height: Double, places: List<Place>): Place {
+    val scale = places.first().scale * 1.15
+    val look = group.bomber
+    val x = width / 2 + shot.side * minOf(width / 2 - look.base * scale * 0.8, height * 0.75)
+    return Place(group.guests.size, x, height + look.height * scale * 1.1, scale, look.height * 0.75 + height * 0.2 / scale)
+}
+
+fun Pen.bomber(group: Group, shot: Shot, width: Double, height: Double, places: List<Place>) {
+    if (shot.bomb == 0) return
+    val p = bombPlace(group, shot, width, height, places)
+    at(p.x, p.y, p.scale) { figure(group.bomber, bombFace(shot), Habit.HOP, p.lift) }
+}
+
 fun Pen.group(group: Group, places: List<Place>, faces: List<Face>) {
     for (p in places) {
         val g = group.guests[p.guest]
@@ -123,9 +140,9 @@ fun Pen.group(group: Group, places: List<Place>, faces: List<Face>) {
 
 /** Where a face is on the screen: x, y and radius. */
 fun spot(group: Group, p: Place, face: Face): Triple<Double, Double, Double> {
-    val look = group.guests[p.guest].look
-    val up = (look.height - look.head * 1.05) * (1 + face[Dial.STRETCH]) + face[Dial.HOP] * p.lift
-    return Triple(p.x + face[Dial.LEAN] * up * p.scale, p.y - up * p.scale, look.head * 1.22 * p.scale)
+    val look = group.guests.getOrNull(p.guest)?.look ?: group.bomber
+    val tall = (look.height - look.head * 1.05) * (1 + face[Dial.STRETCH])
+    return Triple(p.x + face[Dial.LEAN] * tall * p.scale, p.y - (tall + face[Dial.HOP] * p.lift) * p.scale, look.head * 1.22 * p.scale)
 }
 
 /** A ring somebody drew with a red pen, done up to [part]. */

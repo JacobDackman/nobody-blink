@@ -29,9 +29,10 @@ class Photo(val print: Print, val width: Double, val height: Double, seen: Boole
         val pen = it.pen()
         if (seen) pen.studio(print.number, width, height) else pen.room(print.number, width, height)
         pen.group(print.group, places, print.group.guests.indices.map(print::face))
+        pen.bomber(print.group, print.shot, width, height, places)
     }
 
-    fun spot(guest: Int) = spot(print.group, places.first { it.guest == guest }, print.face(guest))
+    fun spot(guest: Int) = spot(print.group, places.firstOrNull { it.guest == guest } ?: bombPlace(print.group, print.shot, width, height, places), print.face(guest))
 
     /** Moves the pen so that [aim] fills the picture. */
     fun aim(pen: Pen, aim: Aim) {
@@ -49,7 +50,10 @@ class Photo(val print: Print, val width: Double, val height: Double, seen: Boole
         if (part <= 0) return
         val (x, y, r) = spot(guest)
         pen.ring(x, y, r, part, guest * 1.7, RED)
-        if (part > 0.7) pen.words(flaw.word, x, y + r * 1.5, r * 0.62, RED, "#ffffff", -0.08)
+        if (part <= 0.7) return
+        val size = r * minOf(0.62, 4.6 / flaw.word.length)
+        val half = flaw.word.length * size * 0.28
+        pen.words(flaw.word, if (half * 2 < width) x.coerceIn(half, width - half) else width / 2, y + r * 1.5, size, RED, "#ffffff", -0.08)
     }
 }
 

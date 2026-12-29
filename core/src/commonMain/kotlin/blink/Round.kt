@@ -2,14 +2,16 @@ package blink
 
 /** A picture of a group. */
 class Print(val number: Int, val group: Group, val shot: Shot) {
-    val flaws = group.flaws(shot)
+    /** What is wrong with each guest, and at the end with the photobomber, if there is one. */
+    val flaws = group.flaws(shot) + if (shot.bombed) listOf(Flaw.BOMB) else emptyList()
     val good = flaws.count { it == null }
+    val faces get() = group.guests.size
     val perfect = good == flaws.size
 
     /** The guest whose face is the funniest thing in the picture. */
     val worst = flaws.indices.filter { flaws[it] != null }.minByOrNull { flaws[it]!!.ordinal }
 
-    fun face(guest: Int) = group.guests[guest].face(shot.at, shot.from)
+    fun face(guest: Int) = if (guest == faces) bombFace(shot) else group.guests[guest].face(shot.at, shot.from)
 }
 
 /**
@@ -32,7 +34,7 @@ class Round(
     val prints by lazy { kept.mapIndexed { n, shot -> Print(n, groups[n], shot) } }
     val worst by lazy { blooper?.let { (n, shot) -> Print(n, groups[n], shot) } }
     val good get() = prints.sumOf { it.good }
-    val faces get() = prints.sumOf { it.flaws.size }
+    val faces get() = prints.sumOf { it.faces }
 
     fun encode(): String {
         val out = BitWriter()
@@ -56,6 +58,7 @@ class Round(
     private fun put(out: BitWriter, shot: Shot) {
         out.put(shot.from, TICK_BITS)
         out.put(shot.at - shot.from, HOLD_BITS)
+        out.put(shot.bomb, BOMB_BITS)
     }
 
     companion object {
@@ -63,11 +66,12 @@ class Round(
         private const val END = 'Z'
         const val TICK_BITS = 14
         const val HOLD_BITS = 9
+        private const val BOMB_BITS = 6
         const val GROUPS = 6
 
         /** The best picture of each group, the worst face, and how many pictures it took. */
         fun of(seed: Int, visitors: List<Int>, prints: List<Print>, me: Int): Round {
-            val kept = prints.groupBy { it.number }.toList().sortedBy { it.first }.map { (_, all) -> all.maxBy { it.good }.shot }
+            val kept = prints.groupBy { it.number }.toList().sortedBy { it.first }.map { (_, all) -> all.maxWith(compareBy({ it.good }, { !it.shot.bombed })).shot }
             val worst = prints.filter { it.worst != null }.minByOrNull { it.flaws[it.worst!!]!!.ordinal }
             return Round(seed, visitors, kept, worst?.let { it.number to it.shot }, prints.size, me)
         }
@@ -88,7 +92,7 @@ class Round(
         }
 
         private fun read(bits: BitReader): Round {
-            fun shot() = bits.take(TICK_BITS).let { Shot(it, it + bits.take(HOLD_BITS)) }
+            fun shot() = bits.take(TICK_BITS).let { Shot(it, it + bits.take(HOLD_BITS), bits.take(BOMB_BITS)) }
             require(bits.take(4) == VERSION)
             val seed = bits.take(20)
             val me = bits.take(24)

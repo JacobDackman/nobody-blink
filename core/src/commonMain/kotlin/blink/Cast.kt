@@ -94,7 +94,7 @@ private fun Plan.fill(rng: Rng, visitors: List<Int>?): Group {
             if (slot === HOPPER) i + 1 else null,
         )
     }
-    return Group(name, guests, tries)
+    return Group(name, guests, tries, look(rng.below(SEEDS), Size.MIDDLE))
 }
 
 /** There are so many different guests. */

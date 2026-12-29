@@ -223,6 +223,9 @@ class Sound {
         for (g in group.guests) say(g.look, ah, t + 0.36 + g.who.beat * 0.12, 0.6, 1.2 / (group.guests.size + 3), 4.0, -1.0)
     }
 
+    /** Somebody can't believe their own courage. */
+    fun giggle(look: Look) = safely { for (i in 0..3) say(look, ee, now + i * 0.1, 0.08, 0.6, 9.0 - i, 6.0 - i) }
+
     fun slide() = safely { air(now, 0.28, 0.25, 700.0, 2600.0, 0.8, 0.08) }
 
     /** A new guest says hello. */
