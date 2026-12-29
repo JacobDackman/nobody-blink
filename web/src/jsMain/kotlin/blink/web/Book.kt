@@ -39,7 +39,7 @@ class Book {
     /** The guest that the last player became, some of those before, and until there are enough, people nobody has ever seen. */
     fun visitors(): List<Int> {
         val all = entries.asReversed().take(40).mapNotNull { it.round?.me }.distinct()
-        return (all.take(1) + all.drop(1).shuffled() + List(CROWD) { somebody() }).distinct().take(CROWD)
+        return (all.take(1) + all.drop(1).shuffled()).toMutableSet().also { while (it.size < CROWD) it += somebody() }.take(CROWD)
     }
 
     /** Everybody who came today, in the order they came. */

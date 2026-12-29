@@ -1,0 +1,8 @@
+quick: 49 pictures (26 to 60) in 183 seconds, 549 stars, half of them between 505 and 601, best 682
+  missed 0% 0% 0% 0% 0% 0% 0% 0% 0% 1% 0% 0% 1% 0% 1% 1% 0% 0% 7% 0% 1% 6% 1% 1% 6% 0% 1% 9% 2% 12%
+normal: 21 pictures (16 to 30) in 92 seconds, 214 stars, half of them between 190 and 230, best 312
+  missed 0% 0% 0% 0% 0% 0% 0% 0% 0% 3% 1% 4% 14% 12% 17% 53% 19% 20% 74% 27% 28% 63% 25% 18% 89% 10% 55% - - -
+slow: 15 pictures (10 to 21) in 78 seconds, 140 stars, half of them between 126 and 151, best 196
+  missed 0% 0% 4% 5% 1% 1% 10% 4% 11% 33% 18% 20% 61% 29% 36% 100% 44% 46% 100% - - - - - - - - - - -
+blind: 5 pictures (4 to 10) in 37 seconds, 22 stars, half of them between 9 and 32, best 85
+  missed 0% 75% 71% 79% 52% 52% 84% 60% 88% - - - - - - - - - - - - - - - - - - - - -

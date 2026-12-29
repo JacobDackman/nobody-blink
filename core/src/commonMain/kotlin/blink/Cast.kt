@@ -78,7 +78,7 @@ private fun <T> deal(pack: List<T>, seed: Int, n: Int): T {
     return shuffle.pick(rest)
 }
 
-val Group.baby get() = special == Special.NURSERY
+val Group.giant get() = special == Special.NURSERY
 val Group.shy get() = special == Special.WALLFLOWERS
 val Group.flock get() = special == Special.PARK
 val Group.messy get() = special == Special.PIES

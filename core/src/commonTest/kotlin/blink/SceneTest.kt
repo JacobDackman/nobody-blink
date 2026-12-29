@@ -84,7 +84,7 @@ class SceneTest {
     @Test
     fun pokingEverybodyIsNoPlan() {
         // Not counting the baby and the flock, where everything has to be quick.
-        val groups = (1..40).flatMap { seed -> (1..9).map { cast(seed, it) } }.filter { g -> !g.baby && !g.flock && !g.messy && g.call != Call.JUMP }
+        val groups = (1..40).flatMap { seed -> (1..9).map { cast(seed, it) } }.filter { g -> !g.giant && !g.flock && !g.messy && g.call != Call.JUMP }
         val fine = groups.count(::mash)
         assertTrue(fine < groups.size * 0.2, "$fine of ${groups.size}")
     }

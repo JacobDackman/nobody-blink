@@ -83,8 +83,9 @@ judged by somebody impartial before anything was built. [WORKFLOW.md](WORKFLOW.m
 
 The players who tested it so far are AI, too. What they wrote is in [docs/players](docs/players).
 
-Games in which you hurry to get people ready for a photo have been made before, *WarioWare* and *Mario Party* among them, and
-juggling many small needs at once is as old as waiter games.
+Group photos have been a game before: in *Smile at the Birdie* (Global Game Jam 2024) you pull faces until every friend laughs, and
+Mario Party's *Flash Forward* is a brawl for the best place in the picture. We found both only after this one was built. Here the
+photographer is a finger, everybody falls back into their habits, and what counts as a good face changes with every group.
 
 ## Licence
 

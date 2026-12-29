@@ -79,10 +79,10 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
         val who = (game.target as? Someone)?.let { game.group.guests[it.guest] }
         when (game.touch) {
             Touch.POKE -> {
-                if (game.group.baby && who!!.who.habit == Habit.GUM) sound.noise(Noise.POP, who.look, 1.0)
+                if (game.group.giant && who!!.who.habit == Habit.GUM) sound.noise(Noise.POP, who.look, 1.0)
                 sound.noise(who!!.who.answer, who.look, 1.0)
             }
-            Touch.NUDGE -> if (game.group.baby) sound.tickle(who!!.look, game.scene.part(0)) else sound.nudge(who!!.look)
+            Touch.NUDGE -> if (game.group.giant) sound.tickle(who!!.look, game.scene.part(0)) else sound.nudge(who!!.look)
             Touch.WARN, Touch.CROSS -> {
                 if (game.touch == Touch.CROSS) sound.hey(who!!.look) else sound.nudge(who!!.look)
                 val word = if (game.touch == Touch.CROSS) "hey!" else "I'm fine!"
@@ -141,7 +141,7 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
         if (game.phase == Phase.POSE) for (p in places) if (game.group.missing(p.guest, shot)) pen.gap(p, game.group.guests[p.guest].look.base * 0.9)
         pen.group(game.group, now, faces, dark, numbers = !keys)
         for (p in now) if (scene.group.guests[p.guest].who.habit == Habit.BLINK && scene.tick >= ARRIVAL && faces[p.guest][Dial.LID_L] > 0.8) spot(game.group, p, faces[p.guest]).let { (x, y, r) ->
-            pen.zzz(x, y, r, if (game.group.baby) 3 else maxOf(1, game.group.guests[p.guest].need - (scene.part(p.guest) * game.group.guests[p.guest].need + 0.5).toInt()), time)
+            pen.zzz(x, y, r, if (game.group.giant) 3 else maxOf(1, game.group.guests[p.guest].need - (scene.part(p.guest) * game.group.guests[p.guest].need + 0.5).toInt()), time)
         }
         if (keys && !dark) for (p in now) pen.key(p, hidden(p))
         pen.restore()
@@ -161,7 +161,7 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
         pows.removeAll { time - it.at > 0.3 }
         pointing = false
         if (game.number == 0) finger()
-        else if (game.group.baby && scene.part(0) < 0.25 && scene.tick > ARRIVAL + 20) {
+        else if (game.group.giant && scene.part(0) < 0.25 && scene.tick > ARRIVAL + 20) {
             // Many pokes, and quickly.
             val (x, y, r) = spot(game.group, now[0], faces[0])
             val down = abs(sin(time * 13))
@@ -237,7 +237,7 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
             } else {
                 found -= g
                 val part = scene.part(g)
-                if (game.group.baby && part < 1) pen.meter(x, y, min(r * 1.25, width * 0.45), part, game.group.guests[g].need)
+                if (game.group.giant && part < 1) pen.meter(x, y, min(r * 1.25, width * 0.45), part, game.group.guests[g].need)
             }
         }
     }
@@ -343,7 +343,7 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
         // One eye first.
         Habit.BLINK -> if (face[Dial.LID_L] > 0.8) face[Dial.LID_R] = 1 - 0.85 * part else Unit
         // Larger and larger, until it bursts.
-        Habit.GUM -> if (face[Dial.BUBBLE] > 0.2 && game.group.baby) { face[Dial.BUBBLE] = 0.4 + 1.1 * part; face[Dial.CROSS] = part; face[Dial.POP] = part } else Unit
+        Habit.GUM -> if (face[Dial.BUBBLE] > 0.2 && game.group.giant) { face[Dial.BUBBLE] = 0.4 + 1.1 * part; face[Dial.CROSS] = part; face[Dial.POP] = part } else Unit
         else -> Unit
     }
 

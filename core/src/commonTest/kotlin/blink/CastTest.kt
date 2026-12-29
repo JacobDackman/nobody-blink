@@ -53,6 +53,21 @@ class CastTest {
     }
 
     @Test
+    fun theSecondGiantHasAnotherTrouble() {
+        for (seed in 1..40) {
+            val giants = List(22) { cast(seed, it) }.filter { it.giant }.map { it.guests[0].who.habit }
+            assertTrue(giants.zipWithNext().all { (a, b) -> a != b }, "$seed $giants")
+        }
+    }
+
+    @Test
+    fun wheneverAllAreAskedForTheSameSomeDoItAlready() {
+        for (group in groups) if (group.call in setOf(Call.NAP, Call.SILLY, Call.SERIOUS, Call.FREEZE)) {
+            assertTrue(group.guests.count { it.ready } in 1..group.guests.size - 2, "${group.guests}")
+        }
+    }
+
+    @Test
     fun nobodyHidesInTheDark() {
         for (group in groups) if (group.twist == Twist.DARK) assertTrue(group.guests.all { it.behind == null })
     }
@@ -62,7 +77,7 @@ class CastTest {
 
     @Test
     fun aPokeInTheLastMomentStillCounts() {
-        for (group in groups) for (i in group.guests.indices) if (!group.baby && group.guests[i].who.hears < 0.1 && group.guests[i].who.habit !in setOf(Habit.RUN, Habit.SPY)) {
+        for (group in groups) for (i in group.guests.indices) if (!group.giant && group.guests[i].who.hears < 0.1 && group.guests[i].who.habit !in setOf(Habit.RUN, Habit.SPY)) {
             val shot = group.shoot(Shot(group.time, List(group.guests.size) { if (it == i) 6 else NEVER }))
             assertNull(group.flaw(i, shot), "${group.guests[i].who}")
         }

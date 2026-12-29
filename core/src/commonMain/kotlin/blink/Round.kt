@@ -9,7 +9,7 @@ class Print(val number: Int, val group: Group, val shot: Shot) {
     val perfect = good == flaws.size
 
     /** One for every good face, and all of them twice if there are no others. */
-    val stars get() = if (!perfect) good else bonus + if (group.baby) 10 else good * 2
+    val stars get() = if (!perfect) good else bonus + if (group.giant) 10 else good * 2
 
     /** A star for every second that was left, except in the first picture, which starts when the player does. */
     val bonus get() = if (!perfect || number == 0) 0 else ((ARRIVAL + group.time - shot.at) / SECOND).coerceAtLeast(0)
