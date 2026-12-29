@@ -52,8 +52,8 @@ class Photo(val print: Print, val width: Double, val height: Double, seen: Boole
         pen.translate(width / 2, height * 0.46)
         pen.scale(big, big)
         // Never beyond the rim, where there is nothing to see.
-        val ax = (x * k + width / 2 * (1 - k)).let { if (big < 1) it else it.coerceIn(width / 2 / big, width - width / 2 / big) }
-        val ay = (y * k + height * 0.46 * (1 - k)).let { if (big < 1) it else it.coerceIn(height * 0.46 / big, height - height * 0.54 / big) }
+        val ax = within(x * k + width / 2 * (1 - k), width / 2 / big, width - width / 2 / big)
+        val ay = within(y * k + height * 0.46 * (1 - k), height * 0.46 / big, height - height * 0.54 / big)
         pen.translate(-ax, -ay)
     }
 
@@ -66,9 +66,12 @@ class Photo(val print: Print, val width: Double, val height: Double, seen: Boole
         if (part <= 0.7) return
         val size = r * minOf(0.62, 4.6 / flaw.word.length)
         val half = flaw.word.length * size * 0.28
-        pen.words(flaw.word, if (half * 2 < width) x.coerceIn(half, width - half) else width / 2, y + r * 1.5, size, RED, "#ffffff", -0.08)
+        pen.words(flaw.word, if (half * 2 < width) x.coerceIn(half, width - half) else width / 2, min(y + r * 1.5, height - size * 0.25), size, RED, "#ffffff", -0.08)
     }
 }
+
+/** Between [from] and [to]. Rounding may put them the wrong way round when nothing is left between them. */
+private fun within(x: Double, from: Double, to: Double) = max(from, min(to, x))
 
 /** Fat letters with a rim. */
 fun Pen.words(text: String, x: Double, y: Double, size: Double, color: String, rim: String, turn: Double = 0.0, align: CanvasTextAlign = CanvasTextAlign.CENTER) {

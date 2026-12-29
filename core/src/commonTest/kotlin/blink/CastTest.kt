@@ -69,7 +69,7 @@ class CastTest {
     fun thereIsAlwaysSomethingToDo() {
         for (group in groups) assertTrue(group.flock || group.baby || group.guests.count { !it.ready } >= 2)
         assertTrue(groups.count { g -> g.guests.any { it.ready } } > groups.size / 3)
-        for (round in rounds) assertTrue(round[NURSERY].baby && round[PARK].flock && !round[0].guests.any { it.ready })
+        for (round in rounds) assertTrue(round[NURSERY].baby && round[PARK].flock && round[PARTY].shy && !round[0].guests.any { it.ready })
     }
 
     @Test

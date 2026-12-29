@@ -12,6 +12,9 @@ const val SURE = 18
 /** Two pokes as fast as this were meant as one. */
 private const val TWICE = 16
 
+/** Nobody can see something and stop their finger any faster. */
+private const val SIGHT = 14
+
 /** Something that a finger can hit. */
 sealed interface Target
 data class Someone(val guest: Int) : Target
@@ -50,7 +53,11 @@ class Scene(val group: Group, private val patient: Boolean = false) {
 
     /** How long the photobomber has been there, or 0. */
     val bomb get() = if (bombAt == NONE) 0 else (tick - bombAt + 1).let { if (it in 1..BOMB) it else 0 }
-    val nerve get() = bomb == 0 && (gone == NONE || tick - gone >= NERVE)
+
+    /** How often the friend can still come up in this picture. */
+    var bombs = BOMBS
+        private set
+    val nerve get() = bombs > 0 && bomb == 0 && (gone == NONE || tick - gone >= NERVE)
 
     private fun sits(n: Int) = tick >= landings[n].at + FLIGHT && shooed[n] == NONE
 
@@ -104,24 +111,29 @@ class Scene(val group: Group, private val patient: Boolean = false) {
             cross -= g
             poked[g] = NONE
         }
+        // How long the last poke takes to show.
+        val who = group.guests[g].who
+        val way = maxOf(TWICE, ((who.hears + who.warms) * SECOND).toInt() + 6)
         if (group.content(g, shot)) {
-            // In the air nobody can be helped, and a finger that hits twice means no harm.
-            if (group.call == Call.JUMP || before != NONE && tick - before < TWICE) return Touch.NUDGE
+            // In the air nobody can be helped, and a finger that hits twice, or before it could see what the first time did, means no harm.
+            if (group.call == Call.JUMP || before != NONE && tick - before < TWICE || poked[g] != NONE && tick - poked[g] < way + SIGHT) return Touch.NUDGE
             cross += g
             poked[g] = tick
             return Touch.CROSS
         }
         if (++hits[g] < group.guests[g].need) return Touch.NUDGE
         // It is on its way already.
-        if (poked[g] != NONE && tick - poked[g] < TWICE) return Touch.NUDGE
+        if (poked[g] != NONE && tick - poked[g] < way) return Touch.NUDGE
         poked[g] = tick
         return Touch.POKE
     }
 
-    /** A friend can't resist. False if they have to wait a bit before they dare again. */
-    fun bomb(): Boolean {
+    /** A friend can't resist and comes up on the left if [side] is -1, and on the right if it is 1. False if they have to wait or have had their share. */
+    fun bomb(side: Int = -1): Boolean {
         if (!nerve) return false
-        bombAt = tick
+        bombs--
+        // From when somebody came everybody can tell from which side: odd is left.
+        bombAt = if ((tick % 2 == 1) == (side < 0)) tick else tick - 1
         gone = tick + BOMB
         return true
     }

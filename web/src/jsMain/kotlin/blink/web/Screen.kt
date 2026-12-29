@@ -57,7 +57,7 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
                 arrival = time
                 val call = find("call")
                 call.classList.remove("new")
-                if (game.before?.call != game.group.call || game.group.baby || game.group.flock || game.before?.baby == true || game.before?.flock == true) {
+                if (game.before?.call != game.group.call || listOfNotNull(game.group, game.before).any { it.baby || it.flock || it.shy }) {
                     // Reading the width makes the browser start the animation again.
                     call.offsetWidth
                     call.classList.add("new")
@@ -117,16 +117,21 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
             game.group.face(g, shot).also {
                 if (shot.pokes[g] != scene.tick - scene.felt[g]) ouch(it, (scene.tick - scene.felt[g]) / SECOND.toDouble())
                 if (it[Dial.TEARS] > 0.5) soothe(it, scene.part(g))
+                if (g in held) dangle(it)
             }
         }
-        now = places.at(game.group, shot, width)
+        now = places.at(game.group, shot, width).map(::moved)
         val dark = game.phase == Phase.POSE && game.group.dark(scene.tick)
         if (dark) pen.fill(NIGHT) { rect(0.0, 0.0, width, height) } else pen.studio(game.number, width, height)
         // A new group hurries in from the side.
         val late = 1 - ease(time - arrival, 0.0, 0.4)
         pen.save()
         if (game.number > 0 && late > 0) pen.translate(width * late * late, 0.0)
+        if (game.group.shy) for (p in places) if (game.group.away(p.guest, shot) > 0.5) pen.gap(p, game.group.guests[p.guest].look.base * 0.9)
         pen.group(game.group, now, faces, dark)
+        for (p in now) if (scene.group.guests[p.guest].who.habit == Habit.BLINK && scene.tick >= ARRIVAL && faces[p.guest][Dial.LID_L] > 0.8) spot(game.group, p, faces[p.guest]).let { (x, y, r) ->
+            pen.zzz(x, y, r, maxOf(1, 3 - (scene.part(p.guest) * 3 + 0.5).toInt()), time)
+        }
         if (keys && !dark) for (p in now) pen.key(p, hidden(p))
         pen.restore()
         if (game.phase == Phase.POSE && game.number == REUNION) tag()
@@ -143,6 +148,14 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
             val down = kotlin.math.abs(sin(time * 13))
             pen.finger(x + r * (0.35 + 0.16 * down), y + r * (0.55 + 0.16 * down), r / 78)
         }
+        else if (game.group.shy && game.phase == Phase.POSE && scene.tick > ARRIVAL + 15 && held.isEmpty() && found.isEmpty()) {
+            // From the edge to where there is room, again and again.
+            val home = places.first()
+            val p = now.first { it.guest == home.guest }
+            val (_, y, r) = spot(game.group, p, faces[p.guest])
+            val k = ease((time * 0.9).mod(1.0), 0.1, 0.75)
+            pen.finger(p.x + (home.x - p.x) * k, y + r * 0.4, r / 78)
+        }
         for (w in words) if (time - w.at < 0.8) (time - w.at).let { t -> pen.words("hey!", w.x, w.y - 60 * t * min(width, height) / 720, 44 * ease(t, 0.0, 0.1) * min(width, height) / 720, RED, "#ffffff", -0.12) }
         words.removeAll { time - it.at > 0.8 }
     }
@@ -153,20 +166,80 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
 
     /** The camera shows which faces it likes. Once it likes them all, it clicks. */
     private fun focus(scene: Scene, shot: Shot) {
-        if (watched !== scene) { watched = scene; found.clear() }
+        if (watched !== scene) {
+            watched = scene
+            found.clear()
+            held.clear()
+            moves.clear()
+        }
         if (scene.tick < ARRIVAL) return
+        val all = game.group.fine(shot)
         for (p in now) {
             val g = p.guest
             val (x, y, r) = spot(game.group, p, faces[g])
             if (game.group.flaw(g, shot) == null) {
                 val since = found.getOrPut(g) { time.also { if (game.phase == Phase.POSE && !game.demo) sound.focus(found.size) } }
-                pen.focus(x, y, r, 1 - ease(time - since, 0.0, 0.14), !game.group.content(g, shot))
+                pen.focus(x, y, r, 1 - ease(time - since, 0.0, 0.14), !game.group.content(g, shot), all)
             } else {
                 found -= g
                 val part = scene.part(g)
-                if (part > 0 && part < 1) pen.meter(x, y, min(r * 1.25, width * 0.45), part)
+                if (game.group.baby && part > 0 && part < 1) pen.meter(x, y, min(r * 1.25, width * 0.45), part)
             }
         }
+    }
+
+    /** Whoever hangs on a finger: which guest, how far from them it took hold, and where it is. */
+    private class Held(val dx: Double, val dy: Double, var x: Double, var y: Double)
+
+    private val held = mutableMapOf<Int, Held>()
+    private val fingers = mutableMapOf<Int, Int>()
+
+    /** Whoever was let go comes from there and not from where they would have been. */
+    private class Move(val x: Double, val y: Double, val at: Double)
+
+    private val moves = mutableMapOf<Int, Move>()
+
+    private fun moved(p: Place): Place {
+        held[p.guest]?.let { return Place(p.guest, it.x + it.dx, min(it.y + it.dy, p.y), p.scale, p.lift, p.key) }
+        val from = moves[p.guest] ?: return p
+        val k = ease(time - from.at, 0.0, 0.25)
+        return Place(p.guest, from.x + (p.x - from.x) * k, from.y + (p.y - from.y) * k, p.scale, p.lift, p.key)
+    }
+
+    private fun dangle(face: Face) {
+        for ((dial, to) in listOf(Dial.ARM_L to 1.0, Dial.ARM_R to 1.0, Dial.POP to 0.8, Dial.OPEN to 0.8, Dial.WIDTH to 0.6, Dial.SMILE to 0.3, Dial.BROW to 1.0, Dial.WORRY to 0.3)) face[dial] = to
+        face[Dial.STRETCH] = 0.2 + 0.05 * sin(time * 17)
+        face[Dial.LEAN] = 0.09 * sin(time * 11)
+    }
+
+    /** Takes hold of somebody who is shy. False if there is nobody to be held there. */
+    fun grab(finger: Int, on: Target?, px: Double, py: Double): Boolean {
+        val g = (on as? Someone)?.guest ?: return false
+        if (!game.group.shy || game.phase != Phase.POSE || g in held || game.group.away(g, game.scene.shot) < 0.5) return false
+        val p = now.first { it.guest == g }
+        val x = px * width / window.innerWidth
+        val y = py * height / window.innerHeight
+        held[g] = Held(p.x - x, p.y - y, x, y)
+        fingers[finger] = g
+        sound.squeak()
+        return true
+    }
+
+    fun drag(finger: Int, px: Double, py: Double) {
+        val h = held[fingers[finger] ?: return] ?: return
+        h.x = px * width / window.innerWidth
+        h.y = py * height / window.innerHeight
+    }
+
+    /** Lets go. Whoever is most of the way stays, the others run back. */
+    fun drop(finger: Int): Target? {
+        val g = fingers.remove(finger) ?: return null
+        val h = held.remove(g) ?: return null
+        val home = places.first { it.guest == g }
+        val x = h.x + h.dx
+        moves[g] = Move(x, min(h.y + h.dy, home.y), time)
+        val edge = if (home.x >= width / 2) width else 0.0
+        return if ((x - edge) / (home.x - edge) > 0.55) Someone(g) else null.also { sound.nudge(game.group.guests[g].look) }
     }
 
     /** A baby that somebody tickles cries less and less. */
@@ -236,6 +309,7 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
             o.y = (y - up) * window.innerHeight / height
             o.guest = p.guest
             o.flaw = game.group.flaw(p.guest, shot)!!.word
+            o.to = if (game.group.shy) places.first { it.guest == p.guest }.x * window.innerWidth / width else null
             o
         }.let { all ->
             if (!shot.bombed) return@let all
@@ -362,11 +436,10 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
 
     private fun texts() {
         val call = game.group.call
-        say("call", when (call) { Call.CHEESE -> "Say cheese!"; Call.JUMP -> "Jump!"; Call.SILLY -> "Silly faces!"; Call.NAP -> "Everybody blink!" }.let { if (game.group.baby) "Cheer up!" else if (game.group.flock) "Shoo!" else it })
+        say("call", when (call) { Call.CHEESE -> "Say cheese!"; Call.JUMP -> "Jump!"; Call.SILLY -> "Silly faces!"; Call.NAP -> "Everybody blink!" }.let { if (game.group.baby) "Cheer up!" else if (game.group.shy) "Closer!" else if (game.group.flock) "Shoo!" else it })
         // The seconds, and how much of the whole time is left.
         val waits = game.phase == Phase.TITLE
         val left = if (game.phase == Phase.POSE) game.scene.left else 0
-        say("clock-text", if (waits) "" else "${(left + SECOND - 1) / SECOND}")
         find("clock").style.setProperty("--left", if (waits) "100%" else "${100.0 * left / (game.group.time + if (game.number > 0) ARRIVAL else 0)}%")
         find("clock").classList.toggle("soon", game.phase == Phase.POSE && left <= 3 * SECOND)
         find("bomb").classList.toggle("tired", !game.scene.nerve)
@@ -377,6 +450,7 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
         val counted = game.score - if (game.phase == Phase.REVEAL && game.since < 45) game.print.stars else 0
         say("count", "★ $counted")
         say("friend", if (game.ruined == 0) "For a friend" else "Ruined: ${game.ruined}")
+        say("pips", "●".repeat(game.scene.bombs) + "○".repeat(BOMBS - game.scene.bombs))
         say("bomb-key", if (game.fingers) "Any key" else "B")
         val t = game.since / SECOND.toDouble()
         val open = game.phase == Phase.REVEAL && !game.demo && t > if (game.print.perfect) 0.75 else 2.2
@@ -385,7 +459,7 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
             game.print.perfect -> "Perfect! ★ ${game.print.stars - game.print.bonus}"
             game.number == 0 -> "Once more!"
             game.sabotaged -> "Point for ${name(game.group.bomber)}!"
-            else -> "${game.print.good} of ${game.print.faces}"
+            else -> "Too slow! ${game.print.good} of ${game.print.faces}"
         })
         say("fast", if (open && game.print.perfect && game.print.bonus > 0 && t > 1.0) "Fast! +${game.print.bonus}" else "")
     }
@@ -465,7 +539,8 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
         val c = find("me") as HTMLCanvasElement
         val p = c.pen()
         p.clearRect(0.0, 0.0, c.width.toDouble(), c.height.toDouble())
-        val look = look(game.round.me)
+        // The number is the key in the next picture, and not a name.
+        val look = look(game.round.me).copy(number = 0)
         val t = time - met
         val who = Manner(null, 0.0, 0.2, 2.2, Rng(game.round.me).unit())
         // Smiles, gets tired of it, and starts again.

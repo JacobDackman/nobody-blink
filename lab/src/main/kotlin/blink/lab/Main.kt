@@ -15,6 +15,8 @@ fun mash(group: Group): Shot {
     while (true) {
         scene.step()?.let { return it }
         if (scene.tick < ARRIVAL || scene.tick % 15 != 0) continue
+        // Whoever is shy has to be fetched.
+        if (group.shy) continue
         if (g < group.guests.size) scene.touch(if (g in scene.shot.birds) Pigeon(g) else Someone(g)) else scene.touch(Bomber)
         g = (g + 1) % (group.guests.size + 1)
     }
@@ -44,6 +46,7 @@ fun play(group: Group, hand: Hand, rng: Rng): Shot {
         val g = rng.pick(wrong)
         // Somebody who takes several pokes gets them quickly.
         if (group.guests[g].need > 1) next = scene.tick + hand.every * 2 / 3
+        if (group.shy) next = scene.tick + hand.every * 3 / 2
         hit[g] = scene.tick
         scene.touch(if (g in then.birds) Pigeon(g) else Someone(g))
     }

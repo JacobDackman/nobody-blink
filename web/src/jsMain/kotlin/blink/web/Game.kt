@@ -68,7 +68,7 @@ class Game(private val book: Book) {
     /** How many pictures a friend has ruined. */
     var ruined = 0
         private set
-    val sabotaged get() = meddled && !print.perfect
+    val sabotaged get() = meddled && print.shot.bombed
     var on: (News) -> Unit = {}
 
     init {
@@ -102,8 +102,8 @@ class Game(private val book: Book) {
     }
 
     /** A friend has the other button: up comes somebody who has no business in the picture. */
-    fun bomb() {
-        if (demo || number == 0 || phase != Phase.POSE || !scene.bomb()) return
+    fun bomb(side: Int = if (ruined % 2 == 0) 1 else -1) {
+        if (demo || number == 0 || phase != Phase.POSE || !scene.bomb(side)) return
         meddled = true
         on(News.BOMB)
     }

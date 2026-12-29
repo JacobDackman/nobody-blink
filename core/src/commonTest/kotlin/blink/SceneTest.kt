@@ -92,16 +92,43 @@ class SceneTest {
     }
 
     @Test
+    fun whoeverIsOnTheirWayIsNotSentBack() {
+        for (seed in 1..40) for (n in 1..9) {
+            val scene = Scene(cast(seed, n))
+            for (g in scene.group.guests.indices) if (scene.group.guests[g].who.hears + scene.group.guests[g].who.warms > 0.3 && scene.group.call == Call.CHEESE) {
+                repeat(ARRIVAL) { scene.step() }
+                if (scene.group.flaw(g, scene.shot) == null) continue
+                // Impatient fingers.
+                repeat(12) { scene.touch(Someone(g)); repeat(6) { scene.step() } }
+                assertNull(scene.group.flaw(g, scene.shot), "$seed $n ${scene.group.guests[g].who}")
+                break
+            }
+        }
+    }
+
+    @Test
     fun aFriendCanStopThePictureUntilTheyGetBonked() {
         val scene = Scene(cast(3, 0))
         scene.touch(Someone(0)); scene.touch(Someone(1))
         assertTrue(scene.bomb())
+        assertEquals(-1, scene.shot.side)
         assertFalse(scene.bomb())
         repeat(30) { assertNull(scene.step()) }
         assertTrue(scene.shot.bombed)
         assertEquals(Touch.BONK, scene.touch(Bomber))
         repeat(30) { if (scene.step() != null) return }
         fail("nobody is in the way any more")
+    }
+
+    @Test
+    fun aFriendChoosesTheSideAndHasTwoTries() {
+        val scene = Scene(cast(3, 1))
+        for (side in listOf(1, -1)) {
+            assertTrue(scene.bomb(side))
+            repeat(BOMB) { assertNull(scene.step()); if (scene.bomb > 0) assertEquals(side, scene.shot.side) }
+            repeat(NERVE + 2) { scene.step() }
+        }
+        assertFalse(scene.bomb(1))
     }
 
     @Test

@@ -16,6 +16,9 @@ private const val MOST_TROUBLE = 30
 private val KEYS = setOf("Space", "Enter")
 private val ARROWS = mapOf("ArrowLeft" to -1, "ArrowRight" to 1)
 
+/** Under the left hand. Whoever hits one of these comes up on the left. */
+private val LEFT = "QWERTASDFGZXCVB".map { "Key$it" }.toSet() + (1..5).map { "Digit$it" } + "ArrowLeft"
+
 /** The other button, for a friend. */
 private const val BOMB_KEY = "KeyB"
 
@@ -49,10 +52,10 @@ fun main() {
     window.addEventListener("keydown", {
         it as KeyboardEvent
         if (it.repeat || open()) return@addEventListener
-        if (it.code == BOMB_KEY) return@addEventListener game.bomb()
+        if (it.code == BOMB_KEY) return@addEventListener game.bomb(-1)
         // Whoever began with a finger goes on with it, and every key is the friend's. Combined with others, keys mean something else.
         if (game.phase == Phase.POSE && !game.demo && game.fingers) {
-            if ((it.key.length == 1 || it.code in KEYS || it.code in ARROWS) && !it.ctrlKey && !it.metaKey && !it.altKey) { it.preventDefault(); game.bomb() }
+            if ((it.key.length == 1 || it.code in KEYS || it.code in ARROWS) && !it.ctrlKey && !it.metaKey && !it.altKey) { it.preventDefault(); game.bomb(if (it.code in LEFT) -1 else 1) }
             return@addEventListener
         }
         if (game.phase == Phase.TITLE || game.demo) game.fingers = false
@@ -71,9 +74,12 @@ fun main() {
         it as PointerEvent
         if (!open() && !onButton(it.target)) {
             if (game.phase == Phase.TITLE || game.demo) { game.fingers = true; screen.keys = false }
-            game.poke(screen.hit(it.clientX.toDouble(), it.clientY.toDouble()))
+            val on = screen.hit(it.clientX.toDouble(), it.clientY.toDouble())
+            if (!screen.grab(it.pointerId, on, it.clientX.toDouble(), it.clientY.toDouble())) game.poke(on)
         }
     })
+    window.addEventListener("pointermove", { it as PointerEvent; screen.drag(it.pointerId, it.clientX.toDouble(), it.clientY.toDouble()) })
+    for (end in listOf("pointerup", "pointercancel")) window.addEventListener(end, { it as PointerEvent; screen.drop(it.pointerId)?.let(game::poke) })
     find("bomb").addEventListener("pointerdown", { game.bomb() })
     // A button that was clicked would swallow the space bar from then on.
     find("bomb").addEventListener("mousedown", { it.preventDefault() })

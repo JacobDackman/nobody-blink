@@ -11,7 +11,10 @@ fun List<Place>.at(group: Group, shot: Shot, width: Double): List<Place> = map {
     val away = group.away(p.guest, shot)
     if (away <= 0) p else {
         // At the edge one eye can still be seen, so everybody knows who is missing.
-        val edge = if (p.x >= width / 2) width - 6 * p.scale else 6 * p.scale
+        val right = p.x >= width / 2
+        // Where everybody is shy, nobody hides behind the others.
+        val before = if (group.shy) count { (it.x >= width / 2) == right && if (right) it.x > p.x else it.x < p.x } else 0
+        val edge = (6 + before * 84.0).let { if (right) width - it * p.scale else it * p.scale }
         Place(p.guest, p.x + (edge - p.x) * away, p.y, p.scale, p.lift, p.key)
     }
 }
@@ -82,16 +85,28 @@ fun Pen.ghost(group: Group, places: List<Place>, faces: List<Face>, part: Double
 }
 
 /** What a camera draws around a face that it likes. [new] is 1 when it has just found it, [last] says that it won't stay for long. */
-fun Pen.focus(x: Double, y: Double, r: Double, new: Double, last: Boolean) {
+fun Pen.focus(x: Double, y: Double, r: Double, new: Double, last: Boolean, all: Boolean) {
     val q = r * (0.93 + 0.6 * new)
     val arm = q * 0.4
-    for ((color, wide) in listOf(INK to r * 0.19, (if (last) GOLD else "#3df08a") to r * 0.09)) line(color, wide) {
+    for ((color, wide) in listOf(INK to r * 0.19, (if (all) "#ffffff" else if (last) GOLD else "#3df08a") to r * if (all) 0.13 else 0.09)) line(color, wide) {
         for (sx in listOf(-1, 1)) for (sy in listOf(-1, 1)) {
             moveTo(x + sx * q, y + sy * (q - arm))
             lineTo(x + sx * q, y + sy * q)
             lineTo(x + sx * (q - arm), y + sy * q)
         }
     }
+}
+
+/** A place that waits for somebody. */
+fun Pen.gap(p: Place, wide: Double) = at(p.x, p.y, p.scale) {
+    setLineDash(arrayOf(18.0, 13.0))
+    line("rgba(33,26,56,.55)", 6.0) { ellipse(0.0, 2.0, wide, wide * 0.26, 0.0, 0.0, 2 * PI) }
+    setLineDash(emptyArray())
+}
+
+/** Sleeps, and [n] more pokes are needed. */
+fun Pen.zzz(x: Double, y: Double, r: Double, n: Int, t: Double) {
+    for (k in 0 until n) words("z", x + r * (0.75 + k * 0.42), y - r * (0.75 + k * 0.42) + sin(t * 3 + k) * r * 0.07, r * (0.62 + k * 0.2), "#ffffff", INK, 0.12)
 }
 
 /** How far somebody is who takes more than one poke. */

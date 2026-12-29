@@ -64,7 +64,10 @@ const val NEVER = 511
 
 /** So long somebody stays who has no business in the picture, and so long until they dare again after that, in ticks. */
 const val BOMB = 75
-const val NERVE = 40
+const val NERVE = 15
+
+/** So often a friend can do that in one picture. */
+const val BOMBS = 2
 
 /** The face of the photobomber: up from below, the silliest there is, and gone. */
 fun bombFace(shot: Shot): Face {
