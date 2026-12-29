@@ -9,6 +9,9 @@ const val FLIGHT = 26
 /** So long everybody has to look good at the same time until the camera believes it. */
 const val SURE = 18
 
+/** When only the photobomber is in the way, the camera waits no longer than this. */
+const val TRAP = 45
+
 /** Two pokes as fast as this were meant as one. */
 private const val TWICE = 16
 
@@ -53,6 +56,7 @@ class Scene(val group: Group, private val patient: Boolean = false, private val 
     private var bombAt = NONE
     private var gone = NONE
     private var good = 0
+    private var trap = 0
 
     /** How long the photobomber has been there, or 0. */
     val bomb get() = if (bombAt == NONE) 0 else (tick - bombAt + 1).let { if (it in 1..BOMB) it else 0 }
@@ -146,10 +150,11 @@ class Scene(val group: Group, private val patient: Boolean = false, private val 
         tick++
         if (alone && tick in group.entrances && bomb == 0) bombAt = tick
         val now = shot
-        good = if (due != Int.MAX_VALUE && group.fine(now)) good + 1 else 0
+        good = if (due != Int.MAX_VALUE && group.pretty(now)) good + 1 else 0
+        trap = if (good > 0 && now.bombed) trap + 1 else 0
         // What a code can keep.
         if (due == Int.MAX_VALUE && tick > (1 shl Round.TICK_BITS) / 2) tick = 0
-        return if (good >= SURE) now else if (tick >= due) group.shoot(now) else null
+        return if (good >= SURE && !now.bombed || trap >= TRAP) now else if (tick >= due) group.shoot(now) else null
     }
 
     private companion object {

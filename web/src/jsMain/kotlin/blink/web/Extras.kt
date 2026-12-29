@@ -86,16 +86,29 @@ fun Pen.ghost(group: Group, places: List<Place>, faces: List<Face>, part: Double
 
 /**
  * What a camera draws around a face that it likes. [new] is 1 when it has just found it. The frame opens as [rest] runs out,
- * and changes color for the [last] moments, or when the camera likes them [all].
+ * and gets thick and restless in the [last] moments. It is white when the camera likes them [all].
  */
-fun Pen.focus(x: Double, y: Double, r: Double, new: Double, rest: Double, last: Boolean, all: Boolean) {
-    val q = r * (0.93 + 0.6 * new)
+fun Pen.focus(x: Double, y: Double, r: Double, new: Double, rest: Double, last: Boolean, all: Boolean, t: Double) {
+    val hurry = last && !all
+    val q = r * (0.93 + 0.6 * new + if (hurry) 0.05 * sin(t * 30) else 0.0)
     val arm = q * (0.26 + 0.74 * rest)
-    for ((color, wide) in listOf(INK to r * 0.19, (if (all) "#ffffff" else if (last) GOLD else "#3df08a") to r * if (all) 0.13 else 0.09)) line(color, wide) {
+    for ((color, wide) in listOf(INK to r * 0.19, (if (all) "#ffffff" else if (hurry) "#ff8a1f" else "#3df08a") to r * if (all || hurry) 0.13 else 0.09)) line(color, wide) {
         for (sx in listOf(-1, 1)) for (sy in listOf(-1, 1)) {
             moveTo(x + sx * q, y + sy * (q - arm))
             lineTo(x + sx * q, y + sy * q)
             lineTo(x + sx * (q - arm), y + sy * q)
+        }
+    }
+}
+
+/** Somebody can't keep it up much longer. */
+fun Pen.sweat(x: Double, y: Double, r: Double, t: Double) {
+    for (k in 0..2) {
+        val far = (t * 1.7 + k / 3.0).mod(1.0)
+        val side = if (k % 2 == 0) 1 else -1
+        at(x + side * r * (0.75 + 0.55 * far), y - r * (0.75 + 0.35 * sin(far * PI)), r / 70 * (1 - 0.5 * far)) {
+            rotate(side * 0.7)
+            inked("#7fd0ff", 4.0) { moveTo(0.0, -17.0); bezierCurveTo(12.0, 0.0, 11.0, 12.0, 0.0, 12.0); bezierCurveTo(-11.0, 12.0, -12.0, 0.0, 0.0, -17.0) }
         }
     }
 }

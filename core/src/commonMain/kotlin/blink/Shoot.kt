@@ -15,14 +15,14 @@ data class Guest(val seed: Int, val look: Look, val who: Manner, val behind: Int
  * People who want their picture taken. They have [time] ticks to get it right. [bomber] is who comes along when a friend can't
  * resist, and [shift] moves what the [twist] does, so that it's never the same.
  */
-data class Group(val guests: List<Guest>, val time: Int, val bomber: Int, val twist: Twist? = null, val shift: Int = 0, val flock: Boolean = false) {
+data class Group(val guests: List<Guest>, val time: Int, val bomber: Int, val twist: Twist? = null, val shift: Int = 0, val special: Special? = null) {
     val call get() = guests.first().who.call
 }
 
 /** What is wrong with a face in a picture, the funniest first. */
 enum class Flaw(val word: String) {
-    BOMB("photobomb!"), BIRD("pigeon!"), CRY("waaah!"), CROSS("hey!"), LATE("wait!"), GUM("gum!"), SNEEZE("achoo"), TONGUE("bleh"), NOSE("nose!"), YAWN("yawn"), BLINK("zzz"), GROUND("jump!"), PEEK("peek!"),
-    BORING("boring!"), AWAY("hello?"), GLUM("smile!"), HIDDEN("hiding!")
+    BOMB("photobomb!"), BIRD("pigeon!"), CRY("waaah!"), CROSS("hey!"), GUM("gum!"), SNEEZE("achoo"), TONGUE("bleh"), NOSE("nose!"), YAWN("yawn"), GIGGLE("haha!"), BLUR("blurry!"), BLINK("zzz"), GROUND("jump!"), PEEK("peek!"),
+    BORING("boring!"), AWAY("hello?"), GLUM("smile!"), HIDDEN("hiding!"), LATE("wait!")
 }
 
 /** Looks at a face the way everybody looks at a picture: at what can be seen, not at what it was meant to be. */
@@ -32,6 +32,8 @@ fun flaw(guest: Guest, face: Face): Flaw? = when {
     guest.who.call == Call.JUMP -> if (face[HOP] < 0.3) Flaw.GROUND else null
     guest.who.call == Call.NAP -> if (minOf(face[LID_L], face[LID_R]) < 0.7) Flaw.PEEK else null
     guest.who.call == Call.SILLY -> if (face[SILLY] < 0.55) Flaw.BORING else null
+    guest.who.call == Call.SERIOUS -> if (face[SMILE] > 0.12 || face[OPEN] > 0.2) Flaw.GIGGLE else null
+    guest.who.call == Call.FREEZE -> if (face[MOVE] > 0.3) Flaw.BLUR else null
     face[BUBBLE] > 0.22 -> Flaw.GUM
     guest.behind != null && face[HOP] < 0.9 -> Flaw.HIDDEN
     guest.who.habit == Habit.SNEEZE && abs(face[PITCH]) > 0.55 -> Flaw.SNEEZE
@@ -63,7 +65,7 @@ data class Shot(val at: Int, val pokes: List<Int>, val cross: Set<Int> = emptySe
 const val NEVER = 511
 
 /** So long somebody stays who has no business in the picture, and so long until they dare again after that, in ticks. */
-const val BOMB = 75
+const val BOMB = 90
 const val NERVE = 15
 
 /** So often a friend can do that in one picture. */
@@ -102,8 +104,11 @@ fun Group.flaw(guest: Int, shot: Shot): Flaw? = when {
 /** What is wrong with everybody in a picture. */
 fun Group.flaws(shot: Shot) = guests.indices.map { flaw(it, shot) }
 
+/** Whether everybody looks good who should be there. */
+fun Group.pretty(shot: Shot) = guests.indices.all { flaw(it, shot) == null }
+
 /** Everything alright? */
-fun Group.fine(shot: Shot) = !shot.bombed && guests.indices.all { flaw(it, shot) == null }
+fun Group.fine(shot: Shot) = !shot.bombed && pretty(shot)
 
 /** Whether somebody looks good, and not only just: a poke would be for nothing. */
 fun Group.content(guest: Int, shot: Shot) = flaw(guest, shot) == null && (call == Call.JUMP || face(guest, shot)[WORRY] < 0.25)

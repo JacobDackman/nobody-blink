@@ -42,6 +42,9 @@ class Book {
     /** Everybody who came today, in the order they came. */
     fun crowd() = today.mapNotNull { it.round?.me }.distinct()
 
+    /** At a booth somebody else comes next. A phone stays with its owner. */
+    fun next(): Int = entries.lastOrNull()?.round?.me?.takeIf { window.matchMedia("(pointer:coarse) and (max-width:700px),(pointer:coarse) and (max-height:480px)").matches } ?: somebody()
+
     /** The best of today. Of two the same, the first. */
     fun best() = today.mapNotNull { it.round }.sortedByDescending { it.score }
 

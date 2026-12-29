@@ -18,7 +18,7 @@ class Photo(val print: Print, val width: Double, val height: Double, seen: Boole
         val pen = it.pen()
         if (seen) pen.studio(print.number, width, height) else pen.room(print.number, width, height)
         if (print.haunted && !seen) pen.ghost(print.group, places, faces, 1.0)
-        pen.group(print.group, places, faces)
+        pen.group(print.group, places, faces, still = true)
         for (g in print.shot.birds) pen.pigeon(Wings(g, 1.0, -1), print.group, 0, places, faces)
         pen.bomber(print.group, print.shot, width, height, places)
     }

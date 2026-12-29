@@ -135,12 +135,23 @@ fun Pen.bomber(group: Group, shot: Shot, width: Double, height: Double, places: 
     at(p.x, p.y, p.scale) { figure(look(group.bomber).copy(number = 0), bombFace(shot), Habit.HOP, p.lift, dark) }
 }
 
-fun Pen.group(group: Group, places: List<Place>, faces: List<Face>, dark: Boolean = false) {
+private val HANDS_UP = setOf(Call.JUMP, Call.SILLY, Call.FREEZE)
+
+/** In a [still] picture, whoever moves is there more than once, and nowhere clearly. */
+fun Pen.group(group: Group, places: List<Place>, faces: List<Face>, dark: Boolean = false, still: Boolean = false) {
     for (p in places) {
         val g = group.guests[p.guest]
+        if (still && faces[p.guest][Dial.MOVE] > 0.3) {
+            for (k in listOf(-1.0, 1.0, -0.45, 0.45)) at(p.x + k * 26 * p.scale, p.y, p.scale) {
+                globalAlpha = 0.42
+                val face = Face(faces[p.guest].dials.copyOf()).also { it[Dial.LEAN] += 0.13 * k; it[Dial.ROLL] += 0.2 * k }
+                figure(g.look.copy(number = p.key), face, Habit.HOP, p.lift)
+            }
+            continue
+        }
         at(p.x, p.y, p.scale) {
             // What's on the shirt is the key for it.
-            figure(g.look.copy(number = p.key), faces[p.guest], if (g.who.call == Call.JUMP || g.who.call == Call.SILLY || g.who.habit == Habit.RUN) Habit.HOP else g.who.habit, p.lift, dark)
+            figure(g.look.copy(number = p.key), faces[p.guest], if (g.who.call in HANDS_UP || g.who.habit == Habit.RUN) Habit.HOP else g.who.habit, p.lift, dark)
         }
     }
 }

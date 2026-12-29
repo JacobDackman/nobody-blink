@@ -42,11 +42,13 @@ class CastTest {
     @Test
     fun everythingNewComesEarly() {
         for (round in rounds) {
-            assertEquals(Call.entries.size, round.take(10).map { it.call }.toSet().size)
+            assertEquals(Call.entries.size, round.map { it.call }.toSet().size)
+            assertEquals(Special.entries.toSet(), round.take(9).mapNotNull { it.special }.toSet())
             assertTrue(round.take(3).all { it.twist == null }, "first things first")
             assertEquals(3, round.take(10).mapNotNull { it.twist }.filter { it != Twist.GHOST }.toSet().size)
         }
         assertTrue(rounds.map { r -> r.take(6).map { it.call } }.toSet().size > 4, "the order changes from game to game")
+        assertEquals(Special.entries.toSet(), rounds.mapNotNull { it[4].special }.toSet(), "nobody knows what comes next")
     }
 
     @Test
@@ -69,7 +71,7 @@ class CastTest {
     fun thereIsAlwaysSomethingToDo() {
         for (group in groups) assertTrue(group.flock || group.baby || group.guests.count { !it.ready } >= 2)
         assertTrue(groups.count { g -> g.guests.any { it.ready } } > groups.size / 3)
-        for (round in rounds) assertTrue(round[NURSERY].baby && round[PARK].flock && round[WALLFLOWERS].shy && !round[0].guests.any { it.ready })
+        for (round in rounds) assertFalse(round[0].guests.any { it.ready })
     }
 
     @Test

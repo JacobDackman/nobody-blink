@@ -121,6 +121,16 @@ class SceneTest {
     }
 
     @Test
+    fun whoeverIsNotBonkedInTimeIsInThePicture() {
+        val scene = Scene(cast(3, 0))
+        scene.touch(Someone(0)); scene.touch(Someone(1))
+        scene.bomb()
+        val shot = (1..BOMB).firstNotNullOf { scene.step() }
+        assertTrue(shot.bombed)
+        assertEquals(1, Print(0, scene.group, shot).flaws.count { it != null })
+    }
+
+    @Test
     fun aFriendChoosesTheSideAndHasAFewTries() {
         val scene = Scene(cast(3, 1))
         for (side in listOf(1, -1, -1)) {
@@ -133,7 +143,7 @@ class SceneTest {
 
     @Test
     fun pigeonsStayAwayOnceTheyAreGone() {
-        val scene = Scene(cast(3, PARK))
+        val scene = Scene((4..8).map { cast(3, it) }.first { it.flock })
         repeat(120) { scene.step() }
         assertEquals(5, scene.shot.birds.size)
         for (g in 0..4) assertEquals(Touch.SHOO, scene.touch(Pigeon(g)))

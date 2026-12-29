@@ -22,6 +22,8 @@ private val SHY = Slot(Habit.RUN, 0.0, 0.1, 5.0)
 private val BABY = Slot(Habit.CRY, 0.0, 0.15, 5.0, need = 8)
 private val CLOWN = Slot(null, 0.03, 0.12, 2.3, Call.SILLY)
 private val SLEEPER = Slot(null, 0.03, 0.12, 2.1, Call.NAP)
+private val GIGGLER = Slot(null, 0.03, 0.12, 2.2, Call.SERIOUS)
+private val DANCER = Slot(null, 0.02, 0.08, 2.3, Call.FREEZE)
 
 /** The more of them, the higher they have to jump to meet in the air. */
 private fun jumpers(n: Int) = Slot(null, 0.02, 0.0, 0.45 + 0.3 * n, Call.JUMP).let { one -> List(n) { one } }
@@ -35,27 +37,38 @@ private val ANY = Slot(null, 0.0, 0.0, 0.0)
 /** How many of the last players stand in the group that is made of them. */
 const val CROWD = 6
 
-/** The group that the last players stand in, and every sixth after it. */
-const val REUNION = 4
+/** Groups that are something else altogether. */
+enum class Special {
+    /** Made of those who played last. */
+    REUNION,
 
-/** One very large baby, and every sixth after it. */
-const val NURSERY = 5
+    /** One very large baby. */
+    NURSERY,
 
-/** A group too shy to come into the picture, and every sixth after it. */
-const val WALLFLOWERS = 7
+    /** Everybody stands around at the edge, too shy to come into the picture. */
+    WALLFLOWERS,
 
-/** A flock of pigeons, and every sixth after it. */
-const val PARK = 8
+    /** A flock of pigeons, and somebody behind them. */
+    PARK,
+}
 
-private fun special(n: Int) = n < 2 || n % 6 == REUNION || n % 6 == NURSERY || n >= WALLFLOWERS && n % 6 == WALLFLOWERS % 6 || n >= PARK && n % 6 == PARK % 6
+/** Two of these, then an ordinary group. Each game has them in an order of its own, and all of them before one comes again. */
+private fun special(seed: Int, n: Int) = if (n < 4 || n % 3 == 0) null else deal(Special.entries, seed * 7 + 3, (n - 4) / 3 * 2 + (n - 4) % 3)
 
-val Group.baby get() = guests.size == 1
+/** The [n]th card of a pack that is shuffled again each time all of them have been dealt. */
+private fun <T> deal(pack: List<T>, seed: Int, n: Int): T {
+    val rest = pack.toMutableList()
+    val shuffle = Rng(seed xor (n / pack.size * 7919 + 77))
+    repeat(n % pack.size) { rest -= shuffle.pick(rest) }
+    return shuffle.pick(rest)
+}
 
-/** Everybody stands around at the edge. */
-val Group.shy get() = guests.size > 1 && guests.all { it.who.habit == Habit.RUN }
+val Group.baby get() = special == Special.NURSERY
+val Group.shy get() = special == Special.WALLFLOWERS
+val Group.flock get() = special == Special.PARK
 
 /** The kinds of groups there are after the first two. */
-private enum class Kind { JUMP, HIDE, SILLY, NAP }
+private enum class Kind { JUMP, HIDE, SILLY, NAP, SERIOUS, FREEZE }
 
 /** The most who fit into a picture. */
 const val MOST = 7
@@ -64,41 +77,36 @@ const val MOST = 7
  * Who comes in for picture [n]. The same numbers always bring the same people. The first two groups are the same kind in every
  * game, then the order changes from game to game, and there is always more trouble than before.
  */
-private fun slots(seed: Int, n: Int): List<Slot> {
+private fun slots(seed: Int, n: Int, special: Special?): List<Slot> {
     if (n == 0) return listOf(EASY, SNEEZER)
     if (n == 1) return listOf(PICKER, EASY, ANY)
-    if (n % 6 == NURSERY) return listOf(BABY)
-    if (n >= WALLFLOWERS && n % 6 == WALLFLOWERS % 6) return List(minOf(3 + n / 7, 5)) { SHY }
-    if (n >= PARK && n % 6 == PARK % 6) return List(5) { EASY }
-    // Six people of whom anything can be expected.
-    if (n % 6 == REUNION) return listOf(HIDER, EASY, ANY, ANY, ANY, ANY)
     // How far beyond the first few.
     val late = (n - 5).coerceAtLeast(0)
-    // Every few pictures, each kind once, in an order of their own.
-    val order = Kind.entries.toMutableList()
-    val deal = (2 until n).count { !special(it) }
-    val shuffle = Rng(seed xor (deal / order.size * 7919 + 77))
-    repeat(deal % order.size) { order -= shuffle.pick(order) }
-    fun more(most: Int, every: Int) = List(minOf(late / every, most)) { ANY }
-    return when (shuffle.pick(order)) {
-        Kind.JUMP -> jumpers(minOf(3 + late / 5, 5))
-        Kind.SILLY -> List(minOf(4 + late / 4, 6)) { CLOWN }
-        Kind.NAP -> List(minOf(4 + late / 4, 6)) { SLEEPER }
-        Kind.HIDE -> listOf(HIDER, EASY, ANY, SLEEPY) + more(MOST - 4, 4)
+    fun some(slot: Slot) = List(minOf(4 + late / 4, 6)) { slot }
+    return when (special) {
+        Special.NURSERY -> listOf(BABY)
+        Special.WALLFLOWERS -> List(minOf(3 + n / 7, 5)) { SHY }
+        Special.PARK -> List(5) { EASY }
+        // Six people of whom anything can be expected.
+        Special.REUNION -> listOf(HIDER, EASY, ANY, ANY, ANY, ANY)
+        null -> when (deal(Kind.entries, seed, ordinary(n))) {
+            Kind.JUMP -> jumpers(minOf(3 + late / 5, 5))
+            Kind.SILLY -> some(CLOWN)
+            Kind.NAP -> some(SLEEPER)
+            Kind.SERIOUS -> some(GIGGLER)
+            Kind.FREEZE -> some(DANCER)
+            Kind.HIDE -> listOf(HIDER, EASY, ANY, SLEEPY) + List(minOf(late / 4, MOST - 4)) { ANY }
+        }
     }
 }
 
-private fun hasTwist(n: Int) = n >= 3 && !special(n)
+/** How many groups of the usual kinds came before this one. They are 2, 3, 6, 9 and so on. */
+private fun ordinary(n: Int) = if (n < 4) n - 2 else n / 3
 
 /** Something else happens in most pictures, first each kind once. */
-private fun twist(seed: Int, n: Int): Twist? {
-    if (n % 6 == REUNION) return if (Rng(seed + n * 53).unit() < 0.5) Twist.GHOST else null
-    if (!hasTwist(n)) return null
-    val order = Twist.entries.filter { it != Twist.GHOST }.toMutableList()
-    val deal = (3 until n).count(::hasTwist)
-    val shuffle = Rng(seed xor (deal / order.size * 3571 + 5))
-    repeat(deal % order.size) { order -= shuffle.pick(order) }
-    return shuffle.pick(order)
+private fun twist(seed: Int, n: Int, special: Special?): Twist? {
+    if (special == Special.REUNION) return if (Rng(seed + n * 53).unit() < 0.5) Twist.GHOST else null
+    return if (n < 3 || special != null) null else deal(Twist.entries.filter { it != Twist.GHOST }, seed * 5 + 1, ordinary(n) - 1)
 }
 
 /** How much time there is for so many people who need [pokes], in ticks. */
@@ -111,15 +119,15 @@ private fun nerves(n: Int) = if (n < 7) 1.75 - 0.1 * n else maxOf(0.62, 1.22 - 0
 /** The group for picture [n] of a round. Some of them are made of [visitors]. */
 fun cast(seed: Int, n: Int, visitors: List<Int> = emptyList()): Group {
     val rng = Rng(seed * 131 + n)
-    val slots = slots(seed, n)
-    val flock = n >= PARK && n % 6 == PARK % 6
-    val people = fill(slots, rng, visitors.takeIf { n % 6 == REUNION }, nerves(n), n > 0)
+    val special = special(seed, n)
+    val flock = special == Special.PARK
+    val people = fill(slots(seed, n, special), rng, visitors.takeIf { special == Special.REUNION }, nerves(n), n > 0)
     // At least two need somebody. Under a pigeon, everybody keeps smiling.
     val busy = people.indices.filter { !people[it].ready }.ifEmpty { listOf(0) }.let { if (it.size < 2) it + (people.indices - it.toSet()).take(1) else it }
     val guests = people.mapIndexed { i, g -> if (flock) g.copy(ready = true, who = g.who.copy(holds = 9.0)) else g.copy(ready = i !in busy) }
-    val time = if (guests.size == 1) maxOf(3 * SECOND, 7 * SECOND - 8 * n) else time(n, guests.size, if (flock) guests.size else guests.sumOf { if (it.ready) 0 else it.need })
+    val time = if (special == Special.NURSERY) maxOf(3 * SECOND, 7 * SECOND - 8 * n) else time(n, guests.size, if (flock) guests.size else guests.sumOf { if (it.ready) 0 else it.need })
     // One and the same friend spoils the whole round.
-    return Group(guests, time, Rng(seed).below(SEEDS), twist(seed, n), rng.below(1000), flock)
+    return Group(guests, time, Rng(seed).below(SEEDS), twist(seed, n, special), rng.below(1000), special)
 }
 
 private fun fill(slots: List<Slot>, rng: Rng, visitors: List<Int>?, nerves: Double, some: Boolean): List<Guest> {

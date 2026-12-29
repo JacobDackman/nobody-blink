@@ -12,7 +12,7 @@ const val SECOND = 60
 enum class Habit { BLINK, SLOW, SNEEZE, HOP, GUM, YAWN, NOSE, DREAM, TALK, TONGUE, RUN, CRY }
 
 /** What the photographer wants to see. */
-enum class Call { CHEESE, JUMP, SILLY, NAP }
+enum class Call { CHEESE, JUMP, SILLY, NAP, SERIOUS, FREEZE }
 
 /** Who somebody is. Times are in seconds. */
 data class Manner(
@@ -31,7 +31,7 @@ data class Manner(
 )
 
 /** How long somebody can be seen giving up before they do. */
-const val STRAIN = 0.7
+const val STRAIN = 1.0
 
 /** How long it takes to fall back into a bad habit. */
 private const val FALL = 0.3
@@ -53,6 +53,8 @@ fun act(who: Manner, t: Double, poked: Double?, cross: Boolean = false): Face {
         Call.JUMP -> jump(face, who, since)
         Call.SILLY -> silly(face, who, since, k)
         Call.NAP -> nap(face, who, since, k)
+        Call.SERIOUS -> serious(face, who, t, k)
+        Call.FREEZE -> freeze(face, who, t, since, k)
     }
     if (who.habit == Habit.HOP) {
         face[HOP] = PEEP + (1 - PEEP) * k
@@ -216,6 +218,31 @@ private fun nap(face: Face, who: Manner, since: Double, k: Double) {
     face[STRETCH] += 0.05 * snore * k
 }
 
+/** Everybody finds it very funny, until they are told that it isn't. */
+private fun serious(face: Face, who: Manner, t: Double, k: Double) {
+    val laugh = 0.6 + 0.4 * sin(t * 15 + who.beat * 9)
+    for ((dial, to) in listOf(SMILE to 1.0, WIDTH to 0.9, OPEN to 0.4 + 0.4 * laugh, TEETH to 1.0, SQUINT to 0.7, BROW to 0.7, PITCH to 0.25)) face.pull(dial, to, 1 - k)
+    face[STRETCH] += 0.07 * laugh * (1 - k)
+    face[ROLL] += 0.1 * sin(t * 7.5 + who.beat * 9) * (1 - k)
+    for ((dial, to) in listOf(YAW to 0.0, PITCH to 0.0, LOOK_X to 0.0, LOOK_Y to 0.0, LID_L to 0.12, LID_R to 0.12, ROLL to 0.0, LEAN to 0.0, SKEW to 0.0, SMILE to -0.35, WIDTH to 0.3, OPEN to 0.0, TEETH to 0.0, BROW to -0.4, STRETCH to 0.06))
+        face.pull(dial, to, k)
+}
+
+/** Everybody dances, and becomes a statue in the middle of it. */
+private fun freeze(face: Face, who: Manner, t: Double, since: Double, k: Double) {
+    // The music stops for whoever is poked.
+    val beat = (if (k > 0 && since >= 0) t - since else t) * 8.5 + who.beat * 6
+    val go = 1 - k
+    face[MOVE] = go
+    face[LEAN] = 0.24 * sin(beat) * go + k * (if (who.trick % 2 == 0) 0.17 else -0.17)
+    face[HOP] = 0.24 * abs(sin(beat)) * go
+    face[ROLL] = -0.3 * sin(beat) * go + k * (if (who.trick % 2 == 0) -0.2 else 0.2)
+    face[ARM_L] = (0.5 + 0.5 * sin(beat)) * go + k * (if (who.trick % 3 == 0) 0.0 else 1.0)
+    face[ARM_R] = (0.5 - 0.5 * sin(beat)) * go + k * (if (who.trick % 3 == 1) 0.0 else 1.0)
+    for ((dial, to) in listOf(SMILE to 1.0, WIDTH to 0.9, OPEN to 0.6, TEETH to 1.0, LID_L to 0.0, LID_R to 0.0)) face.pull(dial, to, 0.8 * go)
+    for ((dial, to) in listOf(YAW to 0.0, PITCH to 0.0, LOOK_X to 0.0, LOOK_Y to 0.0, LID_L to 0.0, LID_R to 0.0, POP to 0.7, BROW to 0.9, SMILE to 0.2, WIDTH to 0.25, OPEN to 0.22, TEETH to 0.0)) face.pull(dial, to, k)
+}
+
 /** So many different silly faces. */
 const val TRICKS = 5
 
@@ -336,7 +363,7 @@ private fun sneeze(face: Face, x: Double, on: Double) {
 }
 
 /** What a guest can be heard doing. */
-enum class Noise { WAH, AH, AAH, CHOO, POP, BOING, YAWN, BABBLE, BLEH, SNORE, CHEESE }
+enum class Noise { WAH, AH, AAH, CHOO, POP, BOING, YAWN, BABBLE, BLEH, SNORE, CHEESE, HA, HM }
 
 private val NOISES = mapOf(
     Habit.SNEEZE to Triple(3.2, 5.0, listOf(0.1 to Noise.AH, 0.65 to Noise.AAH, 1.38 to Noise.CHOO)),
@@ -346,10 +373,11 @@ private val NOISES = mapOf(
     Habit.TALK to Triple(0.21, 5.0, listOf(0.0 to Noise.BABBLE)),
 )
 
+private val LAUGH = Triple(1.3, 5.0, listOf(0.0 to Noise.HA, 0.17 to Noise.HA, 0.34 to Noise.HA))
+
 /** The noises that begin after [from] and until [to], in seconds since the group came in, from somebody who does as they please. */
 fun noises(who: Manner, from: Double, to: Double): List<Noise> {
-    if (who.call != Call.CHEESE) return emptyList()
-    val (every, shift, all) = NOISES[who.habit] ?: return emptyList()
+    val (every, shift, all) = (if (who.call == Call.SERIOUS) LAUGH else if (who.call == Call.CHEESE) NOISES[who.habit] else null) ?: return emptyList()
     return all.filter { (at, _) -> floor((to + who.beat * shift - at) / every) > floor((from + who.beat * shift - at) / every) }.map { it.second }
 }
 
@@ -359,4 +387,6 @@ val Manner.answer get() = when (call) {
     Call.JUMP -> Noise.BOING
     Call.SILLY -> if (trick % 2 == 0) Noise.BLEH else Noise.AAH
     Call.NAP -> Noise.SNORE
+    Call.SERIOUS -> Noise.HM
+    Call.FREEZE -> Noise.BOING
 }

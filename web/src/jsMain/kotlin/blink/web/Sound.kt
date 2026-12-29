@@ -167,6 +167,8 @@ class Sound {
                 air(t, 0.07, 0.4 * loud, 3200.0, 5200.0, 0.8)
                 say(look, ee, t + 0.04, 0.42, 0.9 * loud, -2.0, 0.0)
             }
+            Noise.HA -> { air(t, 0.05, 0.12 * loud, 1800.0, 1400.0, 1.0); say(look, ah, t + 0.02, 0.11, 0.3 * loud, 5.0, 2.0) }
+            Noise.HM -> say(look, uh, t, 0.3, 0.3 * loud, -7.0, -9.0)
             Noise.BLEH -> say(look, uh, t, 0.45, 0.3 * loud, 1.0, -4.0)
         }
     }

@@ -40,7 +40,7 @@ class RoundTest {
     @Test
     fun visitorsStandInOneGroup() {
         val visitors = List(CROWD) { Rng(77 + it).below(SEEDS) }
-        val reunion = cast(3, REUNION, visitors)
+        val reunion = (4..8).map { cast(3, it, visitors) }.first { it.special == Special.REUNION }
         assertTrue(reunion.guests.count { it.seed in visitors } >= CROWD - 2)
         for (g in reunion.guests) if (g.seed in visitors) assertEquals(look(g.seed), g.look)
     }

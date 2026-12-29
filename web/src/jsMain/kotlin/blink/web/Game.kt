@@ -147,7 +147,7 @@ class Game(private val book: Book) {
     private fun proceed() {
         if (demo) return home()
         if (lives == 0 || number == (1 shl Round.NUMBER_BITS) - 1) {
-            round = Round.of(seed, visitors, prints, Book.somebody())
+            round = Round.of(seed, visitors, prints, book.next())
             book.add(round)
             to(Phase.ALBUM)
             return on(News.ALBUM)

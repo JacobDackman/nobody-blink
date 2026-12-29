@@ -60,7 +60,7 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
                 arrival = time
                 val call = find("call")
                 call.classList.remove("new")
-                if (game.before?.call != game.group.call || listOfNotNull(game.group, game.before).any { it.baby || it.flock || it.shy }) {
+                if (game.before?.call != game.group.call || game.before?.special != game.group.special) {
                     // Reading the width makes the browser start the animation again.
                     call.offsetWidth
                     call.classList.add("new")
@@ -138,7 +138,7 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
         }
         if (keys && !dark) for (p in now) pen.key(p, hidden(p))
         pen.restore()
-        if (game.phase == Phase.POSE && game.number == REUNION) tag()
+        if (game.phase == Phase.POSE && game.group.special == Special.REUNION) tag()
         for (w in scene.wings) pen.pigeon(w, game.group, scene.tick, now, faces)
         focus(scene, shot)
         pen.bomber(game.group, shot, width, height, now, dark)
@@ -183,7 +183,9 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
             val (x, y, r) = spot(game.group, p, faces[g])
             if (game.group.flaw(g, shot) == null) {
                 val since = found.getOrPut(g) { time.also { if (game.phase == Phase.POSE && !game.demo) sound.focus(found.size) } }
-                pen.focus(x, y, r, 1 - ease(time - since, 0.0, 0.14), if (game.group.flock || game.phase == Phase.TITLE) 0.2 else game.group.rest(g, shot), !game.group.content(g, shot), all)
+                val tired = !game.group.content(g, shot)
+                if (tired && !all) pen.sweat(x, y, r, time)
+                pen.focus(x, y, r, 1 - ease(time - since, 0.0, 0.14), if (game.group.flock || game.phase == Phase.TITLE) 0.2 else game.group.rest(g, shot), tired, all, time)
             } else {
                 found -= g
                 val part = scene.part(g)
@@ -371,7 +373,7 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
         val place = now.firstOrNull { game.group.guests[it.guest].seed == who && !hidden(it) } ?: return
         val late = 1 - ease(time - arrival, 0.0, 0.45)
         val (_, y, r) = spot(game.group, place, faces[place.guest])
-        pen.words(name(who), place.x + width * late * late, y + r * 1.3, 25 * place.scale, GOLD, INK, -0.03)
+        pen.words(name(who), place.x + width * late * late, y - r * 1.75, 25 * place.scale, GOLD, INK, -0.03)
     }
 
     /** Sounds that belong to a moment of the reveal, each only once. */
@@ -456,7 +458,12 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
 
     private fun texts() {
         val call = game.group.call
-        say("call", when (call) { Call.CHEESE -> "Say cheese!"; Call.JUMP -> "Jump!"; Call.SILLY -> "Silly faces!"; Call.NAP -> "Everybody blink!" }.let { if (game.group.baby) "Cheer up!" else if (game.group.shy) "Closer!" else if (game.group.flock) "Shoo!" else it })
+        say("call", when (game.group.special) {
+            Special.NURSERY -> "Cheer up!"
+            Special.WALLFLOWERS -> "Closer!"
+            Special.PARK -> "Shoo!"
+            else -> when (call) { Call.CHEESE -> "Say cheese!"; Call.JUMP -> "Jump!"; Call.SILLY -> "Silly faces!"; Call.NAP -> "Everybody blink!"; Call.SERIOUS -> "Don't laugh!"; Call.FREEZE -> "Don't move!" }
+        })
         // The seconds, and how much of the whole time is left.
         val waits = game.phase == Phase.TITLE
         val left = if (game.phase == Phase.POSE) game.scene.left else 0
@@ -469,7 +476,7 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
         // A star counts once it is on the picture.
         val counted = game.score - if (game.phase == Phase.REVEAL && game.since < 45) game.print.stars else 0
         say("count", "★ $counted")
-        say("friend", if (game.ruined == 0) "For a friend" else "Ruined: ${game.ruined}")
+        say("friend", if (game.ruined == 0) "Friend, sneak in!" else "Ruined: ${game.ruined}")
         say("pips", "●".repeat(game.scene.bombs) + "○".repeat(BOMBS - game.scene.bombs))
         say("bomb-key", if (game.fingers) "Any key" else "B")
         val t = game.since / SECOND.toDouble()
@@ -479,6 +486,7 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
             game.print.perfect -> "Perfect! ★ ${game.print.stars - game.print.bonus}"
             game.number == 0 -> "Once more!"
             game.sabotaged -> "Point for ${name(game.group.bomber)}!"
+            game.print.good == game.print.faces -> "Photobombed!"
             else -> "Too slow! ${game.print.good} of ${game.print.faces}"
         })
         say("fast", if (open && game.print.perfect && game.print.bonus > 0 && t > 1.0) "Fast! +${game.print.bonus}" else "")
@@ -509,7 +517,7 @@ class Screen(private val game: Game, private val book: Book, private val sound: 
         }
         val score = game.round.score
         say("score", if (score == 1) "1 star" else "$score stars")
-        val rank = book.best().indexOfFirst { it.me == game.round.me } + 1
+        val rank = book.best().indexOfFirst { it.me == game.round.me && it.score == score } + 1
         say("rank", if (book.today.size < 2) "" else if (rank == 1) "Best today!" else "Number $rank today")
         val bombs = game.ruined
         say("bombs", if (bombs == 0) "" else "${name(game.group.bomber)} ruined $bombs picture${if (bombs == 1) "" else "s"}")

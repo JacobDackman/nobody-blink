@@ -101,7 +101,7 @@ const checks = {
       await idle(p)
       await album(p)
       names.add(await text(p, 'name'))
-      await answer(p, () => step(70))
+      await answer(p, () => step(90))
       await p.locator('#again').click({ noWaitAfter: true })
       await answer(p, () => step(5))
     }
@@ -198,11 +198,12 @@ const checks = {
   async 'whoever is shy has to be fetched'(open) {
     for (const device of [undefined, devices['iPhone 13']]) {
       const p = await open('', device)
-      await well(p, 7)
+      // They come somewhere in the first nine groups.
+      for (let n = 4; await answer(p, () => game().special) !== 'WALLFLOWERS'; n++) await well(p, n)
       const missing = () => answer(p, () => game().wrong.filter((w) => w.flaw === 'wait!').length)
       await answer(p, () => step(40))
       const all = await missing()
-      if (all < 4) throw new Error('only ' + all + ' are shy')
+      if (all < 3) throw new Error('only ' + all + ' are shy')
       await answer(p, () => { const q = game().wrong[0]; tap(q.x, q.y); step(30) })
       same(await missing(), all, 'after a tap')
       await answer(p, () => { const q = game().wrong[0]; finger('pointerdown', q.x, q.y); step(3); finger('pointermove', q.x + (q.to - q.x) * 0.2, q.y); step(3); finger('pointerup', q.x + (q.to - q.x) * 0.2, q.y); step(30) })
@@ -313,7 +314,7 @@ const checks = {
     const p = await open('?check', { viewport: { width: 1280, height: 720 }, acceptDownloads: true })
     await well(p, 1)
     await idle(p)
-    await answer(p, () => { step(70); document.getElementById('again').click(); step(5) })
+    await answer(p, () => { step(90); document.getElementById('again').click(); step(5) })
     await p.locator('#gear').click({ noWaitAfter: true })
     await p.fill('#staff-event', 'Test Finals')
     await p.fill('#staff-lock', '1234')

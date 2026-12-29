@@ -40,15 +40,17 @@ fun main() {
         o.faces = screen.heads()
         o.stars = game.score
         o.bomb = game.scene.bomb
+        o.special = game.group.special?.name
         o
     }
     fun click(id: String, then: () -> Unit) = find(id).addEventListener("click", { then() })
-    click("again") { game.home() }
-    click("another") { game.another(); screen.become() }
+    // A finger that is still busy with the last picture means none of these.
+    click("again") { if (game.since > Game.SEEN) game.home() }
+    click("another") { if (game.since > Game.SEEN) { game.another(); screen.become() } }
     click("large") { document.body!!.removeAttribute("data-page") }
     click("mute") { sound.muted = !sound.muted; document.body!!.classList.toggle("muted", sound.muted) }
     document.body!!.classList.toggle("muted", sound.muted)
-    click("save") { keep(screen.mine(), "nobody-blink.png", "I had one job: nobody blinks. $HOME") }
+    click("save") { if (game.since > Game.SEEN) keep(screen.mine(), "nobody-blink.png", "I had one job: nobody blinks. $HOME") }
     staff(game, book, screen)
     Round.decode(window.location.hash.drop(1))?.let { screen.theirs(it, "") }
     fun open() = document.body!!.hasAttribute("data-page")
