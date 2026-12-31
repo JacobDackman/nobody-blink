@@ -18,6 +18,8 @@ And whoever stands beside you has a key for a photobomb.
 
 **Play it:** https://jacobdackman.github.io/nobody-blink/ (mouse, touch, keyboard or gamepad)
 
+**Watch it:** https://www.youtube.com/watch?v=B1-PO0oMnbs (two minutes)
+
 Made for *Sky's the Limit 2026* by Cloud9 and JetBrains, category Event Mini Game.
 
 ## Why a booth would want it
