@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Nobody Blink!</title>
+<meta name="description" content="Get everybody to smile at the same time. A game for a booth: poke whoever spoils the picture.">
+<meta name="theme-color" content="#211a38">
+<meta property="og:title" content="Nobody Blink!">
+<meta property="og:description" content="Everybody has to look good at the same time. Poke whoever spoils the picture, before the camera gives up.">
+<meta property="og:image" content="https://jacobdackman.github.io/nobody-blink/card.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preload" href="fonts/lilita-one.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg">
+</head>
+<body data-phase="title">
+<canvas id="view"></canvas>
+<div id="frame"><i></i><i></i><i></i><i></i></div>
+<div id="top"><div><b id="count"></b><span id="goal"></span></div><div><span id="hearts"><svg id="heart2" viewBox="0 0 24 22"><path d="M12 20C4 14 2 10.5 2 7a5 5 0 0 1 10-1.5A5 5 0 0 1 22 7c0 3.5-2 7-10 13z"/></svg><svg id="heart1" viewBox="0 0 24 22"><path d="M12 20C4 14 2 10.5 2 7a5 5 0 0 1 10-1.5A5 5 0 0 1 22 7c0 3.5-2 7-10 13z"/></svg><svg id="heart0" viewBox="0 0 24 22"><path d="M12 20C4 14 2 10.5 2 7a5 5 0 0 1 10-1.5A5 5 0 0 1 22 7c0 3.5-2 7-10 13z"/></svg></span><span id="roll"></span></div></div>
+<p id="event"></p>
+<h1>Nobody Blink!</h1>
+<div id="best"><canvas id="best-me" width="200" height="200"></canvas><p><small id="best-what"></small><b id="best-score"></b><span id="best-name"></span></p></div>
+<p id="go">Poke somebody to start!</p>
+<div id="call"></div>
+<div id="verdict"></div>
+<div id="fast"></div>
+<div id="clock"><i></i></div>
+<button id="bomb"><b id="bomb-key">B</b> <span><small id="friend">For a friend</small>Photo<wbr>bomb! <i id="pips"></i></span></button>
+<section id="album">
+  <header><h2 id="score"></h2><span id="rank"></span><span id="bombs"></span></header>
+  <div id="shots"><div id="hero"></div><div id="prints"></div></div>
+  <aside>
+    <h3>This is you now</h3>
+    <canvas id="me" width="330" height="330"></canvas>
+    <b id="name"></b>
+    <button id="another" class="small">Not me!</button>
+    <p>Look for yourself in the next game.</p>
+  </aside>
+  <figure id="take"><canvas id="code"></canvas><figcaption>Scan me!<small>Your pictures, on your phone</small></figcaption></figure>
+  <button id="save" class="small">Save pictures</button>
+  <button id="again">Next, please!</button>
+</section>
+<section id="large"></section>
+<section id="theirs"><h2 id="theirs-name"></h2><div id="poster"></div><div class="row"><button id="keep">Keep it</button><button id="try">Play</button></div></section>
+<section id="crowd"><canvas id="crowd-view"></canvas><div class="row"><button id="crowd-save" class="small">Save</button><button id="crowd-close" class="small">Close</button></div></section>
+<section id="staff"><div>
+  <h2>For the staff</h2>
+  <label>Name of the event <input id="staff-event" maxlength="28" placeholder="Shown on every picture"></label>
+  <div class="label">Shirts of the team <div id="staff-shirts"></div></div>
+  <label>Password for this panel <input id="staff-lock" type="password" maxlength="20" placeholder="None"></label>
+  <p id="staff-count"></p>
+  <div class="row"><button id="staff-full" class="small">Full screen</button><button id="staff-crowd" class="small">Everybody today</button><button id="staff-table" class="small">Save as a table</button><button id="staff-clear" class="small">Delete all</button></div>
+  <button id="staff-close">Done</button>
+</div></section>
+<section id="ask"><form id="ask-form">
+  <h2>For the staff</h2>
+  <label>Password <input id="ask-key" type="password" maxlength="20"></label>
+  <div class="row"><button id="ask-open">Open</button><button id="ask-back" type="button">Back</button></div>
+</form></section>
+<p id="hint">Staff: hold this for a second</p>
+<button id="gear" aria-label="For the staff"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" class="wave"/><path class="wave" d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.2 2.2M16.2 16.2l2.2 2.2M5.6 18.4l2.2-2.2M16.2 7.8l2.2-2.2"/></svg></button>
+<button id="mute" aria-label="Sound"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9z"/><path class="wave" d="M15 8.5a5 5 0 0 1 0 7M17.5 6a8.5 8.5 0 0 1 0 12"/><path class="cross" d="M15.5 9.5l5 5m0-5l-5 5"/></svg></button>
+<script type="module" src="nobody-blink-web.mjs"></script>
+</body>
+</html>
